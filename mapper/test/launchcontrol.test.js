@@ -281,16 +281,8 @@ notifyControl("Mapper_Touch_2", 0);
 assert.strictEqual(toMapper.length, 0, "release does nothing");
 assert.ok(!registered["Mapper_Touch_5"], "encoder 5 drives nothing with 8 knobs: no touch");
 
-// ---- the LC3 changes surface mode while linked (Mode button): DAW Control again, repainted
-midi = [];
-notifyControl("Mapper_Mode", 2);
-assert.strictEqual(midi.length, 0, "DAW Control reported: nothing to do");
-notifyControl("Mapper_Mode", 1);
-assert.strictEqual(midi.length, 0, "nothing inside the notification");
-runTasks();
-assert.ok(midi.some(function (b) { return b.join() === [0xB6, 0x1E, 0x02].join(); }), "DAW Control selected again");
-assert.ok(leds(13).length > 0, "LEDs painted again");
-assert.ok(posts.some(function (t) { return /surface mode 1: back to DAW Control/.test(t); }));
+// ---- no control on the surface mode CC: its value sent back (feedback) changed the LC3's mode
+assert.ok(!Object.keys(registered).some(function (n) { return registered[n].status === 0xB6 && registered[n].cc === 0x1E; }));
 
 // ---- Shift held: buttons blink red, a button saves its preset
 assert.strictEqual(registered["Mapper_Shift"].status, 0xB6, "Shift: CC 3Fh on channel 7");
