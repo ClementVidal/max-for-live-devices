@@ -256,7 +256,7 @@ panel(None, CARD, varname="settings_card", rounded=6.0, hidden=1)
 label([10, 8, 64, 18], "MAPPER", style=None, textcolor=ACCENT, fontname=FONT_BOLD, fontsize=12.0)
 gear = ui("live.text", [76, 8, 18, 18], varname="gear", style="icon",
           raw=dict(mode=1, text="\u2699", texton="\u2699",
-                   annotation="Settings: the Launch Control 3's options (Pin <, Pin >, Sticky). "
+                   annotation="Settings: the Launch Control 3's options (Pin A, Pin B, Sticky). "
                               "Click again to go back to the knobs."))
 gear.parameter("Settings")
 hide_param(gear)
@@ -387,11 +387,11 @@ for i, h in enumerate(PALETTE):
 label(None, "LAUNCH CONTROL 3", varname="set_title", style=None, textcolor=ACCENT,
       fontname=FONT_BOLD, fontsize=9.0, hidden=1)
 SETTING_TOGGLES = [
-    ("set_pin0", "Pin <", "pin 0", "Pin Left",
-     "Pin <: Shift + Track < on the Launch Control 3 brings the LC3 to this Mapper. One per Set: "
+    ("set_pin0", "Pin A", "pin 0", "Pin A",
+     "Pin A: Shift + Track < on the Launch Control 3 brings the LC3 to this Mapper. One per Set: "
      "turning it on here turns it off on the other one."),
-    ("set_pin1", "Pin >", "pin 1", "Pin Right",
-     "Pin >: Shift + Track > on the Launch Control 3 brings the LC3 to this Mapper. One per Set: "
+    ("set_pin1", "Pin B", "pin 1", "Pin B",
+     "Pin B: Shift + Track > on the Launch Control 3 brings the LC3 to this Mapper. One per Set: "
      "turning it on here turns it off on the other one."),
     ("set_sticky", "Sticky", "stickymode", "Sticky",
      "Sticky: selecting a track without a Mapper leaves the LC3 on the last Mapper. Off: the "
@@ -403,7 +403,7 @@ for i, (var, text, msg, pname, note) in enumerate(SETTING_TOGGLES):
     t.parameter(pname)
     hide_param(t)
     to_mapper(t, msg, 20 + i * 110, 1000)
-label(None, "Shift + Track < / > on the LC3 brings it here. One each per Set.", varname="set_pin_hint",
+label(None, "LC3 Shift + Track <: Pin A, Shift + Track >: Pin B. One each per Set.", varname="set_pin_hint",
       style="slot_text", hidden=1)
 label(None, "Tracks without a Mapper leave the LC3 where it is.", varname="set_sticky_hint",
       style="slot_text", hidden=1)

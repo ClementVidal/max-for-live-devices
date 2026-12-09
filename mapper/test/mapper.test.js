@@ -359,7 +359,7 @@ assert.deepStrictEqual(lc3.pop(), ["pin", 1, 1]);
 m.stickymode(1);
 assert.deepStrictEqual(lc3.pop(), ["sticky", 1]);
 assert.strictEqual(notified, 3, "all saved with the Set");
-m.setpin(0, 0);                   // another Mapper became Pin <
+m.setpin(0, 0);                   // another Mapper became Pin A
 assert.strictEqual(uiState.set_pin0, "0");
 assert.strictEqual(uiState.set_pin1, "1");
 var withSettings = JSON.parse(m.getvalueof());
@@ -381,11 +381,11 @@ m.bang();
 assert.deepStrictEqual(lc3.filter(function (o) { return o[0] === "settings"; }).pop(), ["settings", 0, 1, 1],
     "settings come back");
 vm.runInContext("ready = false; pendingState = null;", sandbox);
-m.setvalueof(JSON.stringify({ t: [], m: 1, st: 0 }));   // saved before the pins: Main is Pin <
+m.setvalueof(JSON.stringify({ t: [], m: 1, st: 0 }));   // saved before the pins: Main is Pin A
 lc3 = [];
 m.bang();
 assert.deepStrictEqual(lc3.filter(function (o) { return o[0] === "settings"; }).pop(), ["settings", 1, 0, 0],
-    "an old Main Mapper becomes Pin <");
+    "an old Main Mapper becomes Pin A");
 
 // ---- the layout in mapper.js matches the built device (8 knobs, as saved)
 var amxd = fs.readFileSync(path.join(__dirname, "..", "Mapper.amxd"));

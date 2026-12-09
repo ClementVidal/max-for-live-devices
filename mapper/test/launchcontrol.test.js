@@ -458,7 +458,7 @@ observers[0].notify();
 runTasks();
 assert.strictEqual(ui.lc3_status, "LC3: set MaxForLive");
 
-// ---- Settings: Pin <, Pin >, Sticky (shared by the Mappers of the Set)
+// ---- Settings: Pin A, Pin B, Sticky (shared by the Mappers of the Set)
 function linkedNow() { return linkedCount() > 0; }
 function said(msg) { return toMapper.some(function (o) { return o.join(" ") === msg; }); }
 live[1].control_surfaces = [0, 50];
@@ -467,20 +467,20 @@ assert.ok(linkedNow());
 shared.mappers = "30";
 toMapper = [];
 m.settings(1, 0, 0);              // loads alone: its Sticky is the LC3's
-assert.strictEqual(shared.pin0, 30, "Pin <");
+assert.strictEqual(shared.pin0, 30, "Pin A");
 assert.ok(!shared.pin1);
 assert.strictEqual(shared.sticky, 0);
 assert.strictEqual(toMapper.length, 0, "nothing to tell mapper.js");
 shared.mappers = "30 60";         // Mapper 60 (track 3) is in the Set too
-shared.pin0 = 60;                 // ... and is made Pin < there
+shared.pin0 = 60;                 // ... and is made Pin A there
 runTasks();
-assert.ok(said("setpin 0 0"), "one Pin < per Set: this one shows it is not any more");
+assert.ok(said("setpin 0 0"), "one Pin A per Set: this one shows it is not any more");
 m.pin(0, 1);
-assert.strictEqual(shared.pin0, 30, "made Pin < here: taken from the other one");
+assert.strictEqual(shared.pin0, 30, "made Pin A here: taken from the other one");
 m.pin(1, 1);
-assert.strictEqual(shared.pin1, 30, "Pin > too");
+assert.strictEqual(shared.pin1, 30, "Pin B too");
 m.pin(1, 0);
-assert.strictEqual(shared.pin1, 0, "Pin > off");
+assert.strictEqual(shared.pin1, 0, "Pin B off");
 
 // no Function button any more, and nothing registered on channel 7 but Shift and the feature
 // controls (a control there broke the link in Live)
@@ -499,36 +499,36 @@ assert.deepStrictEqual(sent, [["mapper_lc3_handover", "takeover", 60]], "Track >
 notifyControl("Mapper_Ch16_CC102", 0);
 shared.owner = 0; shared.handTo = 0; m.takeover(30); runTasks();
 assert.ok(linkedNow());
-// Shift + Track < on the Pin < Mapper: stays
+// Shift + Track < on the Pin A Mapper: stays
 sent = [];
 notifyControl("Mapper_Shift", 127);
 notifyControl("Mapper_Ch16_CC103", 127); runTasks();
 notifyControl("Mapper_Ch16_CC103", 0);
 assert.strictEqual(sent.length, 0);
-assert.ok(linkedNow(), "already on Pin <: stays");
-// Shift + Track > with no Pin >: stays, said in the Max window
+assert.ok(linkedNow(), "already on Pin A: stays");
+// Shift + Track > with no Pin B: stays, said in the Max window
 notifyControl("Mapper_Ch16_CC102", 127); runTasks();
 notifyControl("Mapper_Ch16_CC102", 0);
 assert.strictEqual(sent.length, 0, "Shift + Track > does not go to the next Mapper");
 assert.ok(linkedNow());
-assert.ok(posts.some(function (t) { return /no Mapper is Pin >/.test(t); }));
-// Pin > is another Mapper: Shift + Track > hands the LC3 to it
+assert.ok(posts.some(function (t) { return /no Mapper is Pin B/.test(t); }));
+// Pin B is another Mapper: Shift + Track > hands the LC3 to it
 shared.pin1 = 60; runTasks();
 notifyControl("Mapper_Ch16_CC102", 127); runTasks();
 notifyControl("Mapper_Ch16_CC102", 0);
 notifyControl("Mapper_Shift", 0);
-assert.deepStrictEqual(sent, [["mapper_lc3_handover", "takeover", 60]], "Shift + Track >: to Pin >");
+assert.deepStrictEqual(sent, [["mapper_lc3_handover", "takeover", 60]], "Shift + Track >: to Pin B");
 assert.ok(!linkedNow());
 assert.ok(shared.handAt > 0, "hand-over time: the next Mapper trusts DAW mode is on");
 shared.owner = 60; shared.handTo = 0; runTasks();
-// Pin < is another Mapper: Shift + Track < hands the LC3 to it (on channel 1 too)
+// Pin A is another Mapper: Shift + Track < hands the LC3 to it (on channel 1 too)
 shared.owner = 0; m.takeover(30); runTasks();
 shared.pin0 = 60; shared.pin1 = 0; runTasks();
 sent = [];
 notifyControl("Mapper_Shift", 127);
 pressCC(103, 127); runTasks(); pressCC(103, 0);
 notifyControl("Mapper_Shift", 0);
-assert.deepStrictEqual(sent, [["mapper_lc3_handover", "takeover", 60]], "Shift + Track <: to Pin <");
+assert.deepStrictEqual(sent, [["mapper_lc3_handover", "takeover", 60]], "Shift + Track <: to Pin A");
 shared.owner = 60; shared.handTo = 0; runTasks();
 
 // another Mapper took the LC3 (no hand-over): this one lets go, without a word to the LC3,
@@ -566,23 +566,23 @@ selected = 11; observers[0].notify(); runTasks();
 assert.ok(!linkedNow(), "Sticky, but this track has a Mapper: released for it");
 m.sticky(0);
 
-// a copy loads with Pin < on: the first Pin < keeps it; Sticky comes from the Global
+// a copy loads with Pin A on: the first Pin A keeps it; Sticky comes from the Global
 toMapper = [];
 m.settings(1, 0, 1);
 assert.strictEqual(shared.pin0, 60);
 assert.ok(said("setpin 0 0") && said("setsticky 0"), "the Set's settings win");
 
-// at Set open, a track without a Mapper selected: the LC3 goes to Pin <...
+// at Set open, a track without a Mapper selected: the LC3 goes to Pin A...
 selected = 12;
 vm.runInContext("startTask = null", sandbox);
 m.bang(); runTasks(); runTasks(1000); runTasks();
-assert.ok(!linkedNow(), "Pin < is Mapper 60: not this one");
-// ... else to Pin >...
+assert.ok(!linkedNow(), "Pin A is Mapper 60: not this one");
+// ... else to Pin B...
 shared.pin0 = 0; shared.pin1 = 30;
 vm.runInContext("startTask = null", sandbox);
 m.bang(); runTasks(); runTasks(1000); runTasks();
-assert.ok(linkedNow(), "Pin >: this one");
-assert.ok(posts.some(function (t) { return /the LC3 goes to Pin >/.test(t); }));
+assert.ok(linkedNow(), "Pin B: this one");
+assert.ok(posts.some(function (t) { return /the LC3 goes to Pin B/.test(t); }));
 m.unlink(true); vm.runInContext("wanted = false", sandbox); shared.owner = 0; runTasks();
 // ... or, without pins, to the first Mapper of the Set (this one: track 1, before track 3)
 shared.pin1 = 0;

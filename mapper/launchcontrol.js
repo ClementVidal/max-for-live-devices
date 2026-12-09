@@ -14,8 +14,8 @@
 //   knobvalue k v       knob k's value, 0..100              (from mapper.js)
 //   knobcolor k r g b   knob k's colour, 0..127 a channel   (from mapper.js)
 //   presetstate p s     preset p (0-7): 0 empty, 1 filled, 2 current (from mapper.js)
-//   settings p0 p1 st   saved settings (from mapper.js, at load): Pin <, Pin >, Sticky (0/1)
-//   pin i v / sticky v  Settings toggles (from mapper.js): Pin < (i 0), Pin > (i 1), Sticky
+//   settings p0 p1 st   saved settings (from mapper.js, at load): Pin A, Pin B, Sticky (0/1)
+//   pin i v / sticky v  Settings toggles (from mapper.js): Pin A (i 0), Pin B (i 1), Sticky
 // Outlet 0 -> mapper.js (through deferlow):
 //   "ctl k v"   an encoder moved, set knob k to v (0..100)
 //   "pbtn p"    one of the 8 bottom buttons pressed: preset p
@@ -37,10 +37,10 @@
 //     without changing the track selected in Live. Selecting a track in Live gives the LC3
 //     to that track's Mapper again (or releases it; with Sticky on, a track without a
 //     Mapper leaves the LC3 where it is).
-//   - Shift + Track < / > hand the LC3 to the Mapper pinned "Pin <" / "Pin >" (one each
+//   - Shift + Track < / > hand the LC3 to the Mapper pinned "Pin A" / "Pin B" (one each
 //     per Set, in its Settings).
-//   - at Set open, if the selected track has no Mapper, the LC3 goes to the Pin < Mapper,
-//     else the Pin > one, else the first Mapper of the Set.
+//   - at Set open, if the selected track has no Mapper, the LC3 goes to the Pin A Mapper,
+//     else the Pin B one, else the first Mapper of the Set.
 //
 // LC3 MIDI (programmer's reference guide v1.1, DAW mode):
 //   DAW mode on/off: note 12 on channel 16 (9Fh 0Ch 7Fh / 00h)
@@ -964,7 +964,7 @@ function navigate() {
     handOver(next);
 }
 
-function pinText(i) { return i ? "Pin >" : "Pin <"; }
+function pinText(i) { return i ? "Pin B" : "Pin A"; }
 
 // Shift + Track < / >: to the Mapper pinned there; already there, it stays
 function goPin() {
@@ -990,7 +990,7 @@ function handOver(next) {
 }
 
 // ---------------------------------------------------------------- settings (shared)
-// Pin < and Pin >: one Mapper of the Set each, the ones Shift + Track < / > go to. Sticky is
+// Pin A and Pin B: one Mapper of the Set each, the ones Shift + Track < / > go to. Sticky is
 // the LC3's: the same for every Mapper. All in the Global (pin0, pin1, sticky); each
 // Mapper's poll tells its mapper.js what another Mapper changed (mapper.js saves it).
 
@@ -1061,14 +1061,14 @@ function sticky(v) {
 
 var startTask = null;
 
-// Nobody has the LC3 and the selected track has no Mapper: to the Pin < Mapper, else the
-// Pin > one, else the first Mapper of the Set
+// Nobody has the LC3 and the selected track has no Mapper: to the Pin A Mapper, else the
+// Pin B one, else the first Mapper of the Set
 function startup() {
     var g = sharedState();
     if (linked || g.owner || wanted || selectedHasMapper()) return;
     var p0 = pinId(0), p1 = pinId(1), target = p0 || p1 || orderedMappers()[0];
     if (target !== myDeviceId) return;
-    post("Mapper LC3: the LC3 goes to " + (p0 ? "Pin <" : p1 ? "Pin >" : "the first Mapper of the Set") + "\n");
+    post("Mapper LC3: the LC3 goes to " + (p0 ? "Pin A" : p1 ? "Pin B" : "the first Mapper of the Set") + "\n");
     wanted = true;
     linkTries = 0;
     if (!linkTask) linkTask = new Task(safe(tryLink), this);

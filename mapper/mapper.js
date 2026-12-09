@@ -20,7 +20,7 @@
 //   storepreset p        launchcontrol.js: Shift + bottom button p, save the knobs in preset p
 //   (sel k also comes from launchcontrol.js: an encoder touched)
 //   gear v               ⚙ button: open / close the Settings (in place of the knobs and the card)
-//   pin i v / stickymode v Settings toggles: Pin < (i 0), Pin > (i 1), Sticky (Launch Control 3)
+//   pin i v / stickymode v Settings toggles: Pin A (i 0), Pin B (i 1), Sticky (Launch Control 3)
 //   setpin i v, setsticky v launchcontrol.js: settings changed by another Mapper
 //
 // Outlets:
@@ -178,7 +178,7 @@ var currentPreset = -1;
 var storeMode = false;
 for (var p = 0; p < PRESETS; p++) presets[p] = null;
 
-// Settings (Launch Control 3). Pin < and Pin > are this Mapper's (one Mapper each per Set:
+// Settings (Launch Control 3). Pin A and Pin B are this Mapper's (one Mapper each per Set:
 // Shift + Track < / > go to it); Sticky is the LC3's, shared by all the Mappers of the Set
 // (launchcontrol.js keeps them in step). All saved with the Set.
 var settingsOpen = false;
