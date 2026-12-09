@@ -6,6 +6,9 @@ avec une plage min/max par cible, et **8 presets** de valeurs de knobs.
 
 Le son traverse le device sans modification : on peut le poser sur n'importe quelle piste.
 
+Thème sombre. Les knobs sont sur deux rangées, et la largeur du device s'adapte au nombre de
+knobs affichés : pas d'espace vide.
+
 **Un seul fichier** : `Mapper.amxd` contient tout (le code JS y est embarqué). Le glisser
 dans Live suffit.
 
@@ -13,9 +16,9 @@ dans Live suffit.
 
 En survolant n'importe quel contrôle, l'Info View de Live (en bas à gauche) explique son rôle.
 
-**En haut à gauche**
-- **2 / 4 / 8 / 16** : nombre de knobs affichés. Les knobs masqués libèrent leurs cibles mais
-  gardent leur mapping, qui revient si on les réaffiche.
+**Colonne de gauche**
+- **KNOBS 2 / 4 / 8 / 16** : nombre de knobs affichés ; le device se redimensionne. Les knobs
+  masqués libèrent leurs cibles mais gardent leur mapping, qui revient si on les réaffiche.
 - **1 … 8** : presets. Un clic rappelle les valeurs des 16 knobs enregistrées dans ce preset
   (les cibles suivent). Les presets vides sont grisés.
 - **Store** : l'activer puis cliquer un preset pour y enregistrer les valeurs actuelles.
@@ -25,22 +28,26 @@ En survolant n'importe quel contrôle, l'Info View de Live (en bas à gauche) ex
 **Knobs**
 - Chaque knob (`Knob 1` … `Knob 16` dans Live) s'automatise ou se mappe en MIDI comme
   n'importe quel paramètre.
-- **edit** sous un knob : affiche ses cibles dans le panneau de droite. Le chiffre
-  (`edit 2`) indique combien de paramètres il pilote.
+- **Le nom** sous un knob : un clic le sélectionne (surligné en orange) et affiche son nom et ses
+  cibles dans le panneau de droite. Un nom grisé = un knob qui ne pilote rien.
 
-**Panneau de droite (cibles du knob sélectionné)**
+**Panneau de droite (knob sélectionné)**
+- **Le champ de nom** : taper un nouveau nom puis Entrée. Il s'affiche sous le knob (24
+  caractères max). Un nom vide remet `Knob N`. Le nom est sauvé avec le Set ; le paramètre
+  Live garde son nom `Knob N` (Live ne permet pas de renommer un paramètre à la volée).
 - **Map** : l'activer, puis cliquer un paramètre dans Live. La ligne affiche
-  `Device > Paramètre` (ou `Piste > Send A` pour le mixer).
+  `Device › Paramètre` (ou `Piste › Send A` pour le mixer). `—` = emplacement libre.
 - **Min / Max** : valeur de la cible quand le knob est à 0 % / 100 %. Min > Max inverse le sens.
-- **x** : supprime la cible, le paramètre redevient normal.
+- **×** : supprime la cible, le paramètre redevient normal.
+- Min, Max et × sont grisés tant que l'emplacement est vide.
 
 Comportements :
 - Une cible mappée est « prise » (grisée dans Live) et suit le knob, sans créer d'étapes
   d'annulation (`live.remote~`).
-- Un même paramètre ne peut être mappé qu'une fois (`already on knob N`). Les paramètres du
+- Un même paramètre ne peut être mappé qu'une fois (`Already on Knob N`). Les paramètres du
   Mapper lui-même et les clics sur autre chose qu'un paramètre sont refusés ; Map reste alors
   actif pour cliquer à nouveau.
-- Mappings, plages et presets sont sauvés avec le Set et dans les presets du device. Les
+- Mappings, plages, noms et presets sont sauvés avec le Set et dans les presets du device. Les
   cibles sont retrouvées par leur chemin Live, mis à jour quand on déplace pistes ou devices.
   Une cible supprimée disparaît de la liste.
 - Rappeler un preset bouge les knobs : comme dans tout Live, si un knob a de l'automation,

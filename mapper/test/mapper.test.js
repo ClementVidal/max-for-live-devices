@@ -43,6 +43,8 @@ Task.prototype.run = function () { this.fn.call(this.obj); };
 var uiState = {};
 var out = [];      // outlets 0 and 1 (to live.remote~)
 var picker = [];   // outlet 2 (to live.map)
+var widths = [];   // outlet 3 (setwidth, to live.thisdevice)
+var rects = {};    // presentation_rect set by applyLayout
 var notified = 0;
 function box(name) {
     return {
@@ -54,6 +56,7 @@ function box(name) {
         },
         getattr: function () { return [0.9, 0.9, 0.9, 1]; },
         setattr: function (a, v) { uiState[name + "." + a] = (v && v.join) ? v.join(" ") : String(v); },
+        setboxattr: function (a, v) { if (a === "presentation_rect") rects[name] = Array.prototype.slice.call(v); },
         set hidden(v) { uiState[name + ".hidden"] = v; }
     };
 }
@@ -61,7 +64,9 @@ var sandbox = {
     LiveAPI: LiveAPI, Task: Task, JSON: JSON, Math: Math, Number: Number, String: String,
     outlet: function (n) {
         var rest = Array.prototype.slice.call(arguments, 1);
-        if (n === 2) picker.push(rest[0]); else out.push(rest);
+        if (n === 2) picker.push(rest[0]);
+        else if (n === 3) { assert.strictEqual(rest[0], "setwidth"); widths.push(rest[1]); }
+        else out.push(rest);
     },
     notifyclients: function () { notified++; },
     arrayfromargs: function (a) { return Array.prototype.slice.call(a); },
@@ -86,6 +91,10 @@ assert.strictEqual(out.length, 64, "64 id messages at init");
 assert.ok(out.every(function (o) { return o[1] === "id" && o[2] === 0; }));
 assert.strictEqual(uiState["knob_8.hidden"], 1);
 assert.strictEqual(uiState["knob_7.hidden"], 0);
+assert.strictEqual(widths[widths.length - 1], 108 + 4 * 60 + 6 + 270 + 6, "width for 8 knobs (4 columns)");
+assert.strictEqual(uiState["edit_title"], "KNOB 1");
+assert.strictEqual(uiState["slot_name_0"], "\u2014");
+assert.strictEqual(uiState["slot_clear_0.active"], "0", "remove inactive on an empty slot");
 m.bang(); m.bang();
 assert.strictEqual(tasks.length, 1, "repeated bangs (preset load, save) create one refresh task");
 
@@ -93,22 +102,22 @@ assert.strictEqual(tasks.length, 1, "repeated bangs (preset load, save) create o
 m.knob(0, 50);
 m.map(0, 1);
 assert.deepStrictEqual(picker, [1], "Map starts live.map");
-assert.strictEqual(uiState["slot_name_0"], "click a parameter in Live...");
+assert.strictEqual(uiState["slot_name_0"], "Click a parameter in Live\u2026");
 click(41);
 assert.deepStrictEqual(last(0, "id"), [0, "id", 41]);
 assert.deepStrictEqual(last(0), [0, 0.5]);
-assert.strictEqual(uiState["slot_name_0"], "Echo > Feedback");
+assert.strictEqual(uiState["slot_name_0"], "Echo \u203a Feedback");
 assert.strictEqual(uiState["slot_map_0"], "0", "Map button turns off after mapping");
 
 // ---- clicking something that is not a parameter: refused, live.map restarted
 picker = [];
 m.map(1, 1);
 click(20);
-assert.strictEqual(uiState["slot_name_1"], "not a parameter, click a knob");
+assert.strictEqual(uiState["slot_name_1"], "Not a parameter: click a knob or slider");
 assert.deepStrictEqual(picker, [1, 1], "live.map restarted after a refused click");
 click(21);
 assert.deepStrictEqual(last(1, "id"), [1, "id", 21]);
-assert.strictEqual(uiState["slot_name_1"], "Instrument Rack > Macro 1");
+assert.strictEqual(uiState["slot_name_1"], "Instrument Rack \u203a Macro 1");
 
 // a click when no Map button is on does nothing
 var before = out.length;
@@ -130,29 +139,34 @@ assert.ok(Math.abs(last(1)[1] - 0.8) < 1e-9, "inverted range");
 m.sel(2);
 m.map(0, 1);
 click(31);
-assert.strictEqual(uiState["slot_name_0"], "can't map this device");
+assert.strictEqual(uiState["slot_name_0"], "Can't map the Mapper itself");
 click(41);
-assert.strictEqual(uiState["slot_name_0"], "already on knob 1");
+assert.strictEqual(uiState["slot_name_0"], "Already on Knob 1");
 click(12);
-assert.strictEqual(uiState["slot_name_0"], "Bass > Send A", "mixer params show the track name");
+assert.strictEqual(uiState["slot_name_0"], "Bass \u203a Send A", "mixer params show the track name");
 assert.deepStrictEqual(last(8, "id"), [8, "id", 12]);
 
 // ---- knob count: 2 knobs releases knob 3's target, 16 restores it
 m.count(0);
 assert.deepStrictEqual(last(8, "id"), [8, "id", 0]);
 assert.strictEqual(uiState["knob_2.hidden"], 1);
-assert.strictEqual(uiState["edit_title"], "Knob 1 targets", "edit selection falls back to knob 1");
-assert.strictEqual(uiState["sel_0.text"], "edit 2", "edit button shows the number of targets");
-assert.strictEqual(uiState["sel_1.text"], "edit");
+assert.strictEqual(uiState["edit_title"], "KNOB 1", "edit selection falls back to knob 1");
+assert.strictEqual(uiState["sel_0.text"], "Knob 1");
+assert.strictEqual(uiState["sel_0.activetextcolor"], "0.88 0.89 0.91 1", "a mapped knob's name is bright");
+assert.strictEqual(uiState["sel_1.activetextcolor"], "0.47 0.49 0.54 1", "an unmapped knob's name is dimmed");
+assert.strictEqual(widths[widths.length - 1], 108 + 1 * 60 + 6 + 270 + 6, "device shrinks to 2 knobs");
+assert.deepStrictEqual(rects["editor_card"], [108 + 60 + 6, 6, 270, 156], "editor follows the grid");
+assert.deepStrictEqual(rects["knob_1"], [108 + 8, 8 + 78, 44, 46], "2 knobs: one column, two rows");
 m.count(3);
 assert.deepStrictEqual(last(8, "id"), [8, "id", 12]);
 assert.strictEqual(uiState["knob_15.hidden"], 0);
+assert.strictEqual(widths[widths.length - 1], 108 + 8 * 60 + 6 + 270 + 6, "16 knobs: 8 columns");
 
 // ---- clear
 m.sel(2);
 m.clear(0);
 assert.deepStrictEqual(last(8, "id"), [8, "id", 0]);
-assert.strictEqual(uiState["slot_name_0"], "empty: click Map");
+assert.strictEqual(uiState["slot_name_0"], "\u2014");
 
 // ---- save / reload through pattr
 var saved = m.getvalueof();
@@ -189,7 +203,7 @@ assert.strictEqual(after[1][2], "", "path dropped");
 
 // ---- presets
 m.setvalueof(JSON.stringify([]));            // old format (targets only, empty): no presets
-assert.strictEqual(uiState["preset_0.activetextcolor"], "0.9 0.9 0.9 0.3", "empty preset dimmed");
+assert.strictEqual(uiState["preset_0.activetextcolor"], "0.47 0.49 0.54 1", "empty preset dimmed");
 m.setvalueof(saved);
 m.knob(0, 10); m.knob(5, 70);
 m.pbtn(2);                                    // empty slot, Store off: nothing
@@ -199,7 +213,7 @@ assert.strictEqual(uiState["preset_store"], "1");
 m.pbtn(2);                                    // Store on: save into preset 3
 assert.strictEqual(uiState["preset_store"], "0", "Store turns off after saving");
 assert.strictEqual(uiState["preset_2"], "1", "saved preset is the current one");
-assert.strictEqual(uiState["preset_2.activetextcolor"], "0.9 0.9 0.9 1", "filled preset not dimmed");
+assert.strictEqual(uiState["preset_2.activetextcolor"], "0.88 0.89 0.91 1", "filled preset not dimmed");
 assert.strictEqual(uiState["preset_param"], "3");
 
 m.knob(0, 90); m.knob(5, 0);
@@ -227,7 +241,41 @@ m.knob(0, 33);
 m.preset(3);
 m.bang();
 assert.strictEqual(uiState["preset_2"], "1", "current preset restored");
-assert.strictEqual(uiState["preset_4.activetextcolor"], "0.9 0.9 0.9 1");
+assert.strictEqual(uiState["preset_4.activetextcolor"], "0.88 0.89 0.91 1");
 assert.ok(Math.abs(last(0)[1] - 0.33) < 1e-9, "knob value from the Set kept at load");
+
+// ---- rename: textedit sends "text <name>"
+m.sel(1);
+var n0 = notified;
+m.rename("text", "Filter", "Sweep");
+assert.strictEqual(uiState["sel_1.text"], "Filter Sweep");
+assert.strictEqual(uiState["knob_name"], "Filter Sweep");
+assert.ok(notified > n0, "a rename is saved with the Set");
+assert.deepStrictEqual(JSON.parse(m.getvalueof()).n[1], "Filter Sweep");
+m.rename("text", "An", "extremely", "long", "knob", "name", "indeed");
+assert.strictEqual(uiState["sel_1.text"].length, 24, "names are cut to 24 characters");
+m.rename("text");
+assert.strictEqual(uiState["sel_1.text"], "Knob 2", "an empty name resets it");
+m.rename("text", "Drive");
+vm.runInContext("ready = false; pendingState = null; names[1] = '';", sandbox);
+m.setvalueof(JSON.stringify({ t: [], p: [], n: ["", "Drive"] }));
+m.bang();
+assert.strictEqual(uiState["sel_1.text"], "Drive", "names come back with the Set");
+
+// ---- the layout in mapper.js matches the built device (8 knobs, as saved)
+var amxd = fs.readFileSync(path.join(__dirname, "..", "Mapper.amxd"));
+var at = amxd.indexOf("ptch");
+var json = amxd.slice(at + 8).toString("utf8");
+json = json.slice(0, json.lastIndexOf("}") + 1);
+var built = {};
+JSON.parse(json).patcher.boxes.forEach(function (b) {
+    if (b.box.varname && b.box.presentation_rect) built[b.box.varname] = b.box.presentation_rect;
+});
+assert.ok(Object.keys(built).length > 40, "presentation rects read from Mapper.amxd");
+var expected = vm.runInContext("layoutFor(8)", sandbox);
+Object.keys(expected).forEach(function (name) {
+    if (/^(knob|sel)_(\d+)$/.test(name) && Number(name.split("_")[1]) >= 8) return;  // hidden
+    assert.deepStrictEqual(built[name], Array.prototype.slice.call(expected[name]), "layout of " + name);
+});
 
 console.log("mapper.js: all tests passed");

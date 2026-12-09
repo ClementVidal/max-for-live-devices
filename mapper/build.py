@@ -1,7 +1,9 @@
-"""Build "Mapper.amxd": up to 16 knobs, each mapped to up to 4 Live parameters.
+"""Build "Mapper.amxd": up to 16 knobs, each mapped to up to 4 Live parameters, 8 presets.
 
 Run from anywhere:  ../.venv/bin/python build.py
-The logic lives in mapper.js (next to the device); this script only builds the patch.
+The logic lives in mapper.js, embedded in the device at the end of this script. mapper.js
+also moves objects when the knob count changes: the layout numbers below must match its
+LAYOUT (test/mapper.test.js checks it against the built device).
 """
 import os
 from pathlib import Path
@@ -13,20 +15,114 @@ HERE = Path(__file__).resolve().parent
 os.chdir(HERE)  # maxpylang reads mapper.js from the current folder to size the js object
 
 DEVICE = "Mapper.amxd"
-MAX_KNOBS, SLOTS, COLS, PRESETS = 16, 4, 8, 8
-DEVICE_WIDTH = 692
+MAX_KNOBS, SLOTS, PRESETS = 16, 4, 8
+DEFAULT_COUNT = 8           # knob count tab starts on "8"
+
+# ---------------------------------------------------------------- theme
+BG = [0.082, 0.086, 0.098, 1.0]      # device background
+SIDE = [0.114, 0.118, 0.137, 1.0]    # sidebar
+CARD = [0.129, 0.133, 0.153, 1.0]    # editor card
+SURF = [0.188, 0.196, 0.22, 1.0]     # controls
+BORDER = [0.27, 0.28, 0.31, 1.0]
+TEXT = [0.88, 0.89, 0.91, 1.0]       # THEME.text in mapper.js
+DIM = [0.47, 0.49, 0.54, 1.0]        # THEME.dim
+FAINT = [0.47, 0.49, 0.54, 0.35]     # inactive controls
+ACCENT = [1.0, 0.66, 0.26, 1.0]      # THEME.accent
+ACCENT_BG = [0.33, 0.23, 0.11, 1.0]  # selected knob name
+ARMED = [0.85, 0.33, 0.3, 1.0]       # Store armed
+NONE = [0.0, 0.0, 0.0, 0.0]
+FONT, FONT_BOLD = "Ableton Sans Medium", "Ableton Sans Bold"
+
+# ---------------------------------------------------------------- layout (= mapper.js LAYOUT)
+GRID_X, GRID_Y, CELL_W, CELL_H = 108, 8, 60, 78
+DIAL, NAME = [8, 0, 44, 46], [2, 49, 56, 16]
+CARD_GAP, CARD_W, MARGIN = 6, 270, 6
+EDITOR = {
+    "editor_card": [0, 6, 270, 156],
+    "edit_title": [10, 12, 160, 14],
+    "knob_name": [10, 28, 250, 20],
+    "hdr_target": [10, 54, 80, 12],
+    "hdr_min": [184, 54, 30, 12],
+    "hdr_max": [216, 54, 30, 12],
+}
+SLOT_Y, SLOT_H = 70, 22
+SLOT = {
+    "slot_map_": [10, 0, 34, 18],
+    "slot_name_": [48, 1, 132, 16],
+    "slot_min_": [184, 0, 30, 18],
+    "slot_max_": [216, 0, 30, 18],
+    "slot_clear_": [250, 2, 14, 14],
+}
+
+
+def grid_cols(n):
+    return max(1, n // 2)
+
+
+def card_x(n):
+    return GRID_X + grid_cols(n) * CELL_W + CARD_GAP
+
+
+def layout_for(n):
+    rects, cols = {}, grid_cols(n)
+    for k in range(MAX_KNOBS):
+        col, row = (k % cols, k // cols) if k < n else (0, 0)
+        x, y = GRID_X + col * CELL_W, GRID_Y + row * CELL_H
+        rects[f"knob_{k}"] = [x + DIAL[0], y + DIAL[1], DIAL[2], DIAL[3]]
+        rects[f"sel_{k}"] = [x + NAME[0], y + NAME[1], NAME[2], NAME[3]]
+    cx = card_x(n)
+    for name, (x, y, w, h) in EDITOR.items():
+        rects[name] = [cx + x, y, w, h]
+    for s in range(SLOTS):
+        for prefix, (x, y, w, h) in SLOT.items():
+            rects[f"{prefix}{s}"] = [cx + x, SLOT_Y + s * SLOT_H + y, w, h]
+    return rects
+
+
+RECTS = layout_for(DEFAULT_COUNT)
+DEVICE_WIDTH = card_x(DEFAULT_COUNT) + CARD_W + MARGIN
+
+# ---------------------------------------------------------------- styles per object kind
+STYLE = {
+    "label": dict(textcolor=DIM, fontname=FONT_BOLD, fontsize=8.0),
+    "dial": dict(showname=0, shownumber=1, fontname=FONT, fontsize=9.0, textcolor=TEXT,
+                 activedialcolor=ACCENT, dialcolor=ACCENT, activefgdialcolor=SURF, fgdialcolor=SURF,
+                 activeneedlecolor=TEXT, needlecolor=TEXT, bordercolor=NONE, focusbordercolor=ACCENT),
+    "name": dict(fontname=FONT, fontsize=9.0, rounded=3.0,
+                 bgcolor=NONE, activebgcolor=NONE, bgoncolor=ACCENT_BG, activebgoncolor=ACCENT_BG,
+                 textcolor=DIM, activetextcolor=DIM, textoffcolor=DIM, activetextoncolor=ACCENT,
+                 bordercolor=NONE, focusbordercolor=NONE),
+    "button": dict(fontname=FONT, fontsize=9.0, rounded=3.0,
+                   bgcolor=SURF, activebgcolor=SURF, bgoncolor=ACCENT, activebgoncolor=ACCENT,
+                   textcolor=FAINT, activetextcolor=TEXT, textoffcolor=FAINT, activetextoncolor=BG,
+                   bordercolor=NONE, focusbordercolor=ACCENT),
+    "store": dict(fontname=FONT, fontsize=9.0, rounded=3.0,
+                  bgcolor=SURF, activebgcolor=SURF, bgoncolor=ARMED, activebgoncolor=ARMED,
+                  textcolor=DIM, activetextcolor=TEXT, activetextoncolor=TEXT,
+                  bordercolor=NONE, focusbordercolor=ACCENT),
+    "clear": dict(fontname=FONT_BOLD, fontsize=10.0, rounded=7.0,
+                  bgcolor=NONE, activebgcolor=NONE, bgoncolor=ARMED, activebgoncolor=ARMED,
+                  textcolor=FAINT, textoffcolor=FAINT, activetextcolor=DIM, activetextoncolor=TEXT,
+                  bordercolor=NONE, focusbordercolor=NONE),
+    "tab": dict(fontname=FONT, fontsize=9.0, rounded=3.0,
+                bgcolor=SURF, activebgcolor=SURF, bgoncolor=ACCENT, activebgoncolor=ACCENT,
+                textcolor=TEXT, textoncolor=BG, inactivetextoffcolor=DIM, inactivetextoncolor=BG,
+                bordercolor=NONE, focusbordercolor=ACCENT),
+    "numbox": dict(fontname=FONT, fontsize=9.0, appearance=0,
+                   activebgcolor=SURF, textcolor=TEXT, activeslidercolor=ACCENT_BG,
+                   bordercolor=NONE, focusbordercolor=ACCENT, tricolor=DIM, activetricolor=ACCENT),
+    "slot_text": dict(textcolor=DIM, fontname=FONT, fontsize=9.5),
+}
 
 patch = mp.MaxPatch()
+connections = []
 
 
-# Box attributes that clash with MaxObject's own arguments, set on the box after creation.
-RAW_ATTRIBS = ("text", "texton")
-
-
-def place(box, x, y, **attribs):
-    raw = {key: attribs.pop(key) for key in RAW_ATTRIBS if key in attribs}
+def place(box, x, y, raw=None, **attribs):
+    """Place a box; `raw` attributes are written as-is (theme colors, fonts, text...)."""
     obj = mp.MaxObject(box, **attribs)
-    obj._dict["box"].update(raw)
+    if raw:
+        obj._dict["box"].update(raw)
     return patch.place(obj, starting_pos=[x, y])[0]
 
 
@@ -36,23 +132,42 @@ def hide_param(obj, visibility=2):
     block["parameter_invisible"] = visibility
 
 
-def ui(box, rect, varname=None, **attribs):
+def ui(box, rect, varname=None, style=None, raw=None, background=0, **attribs):
+    """A presentation object at `rect` (or at its layout rect when rect is None)."""
+    rect = rect or RECTS[varname]
+    full = dict(STYLE.get(style, {}))
+    full.update(raw or {})
+    full.update(presentation=1, presentation_rect=list(rect), background=background)
     if varname:
-        attribs["varname"] = varname
-    return place(box, rect[0] + 900, rect[1] + 20, presentation=1, presentation_rect=rect, **attribs)
+        full["varname"] = varname
+    return place(box, rect[0] + 1000, rect[1] + 20, raw=full, **attribs)
 
 
-connections = []
+def panel(rect, color, varname=None, rounded=0.0):
+    return ui("panel", rect, varname=varname, background=1, raw=dict(
+        bgcolor=color, bgfillcolor={"type": "color", "color": color},
+        border=0, bordercolor=NONE, rounded=rounded))
 
-# --- audio pass-through (audio effect) ------------------------------------
+
+def label(rect, text, varname=None, style="label", **raw):
+    return ui("live.comment", rect, varname=varname, style=style, raw=dict(text=text, **raw))
+
+
+def to_mapper(src, prefix, x, y):
+    pre = place(f"prepend {prefix}", x, y)
+    connections.extend([(src.outs[0], pre.ins[0]), (pre.outs[0], mapper.ins[0])])
+
+
+# ---------------------------------------------------------------- audio pass-through
 plug_in = place("plugin~", 20, 20)
 plug_out = place("plugout~", 20, 80)
 connections += [(plug_in.outs[0], plug_out.ins[0]), (plug_in.outs[1], plug_out.ins[1])]
 
-# --- logic -----------------------------------------------------------------
+# ---------------------------------------------------------------- logic
 mapper = place("js mapper.js", 20, 400, varname="mapper")
 this_device = place("live.thisdevice", 20, 340)
-connections.append((this_device.outs[0], mapper.ins[0]))
+connections += [(this_device.outs[0], mapper.ins[0]),
+                (mapper.outs[3], this_device.ins[0])]   # setwidth
 
 # The mapping state is saved in the Live Set by a pattr bound to the js (getvalueof /
 # setvalueof), in Parameter Mode as a Blob (type 3), Stored Only (visibility 1).
@@ -72,97 +187,103 @@ defer = place("deferlow", 200, 470)
 connections += [(mapper.outs[2], picker.ins[0]), (picker.outs[1], picked.ins[0]),
                 (picked.outs[0], defer.ins[0]), (defer.outs[0], mapper.ins[0])]
 
+# ---------------------------------------------------------------- backgrounds (bottom layer first)
+panel([0, 0, 1400, 172], BG)
+panel([0, 0, 100, 172], SIDE)
+panel(None, CARD, varname="editor_card", rounded=6.0)
 
-def to_mapper(src, prefix, x, y):
-    pre = place(f"prepend {prefix}", x, y)
-    connections.extend([(src.outs[0], pre.ins[0]), (pre.outs[0], mapper.ins[0])])
+# ---------------------------------------------------------------- sidebar: title, knob count, presets
+label([10, 8, 84, 18], "MAPPER", style=None, textcolor=ACCENT, fontname=FONT_BOLD, fontsize=12.0)
 
-
-# --- header: knob count, presets --------------------------------------------------
-count = ui("live.tab", [4, 4, 84, 16], varname="knob_count",
-           annotation="Number of knobs shown: 2, 4, 8 or 16. Hidden knobs release their "
-                      "targets and keep their mapping for when they are shown again.")
+label([10, 34, 84, 12], "KNOBS")
+count = ui("live.tab", [10, 48, 84, 17], varname="knob_count", style="tab",
+           raw=dict(annotation="Number of knobs: 2, 4, 8 or 16. The device resizes to fit. Hidden "
+                               "knobs release their targets and keep their mapping."))
 count.parameter("Knob Count", options=["2", "4", "8", "16"], initial=2)
 hide_param(count, 1)
 to_mapper(count, "count", 20, 300)
 
-PX = 100  # preset row
+label([10, 74, 84, 12], "PRESETS")
 for p in range(PRESETS):
-    b = ui("live.text", [PX + p * 22, 4, 20, 16], varname=f"preset_{p}", mode=1,
-           text=str(p + 1), texton=str(p + 1),
-           annotation=f"Preset {p + 1}: click to recall the knob values saved here. "
-                      "To save the current knob values here, turn Store on, then click. "
-                      "Dimmed: empty.")
+    b = ui("live.text", [10 + (p % 4) * 21, 88 + (p // 4) * 20, 19, 17], varname=f"preset_{p}",
+           style="button", raw=dict(mode=1, text=str(p + 1), texton=str(p + 1),
+           annotation=f"Preset {p + 1}: click to recall the knob values saved here. To save "
+                      "the current values here, turn Store on, then click. Dimmed: empty."))
     b.parameter(f"Preset Button {p + 1}")
     hide_param(b)
     to_mapper(b, f"pbtn {p}", 20 + p * 110, 120)
 
-store = ui("live.text", [PX + PRESETS * 22 + 2, 4, 40, 16], varname="preset_store", mode=1,
-           text="Store", texton="Store",
-           annotation="Store: turn on, then click a preset button to save the current knob values there.")
+store = ui("live.text", [10, 131, 40, 17], varname="preset_store", style="store",
+           raw=dict(mode=1, text="Store", texton="Store",
+                    annotation="Store: turn on, then click a preset number to save the current knob values there."))
 store.parameter("Store")
 hide_param(store)
 to_mapper(store, "store", 900, 120)
 
-preset_param = ui("live.numbox", [PX + PRESETS * 22 + 46, 4, 30, 16], varname="preset_param",
-                  annotation="Preset: the current preset (1-8). Automate it or map it to a MIDI "
-                             "control to switch presets; empty presets are skipped.")
+preset_param = ui("live.numbox", [54, 131, 40, 17], varname="preset_param", style="numbox",
+                  raw=dict(annotation="Preset: the current preset (1-8). Automate it or map it to "
+                                      "a MIDI control to switch presets; empty presets are skipped."))
 preset_param.parameter("Preset", 1, PRESETS, initial=1, integer=True, unit="int")
 to_mapper(preset_param, "preset", 1010, 120)
 
-# --- knobs -------------------------------------------------------------------
+# ---------------------------------------------------------------- knobs
 for k in range(MAX_KNOBS):
-    row, col = divmod(k, COLS)
-    x, y = 4 + col * 48, 26 + row * 70
-    dial = ui("live.dial", [x, y, 44, 48], varname=f"knob_{k}",
-              annotation=f"Knob {k + 1}: controls the Live parameters mapped to it. "
-                         "Click edit below to choose them.")
+    hidden = 1 if k >= DEFAULT_COUNT else 0   # mapper.js shows them when the count goes up
+    dial = ui("live.dial", None, varname=f"knob_{k}", style="dial",
+              raw=dict(hidden=hidden, annotation=f"Knob {k + 1}: controls the Live parameters mapped to it. "
+                                  "Click its name below to edit them."))
     dial.parameter(f"Knob {k + 1}", 0, 100, initial=0, unit="percent")
     to_mapper(dial, f"knob {k}", 20 + k * 110, 200)
 
-    edit = ui("live.text", [x, y + 49, 44, 14], varname=f"sel_{k}", mode=1, text="edit", texton="edit",
-              annotation=f"Show the targets of knob {k + 1} in the panel on the right. "
-                         "The number is how many parameters it controls.")
-    edit.parameter(f"Edit {k + 1}")
-    hide_param(edit)
-    to_mapper(edit, f"sel {k}", 20 + k * 110, 240)
+    name = ui("live.text", None, varname=f"sel_{k}", style="name",
+              raw=dict(mode=1, text=f"Knob {k + 1}", texton=f"Knob {k + 1}", hidden=hidden,
+                       annotation="Click to edit this knob: its name and its targets, in the panel on the right."))
+    name.parameter(f"Edit {k + 1}")
+    hide_param(name)
+    to_mapper(name, f"sel {k}", 20 + k * 110, 240)
 
-# --- editor for the selected knob ----------------------------------------------
-EX = 400
-ui("live.line", [EX - 10, 4, 5, 156], orientation=0)
-ui("live.comment", [EX, 4, 186, 18], varname="edit_title", text="Knob 1 targets")
-ui("live.comment", [EX + 190, 4, 40, 18], text="Min")
-ui("live.comment", [EX + 230, 4, 40, 18], text="Max")
+# ---------------------------------------------------------------- editor card
+label(None, "KNOB 1", varname="edit_title", style=None, textcolor=ACCENT, fontname=FONT_BOLD, fontsize=9.0)
+name_field = ui("textedit", None, varname="knob_name", raw=dict(
+    keymode=1, outputmode=1, lines=1, tabmode=1, wordwrap=0, nosymquotes=1, border=1.0, rounded=3.0,
+    bgcolor=SURF, bordercolor=BORDER, textcolor=TEXT, fontname=FONT, fontsize=10.0,
+    annotation="Knob name: type a new name, then press Enter. Empty resets it."))
+to_mapper(name_field, "rename", 1120, 120)
+label(None, "TARGET", varname="hdr_target")
+label(None, "MIN", varname="hdr_min")
+label(None, "MAX", varname="hdr_max")
+
 for s in range(SLOTS):
-    y = 26 + s * 32
-    m = ui("live.text", [EX, y, 36, 16], varname=f"slot_map_{s}", mode=1, text="Map", texton="...",
-           annotation="Map: turn on, then click any parameter in Live (device knob, rack macro, "
-                      "volume, send...). It then follows this knob.")
+    m = ui("live.text", None, varname=f"slot_map_{s}", style="button",
+           raw=dict(mode=1, text="Map", texton="Map", activetextcolor=TEXT,
+                    annotation="Map: turn on, then click any parameter in Live (device knob, rack "
+                               "macro, volume, send...). It then follows this knob."))
     m.parameter(f"Map {s + 1}")
     hide_param(m)
     to_mapper(m, f"map {s}", 20 + s * 110, 560)
 
-    ui("live.comment", [EX + 40, y, 146, 16], varname=f"slot_name_{s}", text="empty: click Map")
+    label(None, "—", varname=f"slot_name_{s}", style="slot_text")
 
-    lo = ui("live.numbox", [EX + 190, y, 36, 16], varname=f"slot_min_{s}",
-            annotation="Min: the target's value when the knob is at 0 %. Min above Max reverses the knob.")
+    lo = ui("live.numbox", None, varname=f"slot_min_{s}", style="numbox",
+            raw=dict(annotation="Min: the target's value when the knob is at 0 %. Min above Max reverses the knob."))
     lo.parameter(f"Min {s + 1}", 0, 100, initial=0, unit="percent")
     hide_param(lo)
     to_mapper(lo, f"rmin {s}", 20 + s * 110, 600)
 
-    hi = ui("live.numbox", [EX + 230, y, 36, 16], varname=f"slot_max_{s}",
-            annotation="Max: the target's value when the knob is at 100 %.")
+    hi = ui("live.numbox", None, varname=f"slot_max_{s}", style="numbox",
+            raw=dict(annotation="Max: the target's value when the knob is at 100 %."))
     hi.parameter(f"Max {s + 1}", 0, 100, initial=100, unit="percent")
     hide_param(hi)
     to_mapper(hi, f"rmax {s}", 20 + s * 110, 640)
 
-    c = ui("live.text", [EX + 272, y, 16, 16], varname=f"slot_clear_{s}", mode=0, text="x",
-           annotation="Remove this target: the parameter is released and works normally again.")
+    c = ui("live.text", None, varname=f"slot_clear_{s}", style="clear",
+           raw=dict(mode=0, text="×", texton="×",
+                    annotation="Remove this target: the parameter is released and works normally again."))
     c.parameter(f"Clear {s + 1}")
     hide_param(c)
     to_mapper(c, f"clear {s}", 20 + s * 110, 680)
 
-# --- 64 live.remote~ (one per knob x slot) ---------------------------------------
+# ---------------------------------------------------------------- 64 live.remote~ (one per knob x slot)
 n = MAX_KNOBS * SLOTS
 indices = " ".join(str(i) for i in range(n))
 values = place(f"route {indices}", 20, 460)
@@ -176,7 +297,7 @@ patch.connect(*connections)
 patch.save(DEVICE, device_type="audio_effect")
 
 # Post-process the saved device:
-# - open in presentation, fixed width;
+# - open in presentation, width for the default knob count (mapper.js resizes it at init);
 # - embed mapper.js in the device: the [js mapper.js] box (used above so maxpylang knows its
 #   inlets and outlets) becomes [v8 @embed 1] holding the code, as Max 9 saves it. The .amxd
 #   is then a single file: no .js next to it, no Freeze needed.
