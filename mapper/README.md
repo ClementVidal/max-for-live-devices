@@ -35,6 +35,9 @@ En survolant n'importe quel contrôle, l'Info View de Live (en bas à gauche) ex
 - **Le champ de nom** : taper un nouveau nom puis Entrée. Il s'affiche sous le knob (24
   caractères max). Un nom vide remet `Knob N`. Le nom est sauvé avec le Set ; le paramètre
   Live garde son nom `Knob N` (Live ne permet pas de renommer un paramètre à la volée).
+- **Les 16 pastilles** à droite de `KNOB n` : la couleur du knob (celle de la palette des clips
+  de Live). Elle colore l'arc du knob et la LED de son encodeur sur le Launch Control 3. Sauvée
+  avec le Set.
 - **Map** : l'activer, puis cliquer un paramètre dans Live. La ligne affiche
   `Device › Paramètre` (ou `Piste › Send A` pour le mixer). `—` = emplacement libre.
 - **Min / Max** : valeur de la cible quand le knob est à 0 % / 100 %. Min > Max inverse le sens.
@@ -53,14 +56,15 @@ rangée. Quand on sélectionne une autre piste, le LC3 est relâché et revient 
 Réglage, une fois, dans Live > Settings > Link, Tempo & MIDI :
 - **Control Surface** : `MaxForLive` dans un emplacement libre ; **Input** et **Output** : le port
   **DAW** du Launch Control 3 (pas le port MIDI principal).
-- Si un autre emplacement utilise le script Novation `Launch Control 3` sur ce même port DAW,
-  le mettre sur `None` : les deux se disputeraient le contrôleur.
+- **Aucun emplacement ne doit utiliser le script Novation `Launch Control 3`** (Control Surface
+  sur `None`, pas seulement ses ports ; relancer Live si besoin). Sinon il reçoit les boutons
+  (ils font mute / solo des pistes) et redessine ses couleurs.
 - Dans la section MIDI Ports, rien d'autre à activer pour ce port.
 
 Le script Novation n'est pas utilisé : Mapper déclare lui-même les 16 encodeurs (CC 13-28,
 canal 16) auprès de la surface MaxForLive, met le LC3 en mode DAW, et écrit l'écran en SysEx
 (guide de programmation Novation v1.1). S'il y a plusieurs Mapper sur la piste, le premier prend
-le contrôleur. Pendant le lien, les encodeurs utilisés sont allumés en vert.
+le contrôleur. Pendant le lien, chaque encodeur utilisé prend la couleur de son knob.
 
 Les 8 boutons sous les encodeurs rappellent les presets 1 à 8 (avec Store activé, ils
 enregistrent). Leur LED suit le device : orange = preset courant, gris = preset enregistré,

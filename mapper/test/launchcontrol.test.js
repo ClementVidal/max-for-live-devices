@@ -153,7 +153,7 @@ assert.strictEqual(text(13, 1), "50 %");
 assert.strictEqual(text(22, 0), "Dlai", "knob 6 of 8 = row 2, column 2: CC 22");
 assert.strictEqual(ui.lc3_status, "LC3: linked");
 assert.ok(midi.some(function (b) { return b.join() === [0xB6, 0x48, 0x00].join(); }), "row 2 absolute");
-assert.strictEqual(leds(13)[leds(13).length - 1], "0 127 24", "linked encoder: green");
+assert.strictEqual(leds(13)[leds(13).length - 1], "127 82 20", "linked encoder: its knob colour (default amber)");
 assert.strictEqual(leds(13).length, 2, "LEDs sent twice (after the LC3 has redrawn)");
 assert.strictEqual(leds(17).length, 0, "encoder 5 not linked with 8 knobs");
 var waitAt = midi.findIndex(function (b) { return b[0] === 0xF0; });
@@ -202,6 +202,14 @@ moveEncoder(8, 0);                // position echo (knob 5 is at 0): ignored
 moveEncoder(8, 127);
 assert.deepStrictEqual(toMapper[toMapper.length - 1], ["ctl", 4, 100]);
 
+// ---- knob colour while linked: the encoder's LED follows; unlinked knobs: stored only
+m.knobcolor(0, 13, 63, 127);
+assert.strictEqual(leds(13).pop(), "13 63 127");
+var nl = leds(17).length;
+m.knobcolor(4, 127, 0, 0);       // knob 5 is on encoder 9 (CC 21) with 8 knobs
+assert.strictEqual(leds(21).pop(), "127 0 0");
+assert.strictEqual(leds(17).length, nl);
+
 // ---- rename while linked
 m.knobname(0, "Cutoff");
 assert.strictEqual(text(13, 0), "Cutoff");
@@ -209,6 +217,7 @@ assert.strictEqual(text(13, 0), "Cutoff");
 // ---- 16 knobs: re-linked on all 16 encoders, in the same order as the device
 m.knobcount(16);
 assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 16);
+assert.strictEqual(leds(13).pop(), "13 63 127", "colours kept across a relink");
 moveEncoder(8, 127);
 assert.deepStrictEqual(toMapper[toMapper.length - 1], ["ctl", 8, 100], "16 knobs: encoder 9 = knob 9");
 assert.strictEqual(toMapper.filter(function (o) { return o[1] === 4; }).length, 1,

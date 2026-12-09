@@ -280,6 +280,23 @@ m.setvalueof(JSON.stringify({ t: [], p: [], n: ["", "Drive"] }));
 m.bang();
 assert.strictEqual(uiState["sel_1.text"], "Drive", "names come back with the Set");
 
+// ---- knob colours: swatches set the edited knob's colour (arc + LC3)
+m.sel(3);
+m.pickcolor(9);
+assert.strictEqual(uiState["color_9.bordercolor"], "0.88 0.89 0.91 1", "picked swatch outlined");
+assert.strictEqual(uiState["color_2.bordercolor"], "0 0 0 0");
+assert.strictEqual(uiState["knob_3.activedialcolor"], [0x10 / 255, 0xA4 / 255, 0xEE / 255, 1].join(" "));
+assert.deepStrictEqual(lc3.filter(function (o) { return o[0] === "knobcolor" && o[1] === 3; }).pop(),
+    ["knobcolor", 3, 8, 82, 119], "colour sent to the LC3 in 0-127");
+assert.deepStrictEqual(JSON.parse(m.getvalueof()).col.slice(0, 4), [2, 2, 2, 9], "saved with the Set");
+m.sel(0);
+assert.strictEqual(uiState["color_2.bordercolor"], "0.88 0.89 0.91 1", "knob 1 keeps the default");
+var savedColors = m.getvalueof();
+vm.runInContext("ready = false; pendingState = null; colors[3] = 0;", sandbox);
+m.setvalueof(savedColors);
+m.bang();
+assert.strictEqual(uiState["knob_3.activedialcolor"], [0x10 / 255, 0xA4 / 255, 0xEE / 255, 1].join(" "), "colours come back");
+
 // ---- the layout in mapper.js matches the built device (8 knobs, as saved)
 var amxd = fs.readFileSync(path.join(__dirname, "..", "Mapper.amxd"));
 var at = amxd.indexOf("ptch");
@@ -290,6 +307,15 @@ JSON.parse(json).patcher.boxes.forEach(function (b) {
     if (b.box.varname && b.box.presentation_rect) built[b.box.varname] = b.box.presentation_rect;
 });
 assert.ok(Object.keys(built).length > 40, "presentation rects read from Mapper.amxd");
+// swatch colours in the device = mapper.js PALETTE
+var palette = vm.runInContext("PALETTE", sandbox);
+JSON.parse(json).patcher.boxes.forEach(function (b) {
+    var m2 = /^color_(\d+)$/.exec(b.box.varname || "");
+    if (!m2) return;
+    var h = palette[Number(m2[1])];
+    var want = [0, 2, 4].map(function (i) { return Math.round(parseInt(h.substr(i, 2), 16) / 255 * 1e4) / 1e4; });
+    assert.deepStrictEqual(b.box.bgcolor.slice(0, 3), want, "swatch " + m2[1] + " colour");
+});
 var expected = vm.runInContext("layoutFor(8)", sandbox);
 Object.keys(expected).forEach(function (name) {
     if (/^(knob|sel)_(\d+)$/.test(name) && Number(name.split("_")[1]) >= 8) return;  // hidden

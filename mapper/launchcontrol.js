@@ -12,6 +12,7 @@
 //   knobcount n         knob count (2, 4, 8, 16)            (from mapper.js)
 //   knobname k <words>  knob k's name                       (from mapper.js)
 //   knobvalue k v       knob k's value, 0..100              (from mapper.js)
+//   knobcolor k r g b   knob k's colour, 0..127 a channel   (from mapper.js)
 //   presetstate p s     preset p (0-7): 0 empty, 1 filled, 2 current (from mapper.js)
 // Outlet 0 -> mapper.js (through deferlow):
 //   "ctl k v"   an encoder moved, set knob k to v (0..100)
@@ -24,7 +25,7 @@
 //   the 8 buttons under the encoders: CC 37-44 on channel 1 (127 pressed, 0 released).
 //   screen: SysEx F0 00 20 29 02 16, then 04 <target> <config> (configure a display) and
 //   06 <target> <field> <text> (set a text field). Encoder displays use target = their CC.
-//   LED colour: SysEx ... 01 53 <CC> <R> <G> <B> (0-127 each).
+//   LED colour: SysEx ... 01 53 <CC> <R> <G> <B> (0-127 each). Encoders take their knob's colour.
 //   feature controls, CC on channel 7: 1Eh = surface mode (02h DAW Control),
 //   45h / 48h = row 1 / row 2 relative output (00h: off, absolute).
 
@@ -47,7 +48,7 @@ var BTN_CC = 37;                 // first of the 8 buttons under the encoders
 var BTN_STATUS = 0xB0;           // Control Change, channel 1
 var PRESETS = 8;
 // LED colours, RGB 0-127
-var GREEN = [0, 127, 24];        // encoder linked to a knob
+var AMBER = [127, 82, 20];       // knob colour until mapper.js sends one
 var ORANGE = [127, 84, 16];      // current preset (the device's accent)
 var GREY = [24, 24, 28];         // preset with values saved
 var OFF = [0, 0, 0];
@@ -63,7 +64,8 @@ var thePatcher = null;
 var knobCount = 8;
 var names = [];
 var values = [];
-for (var k = 0; k < MAX_KNOBS; k++) { names[k] = "Knob " + (k + 1); values[k] = 0; }
+var colors = [];
+for (var k = 0; k < MAX_KNOBS; k++) { names[k] = "Knob " + (k + 1); values[k] = 0; colors[k] = AMBER; }
 
 var myDeviceId = 0;
 var myTrackId = 0;
@@ -261,7 +263,7 @@ function link() {
     // What shows first: LEDs and positions, then the screens
     var i;
     for (i = 0; i < links.length; i++) {
-        led(ENC_CC + links[i].enc, GREEN);
+        led(ENC_CC + links[i].enc, colors[links[i].k]);
         setPosition(links[i], Math.round(values[links[i].k] * 1.27));
     }
     showPresets();
@@ -274,7 +276,7 @@ function link() {
     configure(STATIONARY, 0x7F);                  // bring it up
     // the LEDs once more, in case the LC3 redrew its own colours over them
     wait(SETTLE_MS);
-    for (i = 0; i < links.length; i++) led(ENC_CC + links[i].enc, GREEN);
+    for (i = 0; i < links.length; i++) led(ENC_CC + links[i].enc, colors[links[i].k]);
     showPresets();
     linked = true;
     status("LC3: linked", THEME.accent);
@@ -463,6 +465,15 @@ function knobvalue(k, v) {
     if (cc !== l.lastIn) setPosition(l, cc);
     l.lastIn = -1;
     setText(ENC_CC + l.enc, 1, valueText(v));
+}
+
+function knobcolor(k, r, g, b) {
+    if (k < 0 || k >= MAX_KNOBS) return;
+    var c = [r, g, b];
+    if (c.join() === colors[k].join()) return;
+    colors[k] = c;
+    var l = linked ? linkFor(k) : null;
+    if (l) led(ENC_CC + l.enc, c);
 }
 
 function presetstate(p, st) {

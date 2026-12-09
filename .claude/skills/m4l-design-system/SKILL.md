@@ -51,6 +51,16 @@ Max colors are RGBA lists of 0..1 floats. Use these names in `build.py` and the 
 
 Text on an `ACCENT` background is `BG` (dark on orange), never white.
 
+### Item colours (user-picked)
+
+When the user gives items their own colour (Mapper's knobs), offer exactly these 16, taken
+from Live's clip palette, in this order. Default: `FFA529` (amber, close to `ACCENT`). On a
+Launch Control 3 LED, send each channel as `round(v / 255 * 127)`.
+
+`FF3636` red, `F66C03` orange, `FFA529` amber, `FFF034` yellow, `BFFB00` lime, `1AFF2F` green,
+`25FFA8` mint, `5CFFE8` aqua, `8BC5FF` sky, `10A4EE` blue, `5480E4` cobalt, `886CE4` indigo,
+`D86CE4` violet, `FF39D4` magenta, `FF94A6` pink, `FFFFFF` white.
+
 ## Typography
 
 - Font: `Ableton Sans Medium`; bold: `Ableton Sans Bold`. Nothing else.
@@ -119,6 +129,12 @@ parameter so it can be MIDI-mapped to a pad. Square 19 × 17, `SURF`, text `TEXT
 `ACCENT`, `activetextcolor` `BG`. Don't use a toggle for "current item": a mapped pad would
 toggle it off.
 
+**Colour picker (16 × `live.text` mode 0)**: one swatch per palette colour, 10 × 10, pitch 12,
+rounded 2, all four background colours set to the swatch colour, no text. The chosen one gets
+`bordercolor TEXT` from JS, the others `NONE`. In a card it sits on the title row, right of a
+short title (Mapper: x 68..258, y 14). The item's colour then replaces `ACCENT` on its own
+control (dial arc: `dialcolor` and `activedialcolor`).
+
 **Destructive mode (`live.text`, e.g. Store)**: like a button but `ARMED` when on, `TEXT` on it.
 
 **Remove (`live.text` mode 0, `×`)**: transparent, 14 × 14, rounded 7, `FAINT` when inactive,
@@ -181,3 +197,5 @@ This is the single source of truth for how devices look. When you build or chang
   removed.
 - 2026-12-09, **Mapper** (branch launch-control-mapping): status line for the Launch Control 3
   link (component "Status line").
+- 2026-12-09, **Mapper** (branch launch-control-mapping): per-knob colours from a 16-colour
+  palette ("Item colours", "Colour picker"); the card title shrinks to 56 px to make room.

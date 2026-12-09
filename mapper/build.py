@@ -33,18 +33,27 @@ ARMED = [0.85, 0.33, 0.3, 1.0]       # Store armed
 NONE = [0.0, 0.0, 0.0, 0.0]
 FONT, FONT_BOLD = "Ableton Sans Medium", "Ableton Sans Bold"
 
+# Knob colours (= mapper.js PALETTE): 16 colours of Live's clip palette
+PALETTE = ["FF3636", "F66C03", "FFA529", "FFF034", "BFFB00", "1AFF2F", "25FFA8", "5CFFE8",
+           "8BC5FF", "10A4EE", "5480E4", "886CE4", "D86CE4", "FF39D4", "FF94A6", "FFFFFF"]
+
+
+def hex_rgba(h):
+    return [round(int(h[i:i + 2], 16) / 255, 4) for i in (0, 2, 4)] + [1.0]
+
 # ---------------------------------------------------------------- layout (= mapper.js LAYOUT)
 GRID_X, GRID_Y, CELL_W, CELL_H = 108, 8, 60, 78
 DIAL, NAME = [8, 0, 44, 46], [2, 49, 56, 16]
 CARD_GAP, CARD_W, MARGIN = 6, 270, 6
 EDITOR = {
     "editor_card": [0, 6, 270, 156],
-    "edit_title": [10, 12, 160, 14],
+    "edit_title": [10, 12, 56, 14],
     "knob_name": [10, 28, 250, 20],
     "hdr_target": [10, 54, 80, 12],
     "hdr_min": [184, 54, 30, 12],
     "hdr_max": [216, 54, 30, 12],
 }
+SWATCH_X, SWATCH_Y, SWATCH, SWATCH_PITCH = 68, 14, 10, 12   # colour picker, title row
 SLOT_Y, SLOT_H = 70, 22
 SLOT = {
     "slot_map_": [10, 0, 34, 18],
@@ -73,6 +82,8 @@ def layout_for(n):
     cx = card_x(n)
     for name, (x, y, w, h) in EDITOR.items():
         rects[name] = [cx + x, y, w, h]
+    for i in range(len(PALETTE)):
+        rects[f"color_{i}"] = [cx + SWATCH_X + i * SWATCH_PITCH, SWATCH_Y, SWATCH, SWATCH]
     for s in range(SLOTS):
         for prefix, (x, y, w, h) in SLOT.items():
             rects[f"{prefix}{s}"] = [cx + x, SLOT_Y + s * SLOT_H + y, w, h]
@@ -115,6 +126,7 @@ STYLE = {
     "numbox": dict(fontname=FONT, fontsize=9.0, appearance=0,
                    activebgcolor=SURF, textcolor=TEXT, activeslidercolor=ACCENT_BG,
                    bordercolor=NONE, focusbordercolor=ACCENT, tricolor=DIM, activetricolor=ACCENT),
+    "swatch": dict(rounded=2.0, bordercolor=NONE, focusbordercolor=NONE),
     "slot_text": dict(textcolor=DIM, fontname=FONT, fontsize=9.5),
 }
 
@@ -260,6 +272,14 @@ name_field = ui("textedit", None, varname="knob_name", raw=dict(
     bgcolor=SURF, bordercolor=BORDER, textcolor=TEXT, fontname=FONT, fontsize=10.0,
     annotation="Knob name: type a new name, then press Enter. Empty resets it."))
 to_mapper(name_field, "rename", 1120, 120)
+for i, h in enumerate(PALETTE):
+    c = hex_rgba(h)
+    sw = ui("live.text", None, varname=f"color_{i}", style="swatch",
+            raw=dict(mode=0, text="", texton="", bgcolor=c, activebgcolor=c, bgoncolor=c, activebgoncolor=c,
+                     annotation="Knob colour: the knob's arc here and its encoder's LED on the Launch Control 3."))
+    sw.parameter(f"Color {i + 1}")
+    hide_param(sw)
+    to_mapper(sw, f"pickcolor {i}", 20 + i * 70, 720)
 label(None, "TARGET", varname="hdr_target")
 label(None, "MIN", varname="hdr_min")
 label(None, "MAX", varname="hdr_max")

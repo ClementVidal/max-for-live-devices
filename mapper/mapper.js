@@ -15,13 +15,14 @@
 //                        Launch Control button): recall, or save if Store is on
 //   store v              Store button toggled
 //   ctl k v              launchcontrol.js: an encoder moved, set knob k to v (0..100)
+//   pickcolor i          colour swatch i (0-15) clicked: colour of the knob being edited
 //
 // Outlets:
 //   0: "r value"     r = remote index (k*4+s), value 0..1  -> live.remote~ left inlet (@normalized 1)
 //   1: "r id N"      -> live.remote~ right inlet (N = 0 releases the parameter)
 //   2: 1 / 0         -> live.map: start / stop listening for a click in Live
 //   3: "setwidth W"  -> live.thisdevice: device width follows the knob count
-//   4: knobcount / knobname / knobvalue / presetstate -> launchcontrol.js (Launch Control 3)
+//   4: knobcount / knobname / knobvalue / knobcolor / presetstate -> launchcontrol.js
 //
 // Presets: 8 snapshots of the 16 knob values. Recalling one sets the knobs, which
 // drives their targets. The 8 preset buttons are momentary Live parameters, so each can be
@@ -51,8 +52,24 @@ var THEME = {
     accent: [1.0, 0.66, 0.26, 1],
     bg: [0.082, 0.086, 0.098, 1],
     surf: [0.188, 0.196, 0.22, 1],
-    error: [1.0, 0.43, 0.39, 1]
+    error: [1.0, 0.43, 0.39, 1],
+    none: [0, 0, 0, 0]
 };
+
+// Knob colours: 16 colours of Live's clip palette (hex). They colour the knob's arc in the
+// device and its encoder's LED on the Launch Control 3 (RGB, 0-127 a channel there).
+// build.py paints the swatches with the same list (test/mapper.test.js checks it).
+var PALETTE = [
+    "FF3636", "F66C03", "FFA529", "FFF034", "BFFB00", "1AFF2F", "25FFA8", "5CFFE8",
+    "8BC5FF", "10A4EE", "5480E4", "886CE4", "D86CE4", "FF39D4", "FF94A6", "FFFFFF"
+];
+var DEFAULT_COLOR = 2;   // amber, close to the device's accent
+
+function paletteRGB(i) {
+    var h = PALETTE[i];
+    return [parseInt(h.substr(0, 2), 16) / 255, parseInt(h.substr(2, 2), 16) / 255,
+            parseInt(h.substr(4, 2), 16) / 255, 1];
+}
 
 var LAYOUT = {
     gridX: 108, gridY: 8,      // knob grid origin
@@ -63,12 +80,13 @@ var LAYOUT = {
     // editor card objects, x relative to the card's left edge
     editor: {
         editor_card: [0, 6, 270, 156],
-        edit_title: [10, 12, 160, 14],
+        edit_title: [10, 12, 56, 14],
         knob_name: [10, 28, 250, 20],
         hdr_target: [10, 54, 80, 12],
         hdr_min: [184, 54, 30, 12],
         hdr_max: [216, 54, 30, 12]
     },
+    swatchX: 68, swatchY: 14, swatch: 10, swatchPitch: 12,   // colour picker, title row
     slotY: 70, slotH: 22,
     slot: {                    // per slot row, y relative to the row
         slot_map_: [10, 0, 34, 18],
@@ -98,6 +116,9 @@ function layoutFor(n) {
         var a = L.editor[e];
         r[e] = [cx + a[0], a[1], a[2], a[3]];
     }
+    for (var i = 0; i < PALETTE.length; i++) {
+        r["color_" + i] = [cx + L.swatchX + i * L.swatchPitch, L.swatchY, L.swatch, L.swatch];
+    }
     for (var s = 0; s < SLOTS; s++) {
         for (var p in L.slot) {
             var b = L.slot[p];
@@ -112,6 +133,7 @@ function layoutFor(n) {
 var targets = [];   // targets[k][s] = {id, path, label, lo, hi}; lo/hi in 0..1
 var knobVals = [];  // 0..1
 var names = [];     // custom knob names ("" = "Knob N")
+var colors = [];    // knob colour, index in PALETTE
 var knobCount = 8;
 var editKnob = 0;
 var listenSlot = -1;
@@ -133,6 +155,7 @@ for (var k = 0; k < MAX_KNOBS; k++) {
     targets[k] = [];
     knobVals[k] = 0;
     names[k] = "";
+    colors[k] = DEFAULT_COLOR;
     for (var s = 0; s < SLOTS; s++) targets[k][s] = emptySlot();
 }
 
@@ -248,6 +271,8 @@ function setSlotText(s, text, color) {
 function refreshEditor() {
     uiSet("edit_title", "KNOB " + (editKnob + 1));
     uiSet("knob_name", knobName(editKnob));
+    for (var i = 0; i < PALETTE.length; i++)   // the knob's colour has a light border
+        uiAttr("color_" + i, "bordercolor", i === colors[editKnob] ? THEME.text : THEME.none);
     for (var s = 0; s < SLOTS; s++) {
         var t = targets[editKnob][s];
         if (t.id) setSlotText(s, t.label, THEME.text);
@@ -263,6 +288,15 @@ function refreshEditor() {
         uiAttr("slot_clear_" + s, "active", on);
     }
     refreshKnobNames();
+}
+
+function refreshKnobColors() {
+    for (var k = 0; k < MAX_KNOBS; k++) {
+        var c = paletteRGB(colors[k]);
+        uiAttr("knob_" + k, "activedialcolor", c);
+        uiAttr("knob_" + k, "dialcolor", c);
+        outlet(4, "knobcolor", k, Math.round(c[0] * 127), Math.round(c[1] * 127), Math.round(c[2] * 127));
+    }
 }
 
 function refreshKnobNames() {
@@ -321,6 +355,7 @@ function bang() {
     applyLayout();
     refreshEditor();
     refreshPresets();
+    refreshKnobColors();
     sendLaunchControl();
     if (!refreshTask) {
         refreshTask = new Task(refreshPaths, this);
@@ -383,6 +418,14 @@ function rename() {
     if (name === knobName(editKnob)) return;
     names[editKnob] = (name === "Knob " + (editKnob + 1)) ? "" : name;
     refreshEditor();
+    notifyclients();
+}
+
+function pickcolor(i) {
+    if (i < 0 || i >= PALETTE.length || i === colors[editKnob]) return;
+    colors[editKnob] = i;
+    refreshEditor();
+    refreshKnobColors();
     notifyclients();
 }
 
@@ -524,7 +567,7 @@ function getvalueof() {
             if (t.path || t.lo !== 0 || t.hi !== 1)
                 out.push([k, s, t.path, t.lo, t.hi]);
         }
-    return JSON.stringify({ t: out, p: presets, n: names, c: currentPreset });
+    return JSON.stringify({ t: out, p: presets, n: names, c: currentPreset, col: colors });
 }
 
 function setvalueof() {
@@ -537,6 +580,7 @@ function setvalueof() {
         sendAllValues();
         refreshEditor();
         refreshPresets();
+        refreshKnobColors();
     } else {
         pendingState = str;
     }
@@ -553,6 +597,10 @@ function applyState(str) {
     for (var p = 0; p < PRESETS; p++) presets[p] = (data.p && data.p[p]) ? data.p[p] : null;
     for (var k = 0; k < MAX_KNOBS; k++) names[k] = (data.n && data.n[k]) ? String(data.n[k]) : "";
     currentPreset = (typeof data.c === "number" && data.c < PRESETS) ? data.c : -1;
+    for (k = 0; k < MAX_KNOBS; k++) {
+        var ci = data.col ? data.col[k] : undefined;
+        colors[k] = (typeof ci === "number" && ci >= 0 && ci < PALETTE.length) ? ci : DEFAULT_COLOR;
+    }
     data = data.t || [];
     for (k = 0; k < MAX_KNOBS; k++)
         for (var s = 0; s < SLOTS; s++) targets[k][s] = emptySlot();
