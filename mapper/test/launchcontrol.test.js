@@ -176,11 +176,11 @@ assert.strictEqual(ui.lc3_status, "LC3: linked");
 assert.ok(midi.some(function (b) { return b.join() === [0xB6, 0x48, 0x00].join(); }), "row 2 absolute");
 assert.ok(midi.some(function (b) { return b.join() === [0xB6, 0x47, 0x7F].join(); }), "touch events on");
 // the screen at rest: MAPPER, the track, the current preset (3 lines)
-assert.ok(sysexes(0x04).some(function (b) { return b[7] === 0x35 && b[8] === 0x02; }), "3 lines");
+assert.ok(sysexes(0x04).some(function (b) { return b[7] === 0x35 && b[8] === 0x01; }),
+    "2 lines: name (small), value (big)");
 assert.strictEqual(text(0x35, 0), "MAPPER");
-assert.strictEqual(text(0x35, 1), "Bass", "track");
-assert.strictEqual(text(0x35, 2), "Preset 3", "current preset");
-assert.strictEqual(text(0x35, 3), null, "no knob names");
+assert.strictEqual(text(0x35, 1), "Bass", "the track, in the big line");
+assert.strictEqual(text(0x35, 2), null, "no preset line");
 assert.strictEqual(leds(13)[leds(13).length - 1], "48 48 48", "linked encoder: its knob colour (default grey), at 50 %");
 assert.strictEqual(leds(14)[leds(14).length - 1], "10 10 10", "at 0 %: dim");
 assert.strictEqual(leds(13).length, 2, "LEDs sent twice (after the LC3 has redrawn)");
@@ -258,15 +258,12 @@ assert.strictEqual(leds(17).length, nl);
 m.knobname(0, "Cutoff");
 assert.strictEqual(text(13, 0), "Cutoff");
 
-// ---- the screen at rest follows the current preset
-m.presetstate(4, 1); m.presetstate(1, 2);
-assert.strictEqual(text(0x35, 2), "Preset 2", "follows the current preset");
-m.presetstate(1, 1);
-assert.strictEqual(text(0x35, 2), "No preset");
+// ---- the screen at rest does not change with presets, names or moves
 var nRest = sysexes(0x06).filter(function (b) { return b[7] === 0x35; }).length;
+m.presetstate(4, 1); m.presetstate(1, 2); m.presetstate(1, 1);
 m.knobname(5, "Delay"); moveEncoder(9, 127);
 assert.strictEqual(sysexes(0x06).filter(function (b) { return b[7] === 0x35; }).length, nRest,
-    "names and moves leave the screen at rest alone");
+    "presets, names and moves leave the screen at rest alone");
 
 // ---- touching an encoder: its screen comes up, the knob is selected in the device
 assert.strictEqual(registered["Mapper_Touch_1"].status, 0xBE, "touch: CC on channel 15");

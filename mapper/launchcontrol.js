@@ -27,7 +27,7 @@
 //     the encoder brings that screen up and selects the knob in the device;
 //   - each encoder's LED has its knob's colour, dim at 0 %, full at 100 %;
 //   - holding Shift makes the 8 bottom buttons blink red: a button then saves the preset;
-//   - the screen at rest shows MAPPER, the track and the current preset;
+//   - the screen at rest shows MAPPER, and the track in the big line below;
 //   - Track < > hand the LC3 to the previous / next Mapper of the Set (in track order),
 //     without changing the track selected in Live. Selecting a track in Live gives the LC3
 //     to that track's Mapper again (or releases it).
@@ -45,8 +45,8 @@
 //   (7Fh on), 3Fh = Shift (the LC3 sends 7Fh pressed, 00h released).
 //   touch events: CC on channel 15, 127 touched / 0 released. The guide does not give their
 //   CC numbers: taken as the encoders' (13-28).
-//   display arrangements: 1 = 2 lines: name, value (encoders); 2 = 3 lines: title, name,
-//   value (the screen at rest).
+//   display arrangement 1 = 2 lines: name (small), value (big): encoders, and the screen at
+//   rest (MAPPER, the track).
 
 autowatch = 0;
 inlets = 1;
@@ -58,7 +58,7 @@ var ENC_STATUS = 0xBF;           // Control Change, channel 16
 var DAW_NOTE = [0x9F, 0x0C];     // + 7Fh on / 00h off
 var SYSEX = [0xF0, 0x00, 0x20, 0x29, 0x02, 0x16];
 var CFG_ENCODER = 0x61;          // show on change (bit 6) and touch (bit 5), arrangement 1
-var CFG_IDLE = 0x02;             // stationary display: title, name, value (3 lines)
+var CFG_IDLE = 0x01;             // stationary display: name, value (2 lines)
 var SHOW = 0x7F;                 // configure value that brings a display up
 var CFG_DEFAULT = 0x64;          // same triggers, arrangement 4 (name + numeric value)
 var STATIONARY = 0x35;
@@ -385,24 +385,17 @@ function showName(l) {
 
 var trackName = "";
 
-// Line 3 of the screen at rest: the current preset
-function presetLine() {
-    for (var p = 0; p < PRESETS; p++) if (presetStates[p] === 2) return "Preset " + (p + 1);
-    return "No preset";
-}
-
 // Knob on encoder e (-1: none)
 function knobOnEncoder(e) {
     for (var i = 0; i < links.length; i++) if (links[i].enc === e) return links[i].k;
     return -1;
 }
 
-// 3 lines: MAPPER, the track, the current preset
+// 2 lines: MAPPER (small), the track (in the value line, big)
 function showIdle() {
     configure(STATIONARY, CFG_IDLE);
     setText(STATIONARY, 0, "MAPPER");
     setText(STATIONARY, 1, ascii(trackName, 24));
-    setText(STATIONARY, 2, presetLine());
     configure(STATIONARY, SHOW);
 }
 
@@ -892,7 +885,6 @@ function presetstate(p, st) {
     presetStates[p] = st;
     if (!linked) return;
     if (!blinkOn) led(BTN_CC + p, presetColour(st));
-    setText(STATIONARY, 2, presetLine());
 }
 
 function notifydeleted() {

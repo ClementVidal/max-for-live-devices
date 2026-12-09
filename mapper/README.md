@@ -73,8 +73,7 @@ le contrôleur. Pendant le lien :
   la valeur des knobs d'un coup d'œil ;
 - **toucher** un encodeur (sans le tourner) affiche son écran et sélectionne son knob dans la
   carte du device ;
-- l'**écran au repos** affiche `MAPPER`, le nom de la piste et le preset courant
-  (`Preset 3`, ou `No preset`).
+- l'**écran au repos** affiche `MAPPER`, et en dessous, en grand, le nom de la piste.
 - les boutons **Track < >** passent le LC3 au Mapper précédent / suivant du Set (dans l'ordre
   des pistes, puis des retours et du master), sans changer la piste sélectionnée dans Live.
   Leurs LEDs s'allument quand il y a un autre Mapper. Sélectionner une piste dans Live rend
