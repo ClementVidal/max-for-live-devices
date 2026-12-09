@@ -1,4 +1,4 @@
-"""Build "Knob Mapper.amxd": up to 16 knobs, each mapped to up to 4 Live parameters.
+"""Build "Mapper.amxd": up to 16 knobs, each mapped to up to 4 Live parameters.
 
 Run from anywhere:  ../.venv/bin/python build.py
 The logic lives in mapper.js (next to the device); this script only builds the patch.
@@ -12,7 +12,7 @@ from maxpylang import load_amxd, save_amxd
 HERE = Path(__file__).resolve().parent
 os.chdir(HERE)  # maxpylang reads mapper.js from the current folder to size the js object
 
-DEVICE = "Knob Mapper.amxd"
+DEVICE = "Mapper.amxd"
 MAX_KNOBS, SLOTS, COLS = 16, 4, 8
 DEVICE_WIDTH = 692
 
@@ -54,10 +54,23 @@ mapper = place("js mapper.js", 20, 400, varname="mapper")
 this_device = place("live.thisdevice", 20, 340)
 connections.append((this_device.outs[0], mapper.ins[0]))
 
-state = place("pattr mapstate @bindto mapper", 200, 340, parameter_enable=1)
+# The mapping state is saved in the Live Set by a pattr bound to the js (getvalueof /
+# setvalueof), in Parameter Mode as a Blob (type 3), Stored Only (visibility 1).
+# For an object box Max reads parameter_enable from saved_object_attributes.
+state = place("pattr mapstate @bindto mapper", 200, 340)
+state._dict["box"].setdefault("saved_object_attributes", {})["parameter_enable"] = 1
+state._dict["box"]["parameter_enable"] = 1
 state_block = state._dict["box"].setdefault("saved_attribute_attributes", {}).setdefault("valueof", {})
 state_block.update(parameter_longname="Mapping State", parameter_shortname="Mapping State",
-                   parameter_type=3, parameter_invisible=1)  # blob, stored only
+                   parameter_type=3, parameter_invisible=1)
+
+# Click-to-map: live.map listens for a click on a Live parameter (strict: not this device).
+# Its id outlet goes through deferlow, since the Live API can't be used in the high-priority thread.
+picker = place("live.map @strict 1", 200, 400)
+picked = place("prepend picked", 200, 440)
+defer = place("deferlow", 200, 470)
+connections += [(mapper.outs[2], picker.ins[0]), (picker.outs[1], picked.ins[0]),
+                (picked.outs[0], defer.ins[0]), (defer.outs[0], mapper.ins[0])]
 
 
 def to_mapper(src, prefix, x, y):

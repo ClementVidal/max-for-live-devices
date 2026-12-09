@@ -1,24 +1,27 @@
-// Knob Mapper — mapping logic for up to 16 knobs x 4 targets.
+// Mapper — mapping logic for up to 16 knobs x 4 targets.
 //
 // Inlet messages (all from the patch):
-//   bang                 live.thisdevice: Live API is ready
+//   bang                 live.thisdevice: Live API ready (also after preset load / device save)
 //   knob k v             knob k (0-15) moved, v in 0..100
 //   count i              knob count tab index (0..3 -> 2, 4, 8, 16 knobs)
 //   sel k v              "edit" button under knob k clicked
 //   map s v              Map button of slot s (0-3) toggled
 //   clear s              Clear button of slot s
 //   rmin s v / rmax s v  range of slot s, in % (0..100)
+//   picked id N          live.map: the Live element the user clicked (through deferlow)
 //
 // Outlets:
-//   0: "r value"   r = remote index (k*4+s), value 0..1  -> live.remote~ left inlet
+//   0: "r value"   r = remote index (k*4+s), value 0..1  -> live.remote~ left inlet (@normalized 1)
 //   1: "r id N"    -> live.remote~ right inlet (N = 0 releases the parameter)
+//   2: 1 / 0       -> live.map: start / stop listening for a click in Live
 //
-// State (targets and ranges) is saved in the Live Set through a [pattr] bound to
-// this object (getvalueof / setvalueof), stored as a JSON string.
+// State (targets and ranges) is saved in the Live Set through a [pattr] bound to this
+// object (getvalueof / setvalueof), as a JSON string. Live ids change between sessions,
+// so targets are saved by path (unquotedpath) and resolved again on load.
 
 autowatch = 0;
 inlets = 1;
-outlets = 2;
+outlets = 3;
 
 var MAX_KNOBS = 16;
 var SLOTS = 4;
@@ -31,11 +34,8 @@ var editKnob = 0;
 var listenSlot = -1;
 var ready = false;
 var pendingState = null;
-var selObserver = null;
 var thisDeviceId = 0;
 var refreshTask = null;
-var assignTask = null;
-var pendingParamId = 0;
 
 function emptySlot() {
     return { id: 0, path: "", label: "", lo: 0, hi: 1 };
@@ -52,19 +52,16 @@ for (var k = 0; k < MAX_KNOBS; k++) {
 function remoteIndex(k, s) { return k * SLOTS + s; }
 
 function ui(name) {
-    var o = this.patcher.getnamed(name);
-    return o ? o : null;
+    return this.patcher.getnamed(name);
 }
 
-function uiSet(name, a, b) {
+function uiSet(name, a) {
     var o = ui(name);
-    if (!o) return;
-    if (b === undefined) o.message("set", a);
-    else o.message("set", a, b);
+    if (o) o.message("set", a);
 }
 
 function idFromArgs(args) {
-    // LiveAPI returns references as ["id", N] (possibly preceded by the property name)
+    // Live API references come as ["id", N], possibly preceded by a property name
     for (var i = 0; i < args.length - 1; i++) {
         if (args[i] === "id") return Number(args[i + 1]);
     }
@@ -80,8 +77,7 @@ function apiForId(id) {
 
 function describeParam(api) {
     var pname = String(api.get("name"));
-    var parentId = idFromArgs(api.get("canonical_parent"));
-    var parent = apiForId(parentId);
+    var parent = apiForId(idFromArgs(api.get("canonical_parent")));
     if (!parent) return pname;
     var owner;
     if (parent.type === "MixerDevice") {
@@ -115,8 +111,7 @@ function sendValue(k, s) {
 }
 
 function sendId(k, s) {
-    var t = targets[k][s];
-    var id = (k < knobCount) ? t.id : 0;
+    var id = (k < knobCount) ? targets[k][s].id : 0;
     outlet(1, remoteIndex(k, s), "id", id);
 }
 
@@ -128,6 +123,13 @@ function applyAllIds() {
 function sendAllValues() {
     for (var k = 0; k < knobCount; k++)
         for (var s = 0; s < SLOTS; s++) sendValue(k, s);
+}
+
+function setListening(s) {
+    var was = listenSlot;
+    listenSlot = s;
+    if (was < 0 && s >= 0) outlet(2, 1);
+    if (was >= 0 && s < 0) outlet(2, 0);
 }
 
 function refreshEditor() {
@@ -154,11 +156,9 @@ function applyVisibility() {
 // ---------------------------------------------------------------- inlet
 
 function bang() {
+    // Called again after every preset load and device save: stay idempotent.
     ready = true;
     thisDeviceId = Number(new LiveAPI("this_device").id);
-    selObserver = new LiveAPI(onSelectedParam, "live_set view");
-    selObserver.property = "selected_parameter";
-    assignTask = new Task(assignPending, this);
     if (pendingState !== null) {
         applyState(pendingState);
         pendingState = null;
@@ -167,9 +167,11 @@ function bang() {
     sendAllValues();
     applyVisibility();
     refreshEditor();
-    refreshTask = new Task(refreshPaths, this);
-    refreshTask.interval = 2000;
-    refreshTask.repeat();
+    if (!refreshTask) {
+        refreshTask = new Task(refreshPaths, this);
+        refreshTask.interval = 2000;
+        refreshTask.repeat();
+    }
 }
 
 function knob(k, v) {
@@ -183,7 +185,10 @@ function count(i) {
     var n = COUNTS[Math.max(0, Math.min(COUNTS.length - 1, Math.floor(i)))];
     if (n === knobCount) return;
     knobCount = n;
-    if (editKnob >= knobCount) editKnob = 0;
+    if (editKnob >= knobCount) {
+        editKnob = 0;
+        setListening(-1);
+    }
     if (!ready) return;
     applyAllIds();
     sendAllValues();
@@ -191,16 +196,16 @@ function count(i) {
     refreshEditor();
 }
 
-function sel(k, v) {
+function sel(k) {
     if (k < 0 || k >= knobCount) return;
     editKnob = k;
-    listenSlot = -1;
+    setListening(-1);
     refreshEditor();
 }
 
 function map(s, v) {
     if (s < 0 || s >= SLOTS) return;
-    listenSlot = v ? s : -1;
+    setListening(v ? s : -1);
     refreshEditor();
 }
 
@@ -209,7 +214,7 @@ function clear(s) {
     var t = targets[editKnob][s];
     if (t.id) outlet(1, remoteIndex(editKnob, s), "id", 0);
     t.id = 0; t.path = ""; t.label = "";
-    if (listenSlot === s) listenSlot = -1;
+    if (listenSlot === s) setListening(-1);
     refreshEditor();
     notifyclients();
 }
@@ -229,44 +234,44 @@ function setRange(s, which, v) {
 
 // ---------------------------------------------------------------- mapping
 
-function onSelectedParam(args) {
-    if (listenSlot < 0) return;
-    var id = idFromArgs(args);
-    if (!id) return;
-    // Changing Live state from inside a notification is not allowed: defer.
-    pendingParamId = id;
-    assignTask.schedule(0);
-}
-
-function assignPending() {
-    var id = pendingParamId;
-    pendingParamId = 0;
-    if (listenSlot < 0 || !id) return;
-    var api = apiForId(id);
-    if (!api) return;
+function picked() {
+    var id = idFromArgs(arrayfromargs(arguments));
     var s = listenSlot;
+    if (s < 0 || !id) return;
+    // live.map stops listening by itself after a click; restart it if the click is refused
+    var api = apiForId(id);
+    if (!api || api.type !== "DeviceParameter") {
+        refuse(s, "not a parameter, click a knob");
+        return;
+    }
     if (isOwnParam(api)) {
-        uiSet("slot_name_" + s, "can't map this device");
+        refuse(s, "can't map this device");
         return;
     }
     var other = findMapping(id);
     if (other && !(other[0] === editKnob && other[1] === s)) {
-        uiSet("slot_name_" + s, "already on knob " + (other[0] + 1));
+        refuse(s, "already on knob " + (other[0] + 1));
         return;
     }
     var t = targets[editKnob][s];
+    if (t.id && t.id !== id) outlet(1, remoteIndex(editKnob, s), "id", 0);
     t.id = id;
     t.path = String(api.unquotedpath);
     t.label = describeParam(api);
-    listenSlot = -1;
+    listenSlot = -1;  // live.map has already stopped
     sendId(editKnob, s);
     sendValue(editKnob, s);
     refreshEditor();
     notifyclients();
 }
 
-// Paths change when tracks or devices move; keep them current so the
-// saved state reloads onto the right parameters.
+function refuse(s, msg) {
+    uiSet("slot_name_" + s, msg);
+    outlet(2, 1);
+}
+
+// Paths change when tracks or devices move; keep them current so the saved state
+// reloads onto the right parameters. Runs in a Task (low-priority thread).
 function refreshPaths() {
     var changed = false;
     for (var k = 0; k < MAX_KNOBS; k++) {
@@ -306,6 +311,7 @@ function setvalueof() {
     var str = arrayfromargs(arguments).join(" ");
     if (!str) return;
     if (ready) {
+        applyAllIdsReleased();
         applyState(str);
         applyAllIds();
         sendAllValues();
@@ -315,13 +321,18 @@ function setvalueof() {
     }
 }
 
+function applyAllIdsReleased() {
+    for (var r = 0; r < MAX_KNOBS * SLOTS; r++) outlet(1, r, "id", 0);
+}
+
 function applyState(str) {
     var data;
-    try { data = JSON.parse(str); } catch (e) { post("knob-mapper: bad saved state\n"); return; }
+    try { data = JSON.parse(str); } catch (e) { post("Mapper: bad saved state\n"); return; }
     for (var k = 0; k < MAX_KNOBS; k++)
         for (var s = 0; s < SLOTS; s++) targets[k][s] = emptySlot();
     for (var i = 0; i < data.length; i++) {
         var e = data[i];
+        if (e[0] >= MAX_KNOBS || e[1] >= SLOTS) continue;
         var t = targets[e[0]][e[1]];
         t.lo = e[3]; t.hi = e[4];
         if (!e[2]) continue;
