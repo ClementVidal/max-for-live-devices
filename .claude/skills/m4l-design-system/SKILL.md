@@ -228,7 +228,9 @@ at rest and bright when active, so a glance tells what a button does and whether
 | Role | At rest | Active |
 |---|---|---|
 | Item colour (encoder) | its colour at 12 % (value 0 %) | full at 100 % |
-| Mode button (Page Up: edit mode) | orange `20 5 0` | `127 40 0` |
+| Mode button (Page Down: edit mode) | orange `20 5 0` | `127 40 0` |
+| Lock (Page Up: stay on this device) | light green `6 26 8` | `0 127 16` |
+| Buttons the device does not use (Mode, Function) | off | |
 | Navigation (Track < >) | light blue `3 12 30` (only if there is somewhere to go) | `24 70 127` (pressed / Shift toward a target) |
 | Current item of a set (preset) | | orange `127 84 16` |
 | Filled item (preset saved) | white `24 24 28` | |
@@ -301,7 +303,11 @@ This is the single source of truth for how devices look. When you build or chang
   knob's colour at full brightness (grey -> white), empty = a glow (2 2 3): the user could not
   tell mapped (grey) from empty (dim white).
 - 2026-12-09, **Mapper**: final pass. "Hardware LEDs" section above sums up the LC3 LED
-  roles. The edit mode, Push banks and gamma-decoded colours were checked in Live by the
-  user; the dim/bright Page and Track LEDs and the slot contrast are not yet.
+  roles. The edit mode and gamma-decoded colours were checked in Live by the user (the
+  Push banks not yet); the dim/bright Page and Track LEDs and the slot contrast are not yet.
 - 2026-12-09, **Mapper**: Page Up / Down found in Live (CC 106 / 107): only Page Up's LED is
   lit now (it was lit on both guessed numbers until the first press).
+- 2026-12-09, **Mapper**: Page Up = Lock (new role, light green: the LC3 stays on this Mapper
+  whatever track is selected), Page Down = edit mode (orange moved there). Unused hardware
+  buttons (Mode, Function) are turned off rather than left in the controller's own colour.
+  Sticky on by default. Settings hints say what a setting is for in one short line.

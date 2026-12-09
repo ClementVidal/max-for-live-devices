@@ -328,6 +328,8 @@ moveEncoder(8, 30);
 assert.strictEqual(toMapper.length, n0 + 1, "one knob per encoder move");
 
 // ---- another track selected: released, DAW mode off
+assert.strictEqual(vm.runInContext("stickyOn", sandbox), true, "Sticky on by default");
+m.sticky(0);
 midi = [];
 selected = 11;
 observers[0].notify();
@@ -337,8 +339,8 @@ assert.strictEqual(linkedCount(), 0, "released");
 assert.ok(!midi.some(function (b) { return b.join() === [0x9F, 0x0C, 0x00].join(); }),
     "no DAW off at once: it raced with the next Mapper's DAW on (LC3 left in a Custom mode)");
 runTasks(2000);                  // no Mapper took it: back to standalone
-assert.strictEqual(sysexes(0x01).filter(function (b) { return b[7] === 0x53 && b[9] === 0 && b[10] === 0 && b[11] === 0; }).length, 27,
-    "LEDs off: 16 encoders, 8 buttons, 2 Track buttons, Page Up");
+assert.strictEqual(sysexes(0x01).filter(function (b) { return b[7] === 0x53 && b[9] === 0 && b[10] === 0 && b[11] === 0; }).length, 28,
+    "LEDs off: 16 encoders, 8 buttons, 2 Track buttons, Page Up / Down");
 assert.ok(!grabbed["Mapper_Button_1"], "buttons released");
 nb = toMapper.length;
 pressButton(0, 127);
@@ -420,8 +422,10 @@ runTasks();
 assert.strictEqual(linkedCount(), 16, "takes the LC3 when handed it");
 assert.ok(!midi.some(function (b) { return b.join() === [0x9F, 0x0C, 0x7F].join(); }), "already in DAW mode");
 assert.strictEqual(leds(102).pop(), "3 12 30", "Track buttons lit dim light blue: there are other Mappers");
-assert.strictEqual(leds(106).pop(), "20 5 0", "Page Up (CC 106) dim orange, always");
-assert.strictEqual(leds(104).length, 0, "nothing else lit as Page");
+assert.strictEqual(leds(106).pop(), "6 26 8", "Page Up (CC 106, Lock) dim green, always");
+assert.strictEqual(leds(107).pop(), "20 5 0", "Page Down (CC 107, edit mode) dim orange, always");
+assert.ok(leds(104).length && leds(104).every(function (c) { return c === "0 0 0"; }) &&
+    leds(105).every(function (c) { return c === "0 0 0"; }), "Mode / Function LEDs: off");
 // nobody takes it within a second: this Mapper takes it back (the LC3 is not left dark)
 sent = [];
 pressCC(102, 127); runTasks();
@@ -494,15 +498,15 @@ assert.strictEqual(Object.keys(registered).filter(function (n) { return /^Mapper
 assert.ok(grabbed["Mapper_Ch16_CC102"] && grabbed["Mapper_Ch16_CC103"], "Track < > also on channel 16");
 assert.ok(!registered["Mapper_Ch16_CC13"], "not the encoders");
 
-// ---- edit mode: Page Up (CC 106, channel 1 or 16), Page Down (CC 107)
+// ---- edit mode: Page Down (CC 107, channel 1 or 16)
 function flushMidi() { for (var i = 0; i < 20; i++) runTasks(); }
 assert.ok(grabbed["Mapper_Button_CC106"] && grabbed["Mapper_Ch16_CC106"] && grabbed["Mapper_Ch16_CC107"],
     "Page Up / Down on channels 1 and 16");
 toMapper = []; midi = [];
-notifyControl("Mapper_Ch16_CC106", 127); flushMidi();
+notifyControl("Mapper_Ch16_CC107", 127); flushMidi();
 assert.ok(said("lcedit 1"), "edit mode on: mapper.js told");
-assert.strictEqual(leds(106).pop(), "127 40 0", "Page Up bright in edit mode");
-notifyControl("Mapper_Ch16_CC106", 0);
+assert.strictEqual(leds(107).pop(), "127 40 0", "Page Down bright in edit mode");
+notifyControl("Mapper_Ch16_CC107", 0);
 m.editstate(0, -1, 1, 0, 0, 0, "1-4", "map,", "5-8", "clear"); flushMidi();
 assert.strictEqual(text(0x35, 0), "EDIT " + vm.runInContext("names[0]", sandbox), "screen: EDIT and the knob");
 assert.strictEqual(text(0x35, 1), "1-4 map, 5-8 clear");
@@ -523,29 +527,29 @@ runTasks(); runTasks(); runTasks();
 assert.ok(leds(38).length >= 2, "slot 2 blinks while it waits for a click");
 m.editstate(0, -1, 1, 1, 0, 0, "Slot", "2:", "Cutoff"); flushMidi();
 assert.strictEqual(text(0x35, 1), "Slot 2: Cutoff");
-// Page Down leaves it: presets back
+// Page Down again leaves it: presets back
 toMapper = []; midi = [];
 notifyControl("Mapper_Ch16_CC107", 127); flushMidi();
 notifyControl("Mapper_Ch16_CC107", 0);
 assert.ok(said("lcedit 0"));
-assert.strictEqual(leds(106).pop(), "20 5 0", "edit mode off: Page Up dim again");
+assert.strictEqual(leds(107).pop(), "20 5 0", "edit mode off: Page Down dim again");
 assert.strictEqual(text(0x35, 0), "MAPPER", "the screen at rest again");
 pressButton(1, 127); pressButton(1, 0);
 assert.ok(said("pbtn 1"), "presets again");
-// Page Up twice: on, off
+// Page Down twice (channel 1): on, off
 toMapper = [];
-pressCC(106, 127); pressCC(106, 0); pressCC(106, 127); pressCC(106, 0);
-assert.ok(said("lcedit 1") && said("lcedit 0"), "Page Up (CC 106, channel 1) toggles");
+pressCC(107, 127); pressCC(107, 0); pressCC(107, 127); pressCC(107, 0);
+assert.ok(said("lcedit 1") && said("lcedit 0"), "Page Down (CC 107, channel 1) toggles");
 assert.ok(!registered["Mapper_Button_CC104"] && !registered["Mapper_Ch16_CC105"], "no guessed numbers registered");
 // unlinked in edit mode: mapper.js told
-notifyControl("Mapper_Ch16_CC106", 127); notifyControl("Mapper_Ch16_CC106", 0);
+notifyControl("Mapper_Ch16_CC107", 127); notifyControl("Mapper_Ch16_CC107", 0);
 toMapper = [];
 vm.runInContext("unlink()", sandbox);
 assert.ok(said("lcedit 0"), "edit mode ends with the link");
 shared.owner = 0; m.takeover(30); runTasks();
 assert.ok(linkedNow());
 // knob count changed in edit mode: relinked, still in edit mode
-notifyControl("Mapper_Ch16_CC106", 127); notifyControl("Mapper_Ch16_CC106", 0);
+notifyControl("Mapper_Ch16_CC107", 127); notifyControl("Mapper_Ch16_CC107", 0);
 m.editstate(0, -1, 1, 0, 0, 0, "x"); flushMidi();
 toMapper = [];
 var countBefore = vm.runInContext("knobCount", sandbox);
@@ -662,6 +666,32 @@ m.takeover(30); runTasks();
 selected = 11; observers[0].notify(); runTasks();
 assert.ok(!linkedNow(), "Sticky, but this track has a Mapper: released for it");
 m.sticky(0);
+
+// Lock (Page Up, CC 106): the selection no longer moves the LC3
+m.takeover(30); runTasks();
+assert.ok(linkedNow());
+midi = [];
+pressCC(106, 127); pressCC(106, 0); flushMidi();
+assert.strictEqual(shared.lock, 1, "locked (shared)");
+assert.strictEqual(leds(106).pop(), "0 127 16", "Page Up bright green when locked");
+selected = 12; observers[0].notify(); runTasks();
+assert.ok(linkedNow(), "locked: a track without a Mapper keeps it (Sticky off)");
+selected = 11; observers[0].notify(); runTasks();
+assert.ok(linkedNow(), "locked: a track with another Mapper keeps it too");
+shared.owner = 30;
+pressCC(106, 127); pressCC(106, 0); runTasks(); flushMidi();
+assert.strictEqual(shared.lock, 0, "unlocked");
+assert.strictEqual(leds(106).pop(), "6 26 8", "Page Up dim green again");
+assert.ok(!linkedNow(), "unlocked: follows the selection again (released for track 11's Mapper)");
+shared.lock = 1; shared.owner = 60;          // locked on another Mapper
+selected = 10; observers[0].notify(); runTasks();
+assert.ok(!linkedNow(), "this track selected, but the LC3 is locked on another Mapper");
+shared.lock = 0; runTasks(); runTasks();     // unlocked there
+assert.ok(vm.runInContext("lockOn", sandbox) === false);
+shared.owner = 0; runTasks(); runTasks();
+assert.ok(linkedNow(), "unlocked: this track's Mapper takes it");
+selected = 11; observers[0].notify(); runTasks();
+shared.owner = 0;
 
 // a copy loads with Pin A on: the first Pin A keeps it; Sticky comes from the Global
 toMapper = [];

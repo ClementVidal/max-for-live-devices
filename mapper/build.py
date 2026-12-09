@@ -399,14 +399,14 @@ label(None, "LAUNCH CONTROL 3", varname="set_title", style=None, textcolor=ACCEN
       fontname=FONT_BOLD, fontsize=9.0, hidden=1)
 SETTING_TOGGLES = [
     ("set_pin0", "Pin A", "pin 0", "Pin A",
-     "Pin A: Shift + Track < on the Launch Control 3 brings the LC3 to this Mapper. One per Set: "
-     "turning it on here turns it off on the other one."),
+     "Pin A: a shortcut. Shift + Track < on the Launch Control 3 jumps to this Mapper, from "
+     "anywhere. One Pin A per Set."),
     ("set_pin1", "Pin B", "pin 1", "Pin B",
-     "Pin B: Shift + Track > on the Launch Control 3 brings the LC3 to this Mapper. One per Set: "
-     "turning it on here turns it off on the other one."),
+     "Pin B: a shortcut. Shift + Track > on the Launch Control 3 jumps to this Mapper, from "
+     "anywhere. One Pin B per Set."),
     ("set_sticky", "Sticky", "stickymode", "Sticky",
-     "Sticky: selecting a track without a Mapper leaves the LC3 on the last Mapper. Off: the "
-     "LC3 is released. The same for every Mapper of the Set."),
+     "Sticky (on by default): selecting a track without a Mapper keeps the LC3 on the last "
+     "Mapper. Off: the LC3 is released. One setting for the whole Set."),
 ]
 for i, (var, text, msg, pname, note) in enumerate(SETTING_TOGGLES):
     t = ui("live.text", None, varname=var, style="button",
@@ -414,9 +414,9 @@ for i, (var, text, msg, pname, note) in enumerate(SETTING_TOGGLES):
     t.parameter(pname)
     hide_param(t)
     to_mapper(t, msg, 20 + i * 110, 1000)
-label(None, "LC3 Shift + Track <: Pin A, Shift + Track >: Pin B. One each per Set.", varname="set_pin_hint",
+label(None, "Shortcuts: Shift + Track < goes to Pin A, Shift + Track > to Pin B.", varname="set_pin_hint",
       style="slot_text", hidden=1)
-label(None, "Tracks without a Mapper leave the LC3 where it is.", varname="set_sticky_hint",
+label(None, "A track without a Mapper keeps the LC3 where it is.", varname="set_sticky_hint",
       style="slot_text", hidden=1)
 
 # ---------------------------------------------------------------- 64 live.remote~ (one per knob x slot)

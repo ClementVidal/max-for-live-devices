@@ -77,9 +77,18 @@ Live > Settings > Link, Tempo & MIDI :
 - **Track < >** : le Mapper précédent / suivant du Set (ordre des pistes, puis retours,
   master), sans changer la piste sélectionnée.
 - **Shift + Track <** : le Mapper **Pin A** ; **Shift + Track >** : le Mapper **Pin B**.
-- Sélectionner une piste dans Live rend le LC3 au Mapper de cette piste. Sans Mapper sur la
-  piste : le LC3 est relâché (revient en mode normal après 1,5 s si personne ne le prend), sauf
-  avec **Sticky**, où il reste sur le dernier Mapper.
+- Sélectionner une piste dans Live rend le LC3 au Mapper de cette piste. Piste sans Mapper :
+  voir **Sticky**.
+- **Page Up (Lock)** : le LC3 reste sur ce Mapper, quelle que soit la piste sélectionnée.
+  Track < > et Shift + Track le déplacent encore (le Lock suit). Page Up à nouveau : il suit
+  de nouveau la sélection.
+
+**Pin A / Pin B** : deux raccourcis. On épingle un Mapper (Settings ⚙), puis Shift + Track <
+(Pin A) ou Shift + Track > (Pin B) y saute depuis n'importe où. Un Pin A et un Pin B par Set.
+
+**Sticky** (activé par défaut) : sélectionner une piste sans Mapper laisse le LC3 sur le
+dernier Mapper. Désactivé : le LC3 est relâché (mode normal du LC3 après 1,5 s). Un seul
+réglage pour tout le Set.
 - À l'ouverture d'un Set, si la piste sélectionnée n'a pas de Mapper : Pin A, sinon Pin B,
   sinon le premier Mapper du Set.
 
@@ -94,13 +103,15 @@ Live > Settings > Link, Tempo & MIDI :
   rouge, et un bouton enregistre les knobs dans son preset.
 - **Track < >** : bleu clair faible quand il y a un autre Mapper, vif à l'appui ; Shift
   maintenu, vif du côté d'un Mapper épinglé.
-- **Page Up** : orange faible, vif en mode édition.
+- **Page Up** : Lock. Vert faible, vert vif quand verrouillé.
+- **Page Down** : mode édition. Orange faible, vif en mode édition.
 - **Mode** et **Function** ne sont pas utilisés : le LC3 s'en sert lui-même (Mode + Function
-  change son mode, ce qui casse le lien).
+  change son mode, ce qui casse le lien). Leur LED est éteinte (numéros supposés : CC 104 /
+  105, à vérifier).
 
-### Mode édition (Page Up) : mapper depuis le LC3
+### Mode édition (Page Down) : mapper depuis le LC3
 
-1. **Page Up** : l'écran affiche `EDIT` et le knob édité.
+1. **Page Down** : l'écran affiche `EDIT` et le knob édité.
 2. **Toucher un encodeur** choisit le knob.
 3. **Boutons 1 à 4** : mapper le slot 1 à 4. Le bouton clignote dans la couleur du knob :
    cliquer le paramètre dans Live. L'écran affiche le paramètre mappé ou le refus. Réappuyer
@@ -109,15 +120,15 @@ Live > Settings > Link, Tempo & MIDI :
 
 Boutons 1 à 4 : couleur du knob à pleine intensité (blanc pour le gris) = mappé, à peine
 allumé = vide. Les encodeurs pilotent toujours leurs cibles. Shift + bouton enregistre
-toujours un preset. **Page Up** à nouveau ou **Page Down** sort du mode ; changer de Mapper
+toujours un preset. **Page Down** à nouveau sort du mode ; changer de Mapper
 aussi. Ouvrir le mode ferme les Settings du device (on voit la carte du knob).
 
 ### Settings (⚙)
 
 Remplacent les knobs et la carte ; le même bouton revient aux knobs.
-- **Pin A** / **Pin B** : le Mapper où Shift + Track < / > amène le LC3. Un seul de chaque
-  par Set : l'activer ici l'enlève à l'autre. Un Mapper peut avoir les deux.
-- **Sticky** : voir plus haut. Réglage du LC3 : le même pour tous les Mapper du Set.
+- **Pin A** / **Pin B** : épingle ce Mapper (voir plus haut). L'activer ici l'enlève à
+  l'autre Mapper. Un Mapper peut avoir les deux.
+- **Sticky** : voir plus haut. Le même pour tous les Mapper du Set.
 
 ## Push
 
@@ -173,7 +184,8 @@ est ignoré ; les entrées hors limites sont sautées.
 **État partagé entre les Mapper** : `new Global("mapper_launchcontrol3")`. Clés :
 `mappers` (ids, dans l'ordre du Set), `owner` (le Mapper qui a le LC3), `daw` (mode DAW
 allumé), `handAt` / `handTo` (passage en cours), `busyUntil` / `busyBy` (MIDI d'un Mapper
-pas encore parti), `grabbed` (contrôles pris), `regrab`, `pin0` / `pin1` / `sticky`.
+pas encore parti), `grabbed` (contrôles pris), `regrab`, `pin0` / `pin1` / `sticky`, `lock` (Lock, non sauvé : remis à 0 à l'ouverture du
+Set et quand le Mapper verrouillé disparaît).
 
 ### Pièges connus (trouvés dans Live, à ne pas défaire)
 
@@ -203,7 +215,11 @@ Le guide de programmation (v1.1) donne les encodeurs (CC 13-28, canal 16), les 8
 autres contrôleurs Novation en mode DAW, déclaré sur les canaux 1 et 16 :
 - **Track < >** : CC 103 / 102, confirmés dans Live.
 - **Page Up / Down** : CC 106 / 107, relevés dans Live.
+- **Mode / Function** : inconnus. Leurs LED sont éteintes sur CC 104 / 105 (les numéros libres
+  entre Track et Page), sans certitude.
 
 ### Pas encore vérifié dans Live
 
 - Le rendu exact des couleurs LED choisies (Page, Track, slots du mode édition).
+- L'extinction de la LED Mode (CC 104 / 105 supposés).
+- L'affichage des banks sur le Push.

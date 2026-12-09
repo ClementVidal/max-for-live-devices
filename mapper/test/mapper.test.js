@@ -391,7 +391,7 @@ assert.strictEqual(uiState["knob_3.activedialcolor"], [0x10 / 255, 0xA4 / 255, 0
 // ---- Settings: the gear swaps the knobs and the card for the Settings, narrower
 assert.strictEqual(uiState["settings_card.hidden"], 1, "Settings hidden at first");
 assert.strictEqual(uiState["set_pin0.hidden"], 1);
-assert.deepStrictEqual(lc3.filter(function (o) { return o[0] === "settings"; }).pop(), ["settings", 0, 0, 0],
+assert.deepStrictEqual(lc3.filter(function (o) { return o[0] === "settings"; }).pop(), ["settings", 0, 0, 1],
     "the saved settings go to launchcontrol.js");
 m.colorpop();
 m.gear(1);

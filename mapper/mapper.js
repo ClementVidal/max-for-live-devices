@@ -15,7 +15,7 @@
 //                        Launch Control button): recall, or save if Store is on
 //   store v              Store button toggled
 //   ctl k v              launchcontrol.js: an encoder moved, set knob k to v (0..100)
-//   lcedit v             launchcontrol.js: the LC3's edit mode on / off (Page Up)
+//   lcedit v             launchcontrol.js: the LC3's edit mode on / off (Page Down)
 //   editmap s            launchcontrol.js, edit mode: bottom button s+1 (1-4): Map slot s
 //                        (again while it waits for a click: stop)
 //   editclear s          launchcontrol.js, edit mode: bottom button s+5 (5-8): clear slot s
@@ -189,7 +189,7 @@ for (var p = 0; p < PRESETS; p++) presets[p] = null;
 // (launchcontrol.js keeps them in step). All saved with the Set.
 var settingsOpen = false;
 var pins = [false, false];
-var sticky = false;
+var sticky = true;                // on by default (a new device, a Set saved without it)
 
 function emptySlot() {
     return { id: 0, path: "", label: "", lo: 0, hi: 1 };
@@ -607,7 +607,7 @@ function pickcolor(i) {
 }
 
 // ---------------------------------------------------------------- LC3 edit mode
-// Page Up on the Launch Control 3: touch an encoder (sel k), bottom buttons 1-4 map the
+// Page Down on the Launch Control 3: touch an encoder (sel k), bottom buttons 1-4 map the
 // knob's slots (then a click in Live), 5-8 clear them. launchcontrol.js shows it on the LC3:
 // "editstate k listen m0 m1 m2 m3 <text>" (listen: the slot waiting for a click, -1 none;
 // m: slot mapped 1 / 0; text: the screen's big line).
@@ -839,7 +839,7 @@ function applyState(str) {
     var pd = data.pin || [data.m, 0];                // m: Main Mapper, before the pins
     pins[0] = pd[0] === 1;
     pins[1] = pd[1] === 1;
-    sticky = data.st === 1;
+    sticky = data.st !== 0;
     data = data.t || [];
     for (k = 0; k < MAX_KNOBS; k++)
         for (var s = 0; s < SLOTS; s++) targets[k][s] = emptySlot();

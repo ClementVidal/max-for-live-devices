@@ -24,7 +24,7 @@
 //   "pbtn p"    one of the 8 bottom buttons pressed: preset p
 //   "storepreset p"  Shift held + bottom button p: save the knobs in preset p
 //   "sel k"     encoder of knob k touched: edit that knob in the device
-//   "lcedit v"  edit mode on / off (Page Up)
+//   "lcedit v"  edit mode on / off (Page Down)
 //   "editmap s", "editclear s"  edit mode: bottom button 1-4 maps slot s, 5-8 clears it
 //   "setpin i v", "setsticky v"
 //               settings changed by another Mapper (shared by all the Mappers of the Set):
@@ -44,10 +44,13 @@
 //     Mapper leaves the LC3 where it is).
 //   - Shift + Track < / > hand the LC3 to the Mapper pinned "Pin A" / "Pin B" (one each
 //     per Set, in its Settings).
-//   - Page Up: edit mode. The screen shows EDIT and the knob; touching an encoder picks the
+//   - Page Up: Lock. The LC3 stays on this Mapper whatever track is selected in Live (Track
+//     < > and Shift + Track still move it, and the Lock goes along). Page Up again: unlocked,
+//     the LC3 follows the selection again (Sticky or not). Dim green, bright when locked.
+//   - Page Down: edit mode. The screen shows EDIT and the knob; touching an encoder picks the
 //     knob; bottom buttons 1-4 map its slots 1-4 (then click a parameter in Live: the button
 //     blinks meanwhile; lit in the knob's colour when mapped), 5-8 clear them (red when
-//     there is something to clear). Page Up again, or Page Down, leaves it.
+//     there is something to clear). Page Down again leaves it.
 //   - at Set open, if the selected track has no Mapper, the LC3 goes to the Pin A Mapper,
 //     else the Pin B one, else the first Mapper of the Set.
 //
@@ -57,8 +60,8 @@
 //   same CC back sets the encoder's position (no jump when it is turned next).
 //   the 8 buttons under the encoders: CC 37-44 on channel 1 (127 pressed, 0 released).
 //   Track < / >: CC 103 / 102, Page Up / Down: CC 106 / 107 (not in the guide, found in
-//   Live), taken on channels 1 and 16. Mode and Function are
-//   the LC3's own (Mode + Function changes its mode): not used.
+//   Live), taken on channels 1 and 16. Mode and Function are the LC3's own (Mode + Function
+//   changes its mode): not registered; their LEDs are turned off (MODE_LED_CCS).
 //   screen: SysEx F0 00 20 29 02 16, then 04 <target> <config> (configure a display) and
 //   06 <target> <field> <text> (set a text field). Encoder displays use target = their CC.
 //   LED colour: SysEx ... 01 53 <CC> <R> <G> <B> (0-127 each). Encoders take their knob's colour.
@@ -108,8 +111,10 @@ var PRESETS = 8;
 var TRACK_LEFT_CC = 103, TRACK_RIGHT_CC = 102;
 var NAV_DIM = [3, 12, 30];       // Track buttons: dim light blue when there is another Mapper
 var NAV_ON = [24, 70, 127];      // pressed, or Shift held and a pinned Mapper to go to
-var PAGE_DIM = [20, 5, 0];       // Page Up: dim orange, always (edit mode is there)
+var PAGE_DIM = [20, 5, 0];       // Page Down: dim orange, always (edit mode is there)
 var PAGE_ON = [127, 40, 0];      // edit mode on
+var LOCK_DIM = [6, 26, 8];       // Page Up: dim light green, always (Lock is there)
+var LOCK_ON = [0, 127, 16];      // locked
 var SLOT_EMPTY = [2, 2, 3];      // edit mode: a slot not mapped (mapped: the knob's colour, full)
 // Not the Global's name: a named Global receives the messages sent to its name.
 var RECEIVER = "mapper_lc3_handover";
@@ -126,6 +131,9 @@ var TRACK_CHANNELS = [0, 15];
 // Page Up / Down: not in Novation's guide either (its picture gives no number); found in
 // Live. Taken on the same channels as Track.
 var PAGE_UP_CC = 106, PAGE_DOWN_CC = 107;
+// Mode and Function: their numbers are not known (not in the guide); the free numbers between
+// Track and Page, turned off at each paint (an LED that does not exist ignores it).
+var MODE_LED_CCS = [104, 105];
 // LED colours, RGB 0-127
 var GREY = [85, 85, 85];         // knob colour until mapper.js sends one (default grey)
 var ORANGE = [127, 84, 16];      // current preset (the device's accent)
@@ -382,6 +390,7 @@ function link() {
     send([FEATURE, ROW_RELATIVE[1], 0x00]);
     send([FEATURE, TOUCH_EVENTS, 0x7F]);                 // tell us when an encoder is touched
     g.owner = myDeviceId;
+    lockOn = !!g.lock;                                   // a Lock goes along a hand-over
     if (!dawWasOn) {
         wait(FIRST_MS);                                  // the LC3 redraws its surface
         send([FEATURE, MODE_CC, DAW_CONTROL]);           // again, in case it was not taken then
@@ -431,6 +440,7 @@ function paint() {
     if (editMode) showEdit(); else showIdle();
     showNav();
     showPage();
+    for (i = 0; i < MODE_LED_CCS.length; i++) led(MODE_LED_CCS[i], OFF);
 }
 
 // The LC3 is let go without a word: its LEDs and DAW mode stay as they are, the next Mapper
@@ -446,6 +456,7 @@ function unlink(now) {
     linked = false;
     if (g.owner === myDeviceId) g.owner = 0;
     if (now) {
+        if (!g.owner) g.lock = 0;                // the locked Mapper is gone: unlocked
         if (!g.owner) releaseAll();              // (another Mapper linked: its grabs stay)
         send([FEATURE, TOUCH_EVENTS, 0x00]);
         send(DAW_NOTE.concat([0x00]));           // back to standalone: the LC3 works as usual
@@ -474,6 +485,8 @@ function dawCheck() {
     led(TRACK_LEFT_CC, OFF);
     led(TRACK_RIGHT_CC, OFF);
     led(PAGE_UP_CC, OFF);
+    led(PAGE_DOWN_CC, OFF);
+    g.lock = 0;
     send([FEATURE, TOUCH_EVENTS, 0x00]);
     send(DAW_NOTE.concat([0x00]));
     g.daw = false;
@@ -522,6 +535,7 @@ function releaseControls(sendMidi) {
     led(TRACK_LEFT_CC, OFF);
     led(TRACK_RIGHT_CC, OFF);
     led(PAGE_UP_CC, OFF);
+    led(PAGE_DOWN_CC, OFF);
 }
 
 // An encoder's screen: knob name, value
@@ -765,7 +779,7 @@ function buttonColour(p) {
 }
 
 
-// ---------------------------------------------------------------- edit mode (Page Up)
+// ---------------------------------------------------------------- edit mode (Page Down)
 // The mapping itself is mapper.js's (Map / Clear of the knob being edited, live.map): the
 // LC3 drives it and shows its state (editstate).
 
@@ -776,8 +790,11 @@ var editBlinkTask = null;
 var editBlinkOn = false;
 var editBlinking = false;
 
-// Page Up: dim orange, bright in edit mode
-function showPage() { led(PAGE_UP_CC, editMode ? PAGE_ON : PAGE_DIM); }
+// Page Up: Lock, dim green, bright when locked. Page Down: edit mode, dim orange, bright on.
+function showPage() {
+    led(PAGE_UP_CC, lockOn ? LOCK_ON : LOCK_DIM);
+    led(PAGE_DOWN_CC, editMode ? PAGE_ON : PAGE_DIM);
+}
 
 // Track < >: dim light blue when there is another Mapper to go to; Shift held: bright where a
 // pinned Mapper (not this one) is to go to (Shift + Track < / >)
@@ -882,6 +899,7 @@ function evaluate() {
     if (!ready) return;
     if (!unlinkTask) unlinkTask = new Task(safe(function () {
         if (!linked || isMine() || wanted) return;
+        if (lockOn) return;                             // Lock: kept
         if (stickyOn && !selectedHasMapper()) return;   // Sticky: kept
         unlink();                                    // the LC3 waits for the next Mapper
     }), this);
@@ -894,6 +912,7 @@ function evaluate() {
 function tryLink() {
     if (linked || !(wanted || isMine())) return;
     var g = sharedState(), delay = 0;
+    if (!wanted && g.lock && g.owner && g.owner !== myDeviceId) return;   // locked on another
     if (linkTries < MAX_TRIES) {
         if (g.owner && g.owner !== myDeviceId) delay = RETRY_MS;      // not released yet
         else if (g.busyBy !== myDeviceId && g.busyUntil > Date.now()) delay = Math.min(MAX_BUSY_MS, g.busyUntil - Date.now());
@@ -1071,8 +1090,8 @@ function auxPressed(code) {
         var page = !onTrackCh ? 0 : cc === PAGE_UP_CC ? 1 : cc === PAGE_DOWN_CC ? -1 : 0;
         if (Number(args[1]) <= 0) { if (dir) showNav(); return; }   // released: Track dim again
         if (dir) led(cc, NAV_ON);
-        if (page > 0) { setEdit(!editMode); return; }
-        if (page < 0) { if (editMode) setEdit(false); return; }
+        if (page > 0) { setLock(!lockOn); return; }
+        if (page < 0) { setEdit(!editMode); return; }
         if (!dir) return;
         // Live does not allow changes from a notification: hand over from a Task
         if (shiftHeld) {                 // Shift + Track < / >: to the pinned Mapper
@@ -1131,7 +1150,7 @@ function handOver(next) {
 var pendingSettings = null;
 var settingsReady = false;
 var pinsHere = [false, false];
-var stickyOn = false;
+var stickyOn = true;
 
 function alive(id) { return !!id && orderedMappers().indexOf(id) >= 0; }
 
@@ -1154,6 +1173,7 @@ function applySettings() {
     var g = sharedState();
     var alone = orderedMappers().join() === String(myDeviceId);
     if (alone || g.sticky === undefined) g.sticky = s[2];
+    if (alone) g.lock = 0;                   // a Set opens unlocked
     stickyOn = !!s[2];
     for (var i = 0; i < 2; i++) {
         var key = "pin" + i;
@@ -1183,6 +1203,28 @@ function pin(i, v) {
     pinsHere[i] = !!Number(v);
     if (pinsHere[i]) g[key] = myDeviceId;
     else if (g[key] === myDeviceId) g[key] = 0;
+}
+
+// ---------------------------------------------------------------- Lock (Page Up)
+// The LC3's, like Sticky (in the Global: lock): the selection no longer moves it. Not saved.
+var lockOn = false;
+
+function setLock(on) {
+    if (!linked) return;
+    lockOn = !!on;
+    sharedState().lock = lockOn ? 1 : 0;
+    showPage();
+    post("Mapper LC3: " + (lockOn ? "locked on this Mapper" : "unlocked: follows the selection") + "\n");
+    if (!lockOn) evaluate();
+}
+
+// Another Mapper locked or unlocked the LC3: unlocked, the selection counts again
+function syncLock(g) {
+    var l = !!g.lock;
+    if (l === lockOn) return;
+    lockOn = l;
+    if (linked) showPage();
+    if (!lockOn) evaluate();
 }
 
 function sticky(v) {
@@ -1247,6 +1289,7 @@ function poll() {
     if (g.handTo === myDeviceId && !linked) takeover(myDeviceId);
     else if (linked && g.owner && g.owner !== myDeviceId) yieldLC3();
     syncSettings(g);
+    syncLock(g);
 }
 
 // Another Mapper hands the LC3 to the one with this id
