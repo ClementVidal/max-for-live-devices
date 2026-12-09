@@ -80,6 +80,20 @@ le contrôleur. Pendant le lien :
   le LC3 au Mapper de cette piste (ou le relâche s'il n'y en a pas). Les numéros de CC de ces
   boutons ne sont pas dans le guide Novation : ceux utilisés (102 / 103, canal 1) sont à
   vérifier ; la fenêtre Max indique le CC de chaque bouton pressé.
+- le bouton **Function** passe le LC3 au **Mapper Main** (rien s'il y est déjà). Son CC
+  n'est pas dans le guide non plus : il s'apprend une fois (Settings, `Learn Function`).
+
+**Settings (⚙ à droite de `MAPPER`)** : remplace les knobs et la carte par les réglages ; le
+même bouton revient aux knobs.
+- **Main Mapper** : le Mapper où Function amène le LC3. Un seul par Set : l'activer ici le
+  désactive sur l'autre.
+- **Sticky** : activé, sélectionner une piste sans Mapper laisse le LC3 sur le dernier Mapper ;
+  désactivé, le LC3 est relâché. Réglage du LC3 : le même pour tous les Mapper du Set.
+- **Learn Function** : l'activer (le LC3 doit être lié à ce Mapper : sélectionner sa piste),
+  puis appuyer sur Function sur le LC3. La ligne à droite affiche le CC appris. Commun à tous
+  les Mapper du Set.
+- Tout est sauvé avec le Set. À l'ouverture d'un Set, si la piste sélectionnée n'a pas de
+  Mapper, le LC3 va au Mapper Main, sinon au premier Mapper du Set.
 
 Les 8 boutons sous les encodeurs rappellent les presets 1 à 8 (avec Store activé, ils
 enregistrent). Leur LED suit le device : orange = preset courant, gris = preset enregistré,

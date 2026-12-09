@@ -339,6 +339,55 @@ m.setvalueof(savedColors);
 m.bang();
 assert.strictEqual(uiState["knob_3.activedialcolor"], [0x10 / 255, 0xA4 / 255, 0xEE / 255, 1].join(" "), "colours come back");
 
+// ---- Settings: the gear swaps the knobs and the card for the Settings, narrower
+assert.strictEqual(uiState["settings_card.hidden"], 1, "Settings hidden at first");
+assert.strictEqual(uiState["set_main.hidden"], 1);
+assert.deepStrictEqual(lc3.filter(function (o) { return o[0] === "settings"; }).pop(), ["settings", 0, 0, -1],
+    "the saved settings go to launchcontrol.js");
+m.colorpop();
+m.gear(1);
+assert.strictEqual(widths[widths.length - 1], 384, "narrowed to the Settings card");
+["knob_0", "sel_0", "bar_0", "hit_0", "editor_card", "edit_title", "color_btn", "slot_min_0", "knob_name", "color_0"]
+    .forEach(function (n) { assert.strictEqual(uiState[n + ".hidden"], 1, n + " hidden in the Settings"); });
+["settings_card", "set_title", "set_main", "set_sticky", "set_learn", "set_fn_status"]
+    .forEach(function (n) { assert.strictEqual(uiState[n + ".hidden"], 0, n + " shown"); });
+assert.strictEqual(uiState.set_fn_status, "Function: not learned");
+lc3 = []; notified = 0;
+m.main(1);
+assert.deepStrictEqual(lc3.pop(), ["main", 1]);
+m.stickymode(1);
+assert.deepStrictEqual(lc3.pop(), ["sticky", 1]);
+assert.strictEqual(notified, 2, "both saved with the Set");
+m.learn(1);
+assert.deepStrictEqual(lc3.pop(), ["learn", 1]);
+assert.strictEqual(uiState.set_fn_status, "Press Function on the LC3…");
+m.setfn(6 * 128 + 0x40);          // learned: CC 64 on channel 7
+m.setlearn(0);
+assert.strictEqual(uiState.set_learn, "0");
+assert.strictEqual(uiState.set_fn_status, "Function: CC 64 ch 7");
+m.learn(1); m.learnfail();
+assert.strictEqual(uiState.set_fn_status, "Select this track first");
+m.setmain(0);                     // another Mapper became Main
+assert.strictEqual(uiState.set_main, "0");
+var withSettings = JSON.parse(m.getvalueof());
+assert.deepStrictEqual([withSettings.m, withSettings.st, withSettings.fn], [0, 1, 832], "saved with the Set");
+m.gear(0);
+assert.strictEqual(widths[widths.length - 1], 108 + 8 * 60 + 6 + 270 + 6, "back to the knobs (16 here)");
+assert.strictEqual(uiState["knob_0.hidden"], 0);
+assert.strictEqual(uiState["knob_15.hidden"], 0);
+m.count(2); m.gear(1); m.gear(0);
+assert.strictEqual(uiState["knob_8.hidden"], 1, "the knobs out of the count stay hidden");
+m.count(3);
+assert.strictEqual(uiState["slot_min_0.hidden"], 0);
+assert.strictEqual(uiState["color_0.hidden"], 1, "the palette closed");
+assert.strictEqual(uiState["settings_card.hidden"], 1);
+vm.runInContext("ready = false; pendingState = null; sticky = false; fnCode = -1;", sandbox);
+m.setvalueof(JSON.stringify(withSettings));
+lc3 = [];
+m.bang();
+assert.deepStrictEqual(lc3.filter(function (o) { return o[0] === "settings"; }).pop(), ["settings", 0, 1, 832],
+    "settings come back");
+
 // ---- the layout in mapper.js matches the built device (8 knobs, as saved)
 var amxd = fs.readFileSync(path.join(__dirname, "..", "Mapper.amxd"));
 var at = amxd.indexOf("ptch");

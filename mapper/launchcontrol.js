@@ -14,11 +14,19 @@
 //   knobvalue k v       knob k's value, 0..100              (from mapper.js)
 //   knobcolor k r g b   knob k's colour, 0..127 a channel   (from mapper.js)
 //   presetstate p s     preset p (0-7): 0 empty, 1 filled, 2 current (from mapper.js)
+//   settings m st fn    saved settings (from mapper.js, at load): Main (0/1), Sticky (0/1),
+//                       Function button (-1: not learned, else channel * 128 + CC, channel 0-15)
+//   main v / sticky v   Settings toggles (from mapper.js): Main Mapper, Sticky
+//   learn v             Settings "Learn Function" (from mapper.js): the next button pressed
+//                       on the LC3 becomes the Function button
 // Outlet 0 -> mapper.js (through deferlow):
 //   "ctl k v"   an encoder moved, set knob k to v (0..100)
 //   "pbtn p"    one of the 8 bottom buttons pressed: preset p
 //   "storepreset p"  Shift held + bottom button p: save the knobs in preset p
 //   "sel k"     encoder of knob k touched: edit that knob in the device
+//   "setmain v", "setsticky v", "setfn code", "setlearn v", "learnfail"
+//               settings changed by another Mapper (shared by all the Mappers of the Set), or
+//               the Function button learned: mapper.js shows and saves them
 // Also: "takeover <device id>" (receive mapper_lc3_handover, sent by another Mapper with
 // messnamed): the Mapper with that id takes the LC3 (Track buttons).
 //
@@ -30,7 +38,11 @@
 //   - the screen at rest shows MAPPER, and the track in the big line below;
 //   - Track < > hand the LC3 to the previous / next Mapper of the Set (in track order),
 //     without changing the track selected in Live. Selecting a track in Live gives the LC3
-//     to that track's Mapper again (or releases it).
+//     to that track's Mapper again (or releases it; with Sticky on, a track without a
+//     Mapper leaves the LC3 where it is).
+//   - Function (learned in the Settings) hands the LC3 to the Main Mapper (one per Set).
+//   - at Set open, if the selected track has no Mapper, the LC3 goes to the Main Mapper,
+//     else to the first Mapper of the Set.
 //
 // LC3 MIDI (programmer's reference guide v1.1, DAW mode):
 //   DAW mode on/off: note 12 on channel 16 (9Fh 0Ch 7Fh / 00h)
@@ -83,6 +95,12 @@ var NAV_LED = [40, 40, 44];      // Track buttons: dim white when there is anoth
 var RECEIVER = "mapper_lc3_handover";
 var POLL_MS = 100;               // each Mapper also looks for a hand-over in the Global
 var GIVE_BACK_MS = 1000;         // nobody took the LC3 by then: the Mapper that gave it takes it back
+var START_MS = 600;              // after load, the other Mappers of the Set have registered
+// Learn Function: the buttons listened to, on channel 1 and on channel 7 (Shift is there),
+// except the ones already used and the feature controls the LC3 reports
+var LEARN_CHANNELS = [0, 6];
+var LEARN_SKIP = { 0: [37, 38, 39, 40, 41, 42, 43, 44, TRACK_LEFT_CC, TRACK_RIGHT_CC],
+                   6: [0x1E, SHIFT_CC, ROW_RELATIVE[0], TOUCH_EVENTS, ROW_RELATIVE[1]] };
 // LED colours, RGB 0-127
 var GREY = [85, 85, 85];         // knob colour until mapper.js sends one (default grey)
 var ORANGE = [127, 84, 16];      // current preset (the device's accent)
@@ -310,7 +328,7 @@ function link() {
     }
     linkButtons();
     linkShift();
-    linkNav();
+    linkAux();
     post("Mapper LC3: linked " + links.length + " knobs to encoder CCs " + ccs.join(" ") +
          " (channel 16), presets to button CCs 37-44 (channel 1)\n");
     trackName = String(new LiveAPI("id " + myTrackId).get("name"));
@@ -338,28 +356,7 @@ function paint() {
 // handover: another Mapper takes the LC3 right after: stay in DAW mode (no redraw)
 function unlink(handover) {
     if (!linked) return;
-    stopBlink();
-    shiftHeld = false;
-    dirtyLeds = {};
-    for (var i = 0; i < links.length; i++) {
-        var l = links[i];
-        surface.call("release_control", controlName(l.enc));
-        surface.call("release_control", touchName(l.enc));
-        configure(ENC_CC + l.enc, CFG_DEFAULT);
-        led(ENC_CC + l.enc, OFF);
-    }
-    links = [];
-    for (var i = 0; i < grabbedButtons.length; i++) {
-        surface.call("release_control", buttonName(grabbedButtons[i]));
-        led(BTN_CC + grabbedButtons[i], OFF);
-    }
-    grabbedButtons = [];
-    if (shiftGrabbed) surface.call("release_control", SHIFT_NAME);
-    shiftGrabbed = false;
-    for (var i = 0; i < navGrabbed.length; i++) surface.call("release_control", navName(navGrabbed[i]));
-    navGrabbed = [];
-    led(TRACK_LEFT_CC, OFF);
-    led(TRACK_RIGHT_CC, OFF);
+    releaseControls(true);
     var g = sharedState();
     if (!handover) {
         send([FEATURE, TOUCH_EVENTS, 0x00]);
@@ -372,6 +369,43 @@ function unlink(handover) {
     g.busyUntil = Date.now() + queueMs() + RETRY_MS;
     g.busyBy = myDeviceId;           // our own queue keeps its order: we need not wait for it
     status("LC3: idle", THEME.dim);
+}
+
+// Another Mapper has linked: let go without a word to the LC3 (it paints it now)
+function yieldLC3() {
+    if (!linked) return;
+    post("Mapper LC3: another Mapper (" + sharedState().owner + ") has the LC3: released\n");
+    wanted = false;
+    releaseControls(false);
+    linked = false;
+    status("LC3: idle", THEME.dim);
+}
+
+// Release what this Mapper grabbed; with sendMidi, its LEDs off and the screens as they were
+function releaseControls(sendMidi) {
+    stopBlink();
+    shiftHeld = false;
+    dirtyLeds = {};
+    for (var i = 0; i < links.length; i++) {
+        var l = links[i];
+        surface.call("release_control", controlName(l.enc));
+        surface.call("release_control", touchName(l.enc));
+        if (!sendMidi) continue;
+        configure(ENC_CC + l.enc, CFG_DEFAULT);
+        led(ENC_CC + l.enc, OFF);
+    }
+    links = [];
+    for (i = 0; i < grabbedButtons.length; i++) {
+        surface.call("release_control", buttonName(grabbedButtons[i]));
+        if (sendMidi) led(BTN_CC + grabbedButtons[i], OFF);
+    }
+    grabbedButtons = [];
+    if (shiftGrabbed) surface.call("release_control", SHIFT_NAME);
+    shiftGrabbed = false;
+    releaseAux();
+    if (!sendMidi) return;
+    led(TRACK_LEFT_CC, OFF);
+    led(TRACK_RIGHT_CC, OFF);
 }
 
 // An encoder's screen: knob name, value
@@ -622,7 +656,7 @@ var wanted = false;               // handed the LC3 by another Mapper (Track but
 function evaluate() {
     if (!ready) return;
     if (!unlinkTask) unlinkTask = new Task(function () {
-        if (!isMine() && !wanted) unlink();
+        if (!isMine() && !wanted && !(stickyOn && linked && !selectedHasMapper())) unlink();
     }, this);
     if (!linkTask) linkTask = new Task(tryLink, this);
     unlinkTask.schedule(0);
@@ -729,36 +763,112 @@ function orderedMappers() {
     return out;
 }
 
-var navObservers = {};            // control id -> LiveAPI
-var navGrabbed = [];              // CCs
+// Is there a Mapper on the selected track?
+function selectedHasMapper() {
+    var sel = selectedTrackId(), ids = orderedMappers();
+    for (var i = 0; i < ids.length; i++) if (trackOf(ids[i]) === sel) return true;
+    return false;
+}
+
+function trackOf(id) {
+    var api = new LiveAPI("id " + id);
+    for (var guard = 0; guard < 20 && api && Number(api.id) !== 0; guard++) {
+        if (api.type === "Track") return Number(api.id);
+        api = new LiveAPI("id " + idFrom(api.get("canonical_parent")));
+    }
+    return 0;
+}
+
+// ---------------------------------------------------------------- other buttons: Track, Function
+// A button is known by a code: channel (0-15) * 128 + CC.
+
+var auxObservers = {};            // control id -> LiveAPI
+var auxGrabbed = [];              // control names
+var auxArming = false;            // observers report the current value when made: not a press
 var navTask = null;
 var navDir = 0;
+var mainTask = null;
+var relinkTask = null;
 
 function navName(cc) { return "Mapper_Button_CC" + cc; }
 
-function linkNav() {
-    for (var i = 0; i < PROBE_CCS.length; i++) {
-        var cc = PROBE_CCS[i], name = navName(cc);
-        var control = idFrom(surface.call("get_control", name));
-        if (!control) control = idFrom(surface.call("register_midi_control", name, BTN_STATUS, cc));
-        if (!control) continue;
-        surface.call("grab_control", name);
-        navGrabbed.push(cc);
-        if (navObservers[control]) continue;
-        var api = new LiveAPI(navPressed(cc), "id " + control);
-        api.property = "value";
-        navObservers[control] = api;
-    }
+function auxName(code) {
+    var ch = code >> 7, cc = code & 0x7F;
+    return ch === 0 ? navName(cc) : "Mapper_Ch" + (ch + 1) + "_CC" + cc;
 }
 
-function navPressed(cc) {
+function codeText(code) { return "CC " + (code & 0x7F) + " (channel " + ((code >> 7) + 1) + ")"; }
+
+function learnable(code) {
+    var ch = code >> 7;
+    return LEARN_CHANNELS.indexOf(ch) >= 0 && LEARN_SKIP[ch].indexOf(code & 0x7F) < 0;
+}
+
+// The buttons listened to: Track < >, the CCs near them (reported in the Max window), the
+// Function button once learned, and while learning every learnable button
+function auxCodes() {
+    var out = PROBE_CCS.slice();
+    if (fnCode >= 0 && out.indexOf(fnCode) < 0) out.push(fnCode);
+    if (!learning) return out;
+    for (var c = 0; c < LEARN_CHANNELS.length; c++)
+        for (var cc = 0; cc < 128; cc++) {
+            var code = LEARN_CHANNELS[c] * 128 + cc;
+            if (learnable(code) && out.indexOf(code) < 0) out.push(code);
+        }
+    return out;
+}
+
+function linkAux() {
+    var codes = auxCodes();
+    auxArming = true;
+    for (var i = 0; i < codes.length; i++) {
+        var code = codes[i], name = auxName(code);
+        var control = idFrom(surface.call("get_control", name));
+        if (!control) control = idFrom(surface.call("register_midi_control", name, 0xB0 | (code >> 7), code & 0x7F));
+        if (!control) continue;
+        surface.call("grab_control", name);
+        auxGrabbed.push(name);
+        if (auxObservers[control]) continue;
+        var api = new LiveAPI(auxPressed(code), "id " + control);
+        api.property = "value";
+        auxObservers[control] = api;
+    }
+    auxArming = false;
+}
+
+function releaseAux() {
+    for (var i = 0; i < auxGrabbed.length; i++) surface.call("release_control", auxGrabbed[i]);
+    auxGrabbed = [];
+}
+
+// Learning started or ended, Function changed: listen to other buttons
+function relinkAux() {
+    if (!linked) return;
+    releaseAux();
+    linkAux();
+}
+
+function relinkLater() {
+    if (!relinkTask) relinkTask = new Task(relinkAux, this);
+    relinkTask.schedule(0);
+}
+
+function auxPressed(code) {
     return function (args) {
-        if (args[0] !== "value" || !linked || Number(args[1]) <= 0) return;
-        var dir = cc === TRACK_RIGHT_CC ? 1 : cc === TRACK_LEFT_CC ? -1 : 0;
-        post("Mapper LC3: button CC " + cc + " (channel 1)" +
+        if (args[0] !== "value" || !linked || auxArming || Number(args[1]) <= 0) return;
+        if (learning && learnable(code)) { learned(code); return; }
+        // Live does not allow changes from a notification: hand over from a Task
+        if (code === fnCode) {
+            post("Mapper LC3: button " + codeText(code) + " = Function\n");
+            if (!mainTask) mainTask = new Task(goMain, this);
+            mainTask.schedule(0);
+            return;
+        }
+        var cc = code & 0x7F;
+        var dir = code >> 7 ? 0 : cc === TRACK_RIGHT_CC ? 1 : cc === TRACK_LEFT_CC ? -1 : 0;
+        post("Mapper LC3: button " + codeText(code) +
              (dir ? " = Track " + (dir > 0 ? ">" : "<") : ", not used") + "\n");
         if (!dir) return;
-        // Live does not allow changes from a notification: hand over from a Task
         navDir = dir;
         if (!navTask) navTask = new Task(navigate, this);
         navTask.schedule(0);
@@ -772,6 +882,20 @@ function navigate() {
     var next = ids[(at + navDir + ids.length) % ids.length];
     post("Mapper LC3: Track " + (navDir > 0 ? ">" : "<") + ": LC3 handed to the Mapper " + next + "\n");
     navDir = 0;
+    handOver(next);
+}
+
+// Function: to the Main Mapper; already there, it stays
+function goMain() {
+    if (!linked) return;
+    var target = mainId();
+    if (!target) { post("Mapper LC3: Function: no Main Mapper in this Set (Mapper Settings)\n"); return; }
+    if (target === myDeviceId) { post("Mapper LC3: Function: already on the Main Mapper\n"); return; }
+    post("Mapper LC3: Function: LC3 handed to the Main Mapper " + target + "\n");
+    handOver(target);
+}
+
+function handOver(next) {
     wanted = false;
     unlink(true);
     var g = sharedState();
@@ -780,6 +904,115 @@ function navigate() {
     handedTo = next;
     if (!giveBackTask) giveBackTask = new Task(giveBack, this);
     giveBackTask.schedule(GIVE_BACK_MS);
+}
+
+// ---------------------------------------------------------------- settings (shared)
+// Main: one Mapper of the Set, the one Function goes to. Sticky and the Function button
+// are the LC3's: the same for every Mapper. All in the Global; each Mapper's poll tells its
+// mapper.js what another Mapper changed (mapper.js saves it with the Set).
+
+var pendingSettings = null;
+var settingsReady = false;
+var isMainHere = false;
+var stickyOn = false;
+var fnCode = -1;
+var learning = false;
+
+function mainAlive(id) { return !!id && orderedMappers().indexOf(id) >= 0; }
+
+function mainId() {
+    var g = sharedState();
+    return mainAlive(g.main) ? g.main : 0;
+}
+
+function settings(m, st, fn) {
+    pendingSettings = [Number(m) ? 1 : 0, Number(st) ? 1 : 0, Math.floor(Number(fn))];
+    if (ready) applySettings();
+}
+
+// The first Mapper of the Set to load gives the LC3-wide settings, the others adopt them.
+// Two Mappers saved as Main (a copy): the first to load keeps it.
+function applySettings() {
+    var s = pendingSettings;
+    if (!s) return;
+    pendingSettings = null;
+    var g = sharedState(), oldFn = fnCode;
+    var alone = orderedMappers().join() === String(myDeviceId);
+    if (alone || g.sticky === undefined) g.sticky = s[1];
+    if (alone || g.fn === undefined) g.fn = s[2];
+    isMainHere = !!s[0];
+    stickyOn = !!s[1];
+    fnCode = s[2];
+    if (s[0]) { if (alone || !mainAlive(g.main)) g.main = myDeviceId; }
+    else if (g.main === myDeviceId) g.main = 0;
+    settingsReady = true;
+    syncSettings(g);
+    if (linked && fnCode !== oldFn) relinkLater();
+}
+
+// What the Global says and this Mapper's device does not show yet
+function syncSettings(g) {
+    if (!settingsReady) return;
+    var m = g.main === myDeviceId;
+    if (m !== isMainHere) { isMainHere = m; outlet(0, "setmain", m ? 1 : 0); }
+    var st = !!g.sticky;
+    if (st !== stickyOn) { stickyOn = st; outlet(0, "setsticky", st ? 1 : 0); evaluate(); }
+    var fn = g.fn === undefined ? -1 : g.fn;
+    if (fn !== fnCode) { fnCode = fn; outlet(0, "setfn", fn); relinkLater(); }
+}
+
+function main(v) {
+    var g = sharedState();
+    isMainHere = !!Number(v);
+    if (isMainHere) g.main = myDeviceId;
+    else if (g.main === myDeviceId) g.main = 0;
+}
+
+function sticky(v) {
+    stickyOn = !!Number(v);
+    sharedState().sticky = stickyOn ? 1 : 0;
+    evaluate();
+}
+
+function learn(v) {
+    v = !!Number(v);
+    if (v === learning) return;
+    if (v && !linked) {
+        outlet(0, "setlearn", 0);
+        outlet(0, "learnfail");
+        return;
+    }
+    learning = v;
+    if (v) post("Mapper LC3: learning the Function button: press it on the LC3\n");
+    relinkAux();
+}
+
+function learned(code) {
+    learning = false;
+    fnCode = code;
+    sharedState().fn = code;
+    post("Mapper LC3: Function button = " + codeText(code) + "\n");
+    outlet(0, "setfn", code);
+    outlet(0, "setlearn", 0);
+    relinkLater();
+}
+
+// ---------------------------------------------------------------- at Set open
+
+var startTask = null;
+
+// Nobody has the LC3 and the selected track has no Mapper: to the Main Mapper, else to the
+// first Mapper of the Set
+function startup() {
+    var g = sharedState();
+    if (linked || g.owner || wanted || selectedHasMapper()) return;
+    var main = mainId(), target = main || orderedMappers()[0];
+    if (target !== myDeviceId) return;
+    post("Mapper LC3: the LC3 goes to " + (main ? "the Main Mapper" : "the first Mapper of the Set") + "\n");
+    wanted = true;
+    linkTries = 0;
+    if (!linkTask) linkTask = new Task(tryLink, this);
+    linkTask.schedule(0);
 }
 
 var handedTo = 0;
@@ -802,6 +1035,8 @@ var pollTask = null;
 function poll() {
     var g = sharedState();
     if (g.handTo === myDeviceId && !linked) takeover(myDeviceId);
+    else if (linked && g.owner && g.owner !== myDeviceId) yieldLC3();
+    syncSettings(g);
     pollTask.schedule(POLL_MS);
 }
 
@@ -824,6 +1059,11 @@ function bang() {
     ready = true;
     myTrackId = findMyTrack();
     registerMapper();
+    applySettings();
+    if (!startTask) {
+        startTask = new Task(startup, this);
+        startTask.schedule(START_MS);
+    }
     if (!pollTask) {
         pollTask = new Task(poll, this);
         pollTask.schedule(POLL_MS);
@@ -888,6 +1128,8 @@ function presetstate(p, st) {
 }
 
 function notifydeleted() {
+    var g = sharedState();
+    if (g.main === myDeviceId) g.main = 0;
     unregisterMapper();
     unlink();
     flush();

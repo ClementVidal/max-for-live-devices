@@ -19,13 +19,20 @@
 //   pickcolor i          colour swatch i (0-15) clicked: colour of the knob being edited
 //   storepreset p        launchcontrol.js: Shift + bottom button p, save the knobs in preset p
 //   (sel k also comes from launchcontrol.js: an encoder touched)
+//   gear v               ⚙ button: open / close the Settings (in place of the knobs and the card)
+//   main v / stickymode v  Settings toggles: Main Mapper, Sticky (Launch Control 3)
+//   learn v              Settings "Learn Function": the next LC3 button pressed is Function
+//   setmain v, setsticky v, setfn code, setlearn v, learnfail
+//                        launchcontrol.js: settings changed by another Mapper, Function learned,
+//                        learning refused (the LC3 is not linked to this Mapper)
 //
 // Outlets:
 //   0: "r value"     r = remote index (k*4+s), value 0..1  -> live.remote~ left inlet (@normalized 1)
 //   1: "r id N"      -> live.remote~ right inlet (N = 0 releases the parameter)
 //   2: 1 / 0         -> live.map: start / stop listening for a click in Live
 //   3: "setwidth W"  -> live.thisdevice: device width follows the knob count
-//   4: knobcount / knobname / knobvalue / knobcolor / presetstate -> launchcontrol.js
+//   4: knobcount / knobname / knobvalue / knobcolor / presetstate / settings / main /
+//      sticky / learn -> launchcontrol.js
 //
 // Presets: 8 snapshots of the 16 knob values. Recalling one sets the knobs, which
 // drives their targets. The 8 preset buttons are momentary Live parameters, so each can be
@@ -102,12 +109,25 @@ var LAYOUT = {
         slot_min_: [184, 0, 30, 18],
         slot_max_: [216, 0, 30, 18],
         slot_clear_: [250, 2, 14, 14]
+    },
+    // the Settings view: a card where the knobs are (x relative to gridX). Knobs, editor card
+    // and palette are hidden meanwhile, the device is narrowed to it.
+    settings: {
+        settings_card: [0, 6, 270, 156],
+        set_title: [10, 12, 250, 14],
+        set_main: [10, 30, 110, 18],
+        set_main_hint: [10, 51, 250, 12],
+        set_sticky: [10, 70, 110, 18],
+        set_sticky_hint: [10, 91, 250, 12],
+        set_learn: [10, 112, 110, 18],
+        set_fn_status: [126, 115, 138, 12]
     }
 };
 
 function gridCols(n) { return Math.max(1, n / 2); }   // always 2 rows
 function cardX(n) { return LAYOUT.gridX + gridCols(n) * LAYOUT.cellW + LAYOUT.cardGap; }
 function deviceWidth(n) { return cardX(n) + LAYOUT.cardW + LAYOUT.margin; }
+function settingsWidth() { return LAYOUT.gridX + LAYOUT.cardW + LAYOUT.margin; }
 
 // Presentation rects of every object that moves, for n knobs: {varname: [x, y, w, h]}
 function layoutFor(n) {
@@ -136,6 +156,10 @@ function layoutFor(n) {
             r[p + s] = [cx + b[0], L.slotY + s * L.slotH + b[1], b[2], b[3]];
         }
     }
+    for (var o in L.settings) {
+        var q = L.settings[o];
+        r[o] = [L.gridX + q[0], q[1], q[2], q[3]];
+    }
     return r;
 }
 
@@ -157,6 +181,16 @@ var presets = [];       // presets[p] = [16 knob values 0..100] or null
 var currentPreset = -1;
 var storeMode = false;
 for (var p = 0; p < PRESETS; p++) presets[p] = null;
+
+// Settings (Launch Control 3). Main is this Mapper's; Sticky and the Function button are the
+// LC3's, shared by all the Mappers of the Set (launchcontrol.js keeps them in step). All
+// three are saved with the Set.
+var settingsOpen = false;
+var isMain = false;
+var sticky = false;
+var fnCode = -1;           // Function button: channel (0-15) * 128 + CC, -1 not learned
+var learning = false;
+var learnFailed = false;
 
 function emptySlot() {
     return { id: 0, path: "", label: "", lo: 0, hi: 1 };
@@ -319,17 +353,26 @@ function refreshSwatches() {
     uiAttr("color_btn", "bgcolor", c);
     uiAttr("color_btn", "activebgcolor", c);
     uiAttr("edit_title", "textcolor", c);
-    var hide = popOpen ? 0 : 1;
-    var covered = coveredByPalette();
-    for (var j = 0; j < covered.length; j++) {
-        var b = ui(covered[j]);
-        if (b) b.hidden = popOpen ? 1 : 0;
-    }
-    for (var i = 0; i < PALETTE.length; i++) {
-        var o = ui("color_" + i);
-        if (o) o.hidden = hide;
+    for (var i = 0; i < PALETTE.length; i++)
         uiAttr("color_" + i, "bordercolor", i === colors[editKnob] ? THEME.text : THEME.none);
-    }
+    applyVisibility();
+}
+
+function setHidden(name, hide) {
+    var o = ui(name);
+    if (o) o.hidden = hide ? 1 : 0;
+}
+
+// What is shown: the knobs in use, the editor card (or the palette in it), or the Settings
+function applyVisibility() {
+    var cell = ["knob_", "sel_", "bar_", "hit_"], k, c, i;
+    for (k = 0; k < MAX_KNOBS; k++)
+        for (c = 0; c < cell.length; c++) setHidden(cell[c] + k, settingsOpen || k >= knobCount);
+    for (var e in LAYOUT.editor) setHidden(e, settingsOpen);
+    var covered = coveredByPalette();
+    for (i = 0; i < covered.length; i++) setHidden(covered[i], settingsOpen || popOpen);
+    for (i = 0; i < PALETTE.length; i++) setHidden("color_" + i, settingsOpen || !popOpen);
+    for (var s in LAYOUT.settings) setHidden(s, !settingsOpen);
 }
 
 function closePop() {
@@ -367,16 +410,9 @@ function applyLayout() {
         var o = ui(name);
         if (o) o.setboxattr("presentation_rect", r[name]);
     }
-    for (var k = 0; k < MAX_KNOBS; k++) {
-        var hide = k >= knobCount ? 1 : 0;
-        var cell = ["knob_", "sel_", "bar_", "hit_"];
-        for (var c = 0; c < cell.length; c++) {
-            var o = ui(cell[c] + k);
-            if (o) o.hidden = hide;
-        }
-    }
+    applyVisibility();
     // Live does not save the width set this way: sent again at every init.
-    outlet(3, "setwidth", deviceWidth(knobCount));
+    outlet(3, "setwidth", settingsOpen ? settingsWidth() : deviceWidth(knobCount));
 }
 
 function refreshPresets() {
@@ -389,6 +425,27 @@ function refreshPresets() {
         uiAttr("preset_" + p, "activetextcolor", cur ? THEME.bg : presets[p] ? THEME.text : THEME.dim);
         outlet(4, "presetstate", p, cur ? 2 : presets[p] ? 1 : 0);
     }
+}
+
+function fnText() {
+    if (fnCode < 0) return "Function: not learned";
+    var ch = (fnCode >> 7) + 1;
+    return "Function: CC " + (fnCode & 127) + (ch === 1 ? "" : " ch " + ch);
+}
+
+function refreshSettings() {
+    uiSet("set_main", isMain ? 1 : 0);
+    uiSet("set_sticky", sticky ? 1 : 0);
+    uiSet("set_learn", learning ? 1 : 0);
+    var text = fnText(), color = fnCode < 0 ? THEME.dim : THEME.text;
+    if (learning) { text = "Press Function on the LC3…"; color = THEME.accent; }
+    else if (learnFailed) { text = "Select this track first"; color = THEME.error; }
+    uiSet("set_fn_status", text);
+    uiAttr("set_fn_status", "textcolor", color);
+}
+
+function sendSettings() {
+    outlet(4, "settings", isMain ? 1 : 0, sticky ? 1 : 0, fnCode);
 }
 
 // ---------------------------------------------------------------- inlet
@@ -408,7 +465,9 @@ function bang() {
     refreshEditor();
     refreshPresets();
     refreshKnobColors();
+    refreshSettings();
     sendLaunchControl();
+    sendSettings();
     if (!refreshTask) {
         refreshTask = new Task(refreshPaths, this);
         refreshTask.interval = 2000;
@@ -453,6 +512,72 @@ function count(i) {
     applyLayout();
     refreshEditor();
     outlet(4, "knobcount", knobCount);
+}
+
+function gear(v) {
+    settingsOpen = !!v;
+    popOpen = false;
+    setListening(-1);
+    if (!settingsOpen && learning) learn(0);
+    learnFailed = false;
+    applyLayout();
+    refreshEditor();
+    refreshSettings();
+}
+
+function main(v) {
+    isMain = !!v;
+    refreshSettings();
+    outlet(4, "main", isMain ? 1 : 0);
+    notifyclients();
+}
+
+// (not named sticky: that is the state)
+function stickymode(v) {
+    sticky = !!v;
+    refreshSettings();
+    outlet(4, "sticky", sticky ? 1 : 0);
+    notifyclients();
+}
+
+function learn(v) {
+    learning = !!v;
+    learnFailed = false;
+    refreshSettings();
+    outlet(4, "learn", learning ? 1 : 0);
+}
+
+function setmain(v) {
+    if (isMain === !!v) return;
+    isMain = !!v;
+    refreshSettings();
+    notifyclients();
+}
+
+function setsticky(v) {
+    if (sticky === !!v) return;
+    sticky = !!v;
+    refreshSettings();
+    notifyclients();
+}
+
+function setfn(code) {
+    code = Math.floor(code);
+    if (code === fnCode) return;
+    fnCode = code;
+    refreshSettings();
+    notifyclients();
+}
+
+function setlearn(v) {
+    learning = !!v;
+    refreshSettings();
+}
+
+function learnfail() {
+    learning = false;
+    learnFailed = true;
+    refreshSettings();
 }
 
 function sel(k) {
@@ -636,7 +761,8 @@ function getvalueof() {
             if (t.path || t.lo !== 0 || t.hi !== 1)
                 out.push([k, s, t.path, t.lo, t.hi]);
         }
-    return JSON.stringify({ t: out, p: presets, n: names, c: currentPreset, col: colors });
+    return JSON.stringify({ t: out, p: presets, n: names, c: currentPreset, col: colors,
+                            m: isMain ? 1 : 0, st: sticky ? 1 : 0, fn: fnCode });
 }
 
 function setvalueof() {
@@ -650,6 +776,8 @@ function setvalueof() {
         refreshEditor();
         refreshPresets();
         refreshKnobColors();
+        refreshSettings();
+        sendSettings();
     } else {
         pendingState = str;
     }
@@ -670,6 +798,9 @@ function applyState(str) {
         var ci = data.col ? data.col[k] : undefined;
         colors[k] = (typeof ci === "number" && ci >= 0 && ci < PALETTE.length) ? ci : DEFAULT_COLOR;
     }
+    isMain = data.m === 1;
+    sticky = data.st === 1;
+    fnCode = (typeof data.fn === "number" && data.fn >= 0 && data.fn < 2048) ? Math.floor(data.fn) : -1;
     data = data.t || [];
     for (k = 0; k < MAX_KNOBS; k++)
         for (var s = 0; s < SLOTS; s++) targets[k][s] = emptySlot();

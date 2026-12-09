@@ -95,6 +95,13 @@ All numbers are presentation pixels. Live's device height is fixed: keep everyth
   (works in Live 12.4; not saved, so send it again at every init). Keep the layout numbers in
   one place per language (Python `layout_for`, JS `layoutFor`) and test that they agree
   against the built `.amxd` (see `mapper/test/mapper.test.js`).
+- **Settings view**: a gear (component "Icon button") right of the device title opens it. The
+  main area then shows only a Settings card in the card style (`settings_card`, at x 108, the
+  grid's place, width 270, y 6..162): the knobs, the editor card and its palette are hidden
+  from JS, and the device is narrowed to it (108 + 270 + 6 = 384). The gear again brings the
+  knobs back. Inside the card: title at (10, 12) in `ACCENT` bold 9 pt (`LAUNCH CONTROL 3`),
+  then a setting every 40-42 px: a toggle 110 × 18 at x 10 (y 30, 70, 112) and its one-line
+  hint 12 px high under it (`slot_text`, `DIM`, at y + 21), or a status right of it (x 126).
 - Objects shown later (more knobs) are saved with `hidden 1` and shown from JS, so nothing
   overlaps before the JS runs.
 
@@ -155,6 +162,19 @@ panel behind them and nothing under them: overlapping boxes did not draw in the 
 Picking a colour, the button again, or any other action in the card (select another item,
 Map) closes it and shows the card's controls again. The item's colour then replaces
 `ACCENT` on its own control (dial arc: `dialcolor`, `activedialcolor`) and the card title.
+
+**Icon button (`live.text` mode 1, e.g. the Settings gear `⚙`)**: a glyph, no background
+(`bgcolor`/`bgoncolor` `NONE`), 12 pt, `DIM`, `ACCENT` while on; no border, no focus border;
+18 × 18. The gear sits right of the device title (title shortened to 64 px), at (76, 8).
+Not a Live parameter users see (`parameter_invisible 2`). Check the glyph in Live: Ableton
+Sans may lack it (then Max falls back on another font).
+
+**Setting toggle (`live.text` mode 1, in the Settings card)**: the Button / toggle style,
+110 × 18, with a one-line hint under it in `slot_text`. A setting shared by every device of
+the Set is saved in each device and kept in step from JS. A "learn" toggle (e.g. Learn
+Function) shows its state on a status line right of it: `ACCENT` prompt while waiting
+("Press Function on the LC3…"), `TEXT` once learned ("Function: CC 64"), `DIM` when not set,
+`ERROR` when it can't start ("Select this track first").
 
 **Destructive mode (`live.text`, e.g. Store)**: like a button but `ARMED` when on, `TEXT` on it.
 
@@ -234,3 +254,6 @@ This is the single source of truth for how devices look. When you build or chang
   colour, as on Push. Not yet checked in Live.
 - 2026-12-09, **Mapper**: the colour bar is clickable (a `ubutton` over it) and selects the
   knob like its name; no focus ring on the knob-count tab (too thick). Not yet checked in Live.
+- 2026-12-09, **Mapper**: Settings view (gear right of the title, a Settings card in place of
+  the knobs, device narrowed to 384): Main Mapper, Sticky, Learn Function (components "Icon
+  button", "Setting toggle"). Not yet checked in Live.

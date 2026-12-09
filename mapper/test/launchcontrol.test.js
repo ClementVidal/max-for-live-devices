@@ -447,4 +447,105 @@ observers[0].notify();
 runTasks();
 assert.strictEqual(ui.lc3_status, "LC3: set MaxForLive");
 
+// ---- Settings: Main, Function, Sticky (shared by the Mappers of the Set)
+function linkedNow() { return Object.keys(grabbed).filter(isEncoder).length > 0; }
+function said(msg) { return toMapper.some(function (o) { return o.join(" ") === msg; }); }
+live[1].control_surfaces = [0, 50];
+selected = 10; observers[0].notify(); runTasks();
+assert.ok(linkedNow());
+shared.mappers = "30";
+toMapper = [];
+m.settings(1, 0, -1);             // loads alone: its settings are the LC3's
+assert.strictEqual(shared.main, 30, "Main");
+assert.strictEqual(shared.sticky, 0);
+assert.strictEqual(shared.fn, -1);
+assert.strictEqual(toMapper.length, 0, "nothing to tell mapper.js");
+shared.mappers = "30 60";         // Mapper 60 (track 3) is in the Set too
+shared.main = 60;                 // ... and is made Main there
+runTasks();
+assert.ok(said("setmain 0"), "one Main per Set: this one shows it is not any more");
+m.main(1);
+assert.strictEqual(shared.main, 30, "made Main here: taken from the other one");
+
+// Learn Function: every button of channels 1 and 7 is listened to, the first press is Function
+m.learn(1);
+assert.ok(grabbed["Mapper_Ch7_CC64"] && grabbed["Mapper_Button_CC50"], "channels 7 and 1 listened to");
+assert.ok(!registered["Mapper_Ch7_CC63"], "not Shift (3Fh): it has its own control");
+assert.strictEqual(registered["Mapper_Ch7_CC64"].status, 0xB6);
+assert.ok(grabbed["Mapper_Button_CC102"], "Track buttons still work");
+toMapper = [];
+notifyControl("Mapper_Ch7_CC64", 127);
+assert.ok(said("setfn 832") && said("setlearn 0"), "Function = CC 64 on channel 7 (6 * 128 + 64)");
+assert.strictEqual(shared.fn, 832, "shared: the LC3's Function for every Mapper");
+runTasks();
+assert.ok(!grabbed["Mapper_Button_CC50"], "learning done: the other buttons let go");
+assert.ok(grabbed["Mapper_Ch7_CC64"], "Function listened to");
+// Function on the Main Mapper: stays
+sent = [];
+notifyControl("Mapper_Ch7_CC64", 0); notifyControl("Mapper_Ch7_CC64", 127); runTasks();
+assert.strictEqual(sent.length, 0);
+assert.ok(linkedNow(), "already on the Main Mapper: stays");
+// Main is another Mapper: Function hands the LC3 to it
+shared.main = 60; runTasks();
+notifyControl("Mapper_Ch7_CC64", 0); notifyControl("Mapper_Ch7_CC64", 127); runTasks();
+assert.deepStrictEqual(sent, [["mapper_lc3_handover", "takeover", 60]], "Function: to the Main Mapper");
+assert.ok(!linkedNow());
+shared.owner = 60; shared.handTo = 0; runTasks();
+// learning needs the LC3 here
+toMapper = [];
+m.learn(1);
+assert.ok(said("learnfail") && said("setlearn 0"), "not linked here: refused");
+// Function changed elsewhere: adopted
+shared.fn = 5; runTasks();
+assert.ok(said("setfn 5"));
+
+// another Mapper took the LC3 (no hand-over): this one lets go, without a word to the LC3
+shared.owner = 0; m.takeover(30); runTasks();
+assert.ok(linkedNow());
+midi = [];
+shared.owner = 60; runTasks();
+assert.ok(!linkedNow(), "released");
+assert.strictEqual(midi.length, 0, "the other Mapper paints the LC3: no LEDs off");
+shared.owner = 0;
+
+// Sticky: a track without a Mapper keeps the LC3 where it is
+m.takeover(30); runTasks();
+m.sticky(1);
+assert.strictEqual(shared.sticky, 1);
+live[12] = { type: "Track", name: "Keys", devices: [], parent: 0 };
+selected = 12; observers[0].notify(); runTasks();
+assert.ok(linkedNow(), "Sticky: kept");
+toMapper = [];
+shared.sticky = 0; runTasks(); runTasks();   // turned off on another Mapper
+assert.ok(said("setsticky 0"));
+assert.ok(!linkedNow(), "not Sticky: released");
+m.sticky(1);
+m.takeover(30); runTasks();
+selected = 11; observers[0].notify(); runTasks();
+assert.ok(!linkedNow(), "Sticky, but this track has a Mapper: released for it");
+m.sticky(0);
+
+// a copy loads with Main on: the first Main keeps it; LC3 settings come from the Global
+toMapper = [];
+m.settings(1, 1, 7);
+assert.strictEqual(shared.main, 60);
+assert.ok(said("setmain 0") && said("setsticky 0") && said("setfn 5"), "the Set's settings win");
+
+// at Set open, a track without a Mapper selected: the LC3 goes to the Main Mapper...
+selected = 12;
+vm.runInContext("startTask = null", sandbox);
+m.bang(); runTasks(); runTasks(1000); runTasks();
+assert.ok(!linkedNow(), "Main is Mapper 60: not this one");
+// ... or, without a Main, to the first Mapper of the Set (this one: track 1, before track 3)
+shared.main = 0;
+vm.runInContext("startTask = null", sandbox);
+m.bang(); runTasks(); runTasks(1000); runTasks();
+assert.ok(linkedNow(), "first Mapper of the Set");
+assert.ok(posts.some(function (t) { return /goes to the first Mapper of the Set/.test(t); }));
+
+// deleted while Main: no Main left
+shared.main = 30;
+m.notifydeleted();
+assert.strictEqual(shared.main, 0);
+
 console.log("launchcontrol.js: all tests passed");

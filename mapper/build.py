@@ -67,6 +67,18 @@ SLOT = {
     "slot_max_": [216, 0, 30, 18],
     "slot_clear_": [250, 2, 14, 14],
 }
+# the Settings view (gear button): a card where the knobs are, x relative to GRID_X. mapper.js
+# hides the knobs, the editor card and the palette meanwhile, and narrows the device.
+SETTINGS = {
+    "settings_card": [0, 6, 270, 156],
+    "set_title": [10, 12, 250, 14],
+    "set_main": [10, 30, 110, 18],
+    "set_main_hint": [10, 51, 250, 12],
+    "set_sticky": [10, 70, 110, 18],
+    "set_sticky_hint": [10, 91, 250, 12],
+    "set_learn": [10, 112, 110, 18],
+    "set_fn_status": [126, 115, 138, 12],
+}
 
 
 def grid_cols(n):
@@ -95,6 +107,8 @@ def layout_for(n):
     for s in range(SLOTS):
         for prefix, (x, y, w, h) in SLOT.items():
             rects[f"{prefix}{s}"] = [cx + x, SLOT_Y + s * SLOT_H + y, w, h]
+    for name, (x, y, w, h) in SETTINGS.items():
+        rects[name] = [GRID_X + x, y, w, h]
     return rects
 
 
@@ -136,6 +150,11 @@ STYLE = {
                    activebgcolor=SURF, textcolor=TEXT, activeslidercolor=ACCENT_BG,
                    bordercolor=NONE, focusbordercolor=ACCENT, tricolor=DIM, activetricolor=ACCENT),
     "swatch": dict(rounded=3.0, bordercolor=NONE, focusbordercolor=NONE),
+    # an icon button without a background: dim, accent while on (the gear)
+    "icon": dict(fontname=FONT, fontsize=12.0, rounded=3.0,
+                 bgcolor=NONE, activebgcolor=NONE, bgoncolor=NONE, activebgoncolor=NONE,
+                 textcolor=DIM, activetextcolor=DIM, textoffcolor=DIM, activetextoncolor=ACCENT,
+                 bordercolor=NONE, focusbordercolor=NONE),
     "slot_text": dict(textcolor=DIM, fontname=FONT, fontsize=9.5),
 }
 
@@ -168,10 +187,10 @@ def ui(box, rect, varname=None, style=None, raw=None, background=0, **attribs):
     return place(box, rect[0] + 1000, rect[1] + 20, raw=full, **attribs)
 
 
-def panel(rect, color, varname=None, rounded=0.0):
+def panel(rect, color, varname=None, rounded=0.0, hidden=0):
     return ui("panel", rect, varname=varname, background=1, raw=dict(
         bgcolor=color, bgfillcolor={"type": "color", "color": color},
-        border=0, bordercolor=NONE, rounded=rounded))
+        border=0, bordercolor=NONE, rounded=rounded, hidden=hidden))
 
 
 def label(rect, text, varname=None, style="label", **raw):
@@ -232,9 +251,17 @@ connections += [(mapper.outs[2], picker.ins[0]), (picker.outs[1], picked.ins[0])
 panel([0, 0, 1400, 172], BG)
 panel([0, 0, 100, 172], SIDE)
 panel(None, CARD, varname="editor_card", rounded=6.0)
+panel(None, CARD, varname="settings_card", rounded=6.0, hidden=1)
 
 # ---------------------------------------------------------------- sidebar: title, knob count, presets
-label([10, 8, 84, 18], "MAPPER", style=None, textcolor=ACCENT, fontname=FONT_BOLD, fontsize=12.0)
+label([10, 8, 64, 18], "MAPPER", style=None, textcolor=ACCENT, fontname=FONT_BOLD, fontsize=12.0)
+gear = ui("live.text", [76, 8, 18, 18], varname="gear", style="icon",
+          raw=dict(mode=1, text="\u2699", texton="\u2699",
+                   annotation="Settings: the Main Mapper and the Launch Control 3's options. "
+                              "Click again to go back to the knobs."))
+gear.parameter("Settings")
+hide_param(gear)
+to_mapper(gear, "gear", 1340, 120)
 
 label([10, 34, 84, 12], "KNOBS")
 count = ui("live.tab", [10, 48, 84, 17], varname="knob_count", style="tab",
@@ -355,6 +382,33 @@ for i, h in enumerate(PALETTE):
     sw.parameter(f"Color {i + 1}")
     hide_param(sw)
     to_mapper(sw, f"pickcolor {i}", 20 + i * 70, 720)
+
+# ---------------------------------------------------------------- Settings view
+# Hidden until the gear opens it; mapper.js then hides the knobs and the editor card.
+label(None, "LAUNCH CONTROL 3", varname="set_title", style=None, textcolor=ACCENT,
+      fontname=FONT_BOLD, fontsize=9.0, hidden=1)
+SETTING_TOGGLES = [
+    ("set_main", "Main Mapper", "main", "Main",
+     "Main Mapper: Function on the Launch Control 3 brings the LC3 to this Mapper. One per Set: "
+     "turning it on here turns it off on the other one."),
+    ("set_sticky", "Sticky", "stickymode", "Sticky",
+     "Sticky: selecting a track without a Mapper leaves the LC3 on the last Mapper. Off: the "
+     "LC3 is released. The same for every Mapper of the Set."),
+    ("set_learn", "Learn Function", "learn", "Learn Function",
+     "Learn Function: turn on, then press Function on the Launch Control 3 (needs the LC3 "
+     "linked to this Mapper)."),
+]
+for i, (var, text, msg, pname, note) in enumerate(SETTING_TOGGLES):
+    t = ui("live.text", None, varname=var, style="button",
+           raw=dict(mode=1, text=text, texton=text, activetextcolor=TEXT, hidden=1, annotation=note))
+    t.parameter(pname)
+    hide_param(t)
+    to_mapper(t, msg, 20 + i * 110, 1000)
+label(None, "Function on the LC3 brings the LC3 here. One per Set.", varname="set_main_hint",
+      style="slot_text", hidden=1)
+label(None, "Tracks without a Mapper leave the LC3 where it is.", varname="set_sticky_hint",
+      style="slot_text", hidden=1)
+label(None, "Function: not learned", varname="set_fn_status", style="slot_text", hidden=1)
 
 # ---------------------------------------------------------------- 64 live.remote~ (one per knob x slot)
 n = MAX_KNOBS * SLOTS
