@@ -528,6 +528,34 @@ function banks(what, n) {
     var presetsBank = [];
     for (var p = 0; p < PRESETS; p++) presetsBank.push("Preset " + (p + 1));
     outlet.apply(this, [5, "new", b, "Presets"].concat(presetsBank));
+    if (!bankCheckTask) bankCheckTask = new Task(checkBanks, this);
+    bankCheckTask.schedule(500);
+}
+
+// The banks as Live sees them (what Push shows), in the Max window: the banks made above
+// were not all seen on Push 3 (only the first 8 knobs, no other page)
+var bankCheckTask = null;
+
+function checkBanks() {
+    try {
+        var dev = new LiveAPI("this_device");
+        if (!dev || Number(dev.id) === 0) return;
+        var ids = [], p = [].concat(dev.get("parameters"));
+        for (var i = 0; i < p.length - 1; i++) if (p[i] === "id") ids.push(Number(p[i + 1]));
+        var n = Number([].concat(dev.call("get_bank_count"))[0]), parts = [];
+        for (var b = 0; b < n; b++) {
+            var name = [].concat(dev.call("get_bank_name", b)).join(" ");
+            var idx = [].concat(dev.call("get_bank_parameters", b)), names = [];
+            for (var j = 0; j < idx.length; j++) {
+                var at = Number(idx[j]);
+                names.push(at < 0 || !ids[at] ? "-" : String(new LiveAPI("id " + ids[at]).get("name")));
+            }
+            parts.push(name + " [" + names.join(", ") + "]");
+        }
+        post("Mapper Push: Live sees " + n + " banks: " + parts.join("; ") + "\n");
+    } catch (e) {
+        post("Mapper Push: could not read the banks: " + e + "\n");
+    }
 }
 
 function count(i) {

@@ -27,8 +27,23 @@ function LiveAPI(p) {
     this.type = id ? live[id].type : undefined;
     this.unquotedpath = id ? live[id].path : "";
 }
+// this device's banks as Live reports them (from the fake live.banks below)
+var deviceParams = [];
+var posts = [];
+LiveAPI.prototype.call = function (fn, i) {
+    assert.strictEqual(this.id, "30", "bank queries go to this device");
+    if (fn === "get_bank_count") return deviceBanks.length;
+    if (fn === "get_bank_name") return [deviceBanks[i].name];
+    if (fn === "get_bank_parameters") return deviceBanks[i].params.map(function (n) { return deviceParams.indexOf(n); });
+    throw new Error("unexpected call " + fn);
+};
 LiveAPI.prototype.get = function (prop) {
     var o = live[Number(this.id)];
+    if (prop === "parameters") {
+        var out = [];
+        deviceParams.forEach(function (n, i) { live[500 + i] = { type: "DeviceParameter", name: n }; out.push("id", 500 + i); });
+        return out;
+    }
     if (prop === "name") return [o.name];
     if (prop === "canonical_parent") return ["id", o.parent || 0];
     throw new Error("unexpected get " + prop);
@@ -38,6 +53,7 @@ var tasks = [];
 function Task(fn, obj) { this.fn = fn; this.obj = obj; tasks.push(this); }
 Task.prototype.repeat = function () {};
 Task.prototype.run = function () { this.fn.call(this.obj); };
+Task.prototype.schedule = function () {};   // (checkBanks is run by hand)
 
 // ---- fake patcher UI and outlets
 var uiState = {};
@@ -80,7 +96,7 @@ var sandbox = {
     },
     notifyclients: function () { notified++; },
     arrayfromargs: function (a) { return Array.prototype.slice.call(a); },
-    post: function () {},
+    post: function (t) { posts.push(t); },
 };
 vm.createContext(sandbox);
 var src = fs.readFileSync(path.join(__dirname, "..", "mapper.js"), "utf8");
@@ -117,7 +133,7 @@ m.ctl(12, 40);                                // knob 13 hidden with 8 knobs: ig
 assert.strictEqual(uiState["knob_12"], undefined);
 m.ctl(2, 0);
 m.bang(); m.bang();
-assert.strictEqual(tasks.length, 1, "repeated bangs (preset load, save) create one refresh task");
+assert.strictEqual(tasks.length, 2, "repeated bangs (preset load, save) create one refresh task (and one bank check)");
 
 // ---- map knob 1 slot 0 to Echo Feedback
 m.knob(0, 50);
@@ -258,7 +274,7 @@ assert.deepStrictEqual(last(12, "id"), [12, "id", 12], "knob 4 slot 1 mapped");
 // ---- target deleted: the refresh task drops it, keeps the range
 m.setvalueof(saved);
 delete live[21];
-tasks[0].run();
+vm.runInContext("refreshTask", sandbox).run();
 var after = JSON.parse(m.getvalueof()).t;
 assert.strictEqual(after.length, 2);
 assert.strictEqual(after[1][2], "", "path dropped");
@@ -457,6 +473,14 @@ assert.strictEqual(deviceBanks[1].params[7], "Knob 16");
 assert.strictEqual(deviceBanks[2].params[0], "Preset 1");
 m.bang(); m.bang();
 assert.strictEqual(deviceBanks.length, 3, "loaded again: not duplicated");
+// what Live sees, in the Max window (Push 3 showed only the first 8 knobs)
+deviceParams = ["Knob 1", "Knob 2", "Knob 3", "Knob 4", "Knob 5", "Knob 6", "Knob 7", "Knob 8", "Knob 9",
+    "Knob 10", "Knob 11", "Knob 12", "Knob 13", "Knob 14", "Knob 15", "Knob 16", "Preset 1", "Preset 2",
+    "Preset 3", "Preset 4", "Preset 5", "Preset 6", "Preset 7", "Preset 8"];
+posts = [];
+vm.runInContext("checkBanks()", sandbox);
+assert.ok(/Live sees 3 banks: Knobs 1-8 \[Knob 1, .*Knob 8\]; Knobs 9-16 \[Knob 9, .*Knob 16\]; Presets \[Preset 1/.test(posts.join("")),
+    posts.join(""));
 m.count(1);   // 4 knobs
 assert.deepStrictEqual(deviceBanks.map(function (b) { return b.name; }), ["Knobs", "Presets"]);
 assert.deepStrictEqual(deviceBanks[0].params, ["Knob 1", "Knob 2", "Knob 3", "Knob 4", "-", "-", "-", "-"]);
