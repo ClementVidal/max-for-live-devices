@@ -342,7 +342,7 @@ assert.strictEqual(uiState["knob_3.activedialcolor"], [0x10 / 255, 0xA4 / 255, 0
 // ---- Settings: the gear swaps the knobs and the card for the Settings, narrower
 assert.strictEqual(uiState["settings_card.hidden"], 1, "Settings hidden at first");
 assert.strictEqual(uiState["set_main.hidden"], 1);
-assert.deepStrictEqual(lc3.filter(function (o) { return o[0] === "settings"; }).pop(), ["settings", 0, 0, -1],
+assert.deepStrictEqual(lc3.filter(function (o) { return o[0] === "settings"; }).pop(), ["settings", 0, 0, 799],
     "the saved settings go to launchcontrol.js");
 m.colorpop();
 m.gear(1);
@@ -351,7 +351,7 @@ assert.strictEqual(widths[widths.length - 1], 384, "narrowed to the Settings car
     .forEach(function (n) { assert.strictEqual(uiState[n + ".hidden"], 1, n + " hidden in the Settings"); });
 ["settings_card", "set_title", "set_main", "set_sticky", "set_learn", "set_fn_status"]
     .forEach(function (n) { assert.strictEqual(uiState[n + ".hidden"], 0, n + " shown"); });
-assert.strictEqual(uiState.set_fn_status, "Function: not learned");
+assert.strictEqual(uiState.set_fn_status, "Function: CC 31 ch 7", "default: the LC3's Function");
 lc3 = []; notified = 0;
 m.main(1);
 assert.deepStrictEqual(lc3.pop(), ["main", 1]);

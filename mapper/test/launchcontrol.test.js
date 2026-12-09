@@ -480,6 +480,9 @@ assert.strictEqual(shared.fn, 832, "shared: the LC3's Function for every Mapper"
 runTasks();
 assert.ok(!grabbed["Mapper_Button_CC50"], "learning done: the other buttons let go");
 assert.ok(grabbed["Mapper_Ch7_CC64"], "Function listened to");
+var nPosts = posts.length;
+notifyControl("Mapper_Button_CC50", 127);
+assert.strictEqual(posts.length, nPosts, "a button let go after learning: ignored, not reported");
 // Function on the Main Mapper: stays
 sent = [];
 notifyControl("Mapper_Ch7_CC64", 0); notifyControl("Mapper_Ch7_CC64", 127); runTasks();

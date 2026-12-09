@@ -408,7 +408,7 @@ label(None, "Function on the LC3 brings the LC3 here. One per Set.", varname="se
       style="slot_text", hidden=1)
 label(None, "Tracks without a Mapper leave the LC3 where it is.", varname="set_sticky_hint",
       style="slot_text", hidden=1)
-label(None, "Function: not learned", varname="set_fn_status", style="slot_text", hidden=1)
+label(None, "Function: CC 31 ch 7", varname="set_fn_status", style="slot_text", hidden=1)
 
 # ---------------------------------------------------------------- 64 live.remote~ (one per knob x slot)
 n = MAX_KNOBS * SLOTS

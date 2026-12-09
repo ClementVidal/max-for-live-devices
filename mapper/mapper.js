@@ -188,7 +188,10 @@ for (var p = 0; p < PRESETS; p++) presets[p] = null;
 var settingsOpen = false;
 var isMain = false;
 var sticky = false;
-var fnCode = -1;           // Function button: channel (0-15) * 128 + CC, -1 not learned
+// Function button: channel (0-15) * 128 + CC. Default: CC 31 on channel 7, the LC3's Function
+// (found with Learn in Live); Learn changes it.
+var DEFAULT_FN = 6 * 128 + 31;
+var fnCode = DEFAULT_FN;
 var learning = false;
 var learnFailed = false;
 
@@ -800,7 +803,7 @@ function applyState(str) {
     }
     isMain = data.m === 1;
     sticky = data.st === 1;
-    fnCode = (typeof data.fn === "number" && data.fn >= 0 && data.fn < 2048) ? Math.floor(data.fn) : -1;
+    fnCode = (typeof data.fn === "number" && data.fn >= 0 && data.fn < 2048) ? Math.floor(data.fn) : DEFAULT_FN;
     data = data.t || [];
     for (k = 0; k < MAX_KNOBS; k++)
         for (var s = 0; s < SLOTS; s++) targets[k][s] = emptySlot();

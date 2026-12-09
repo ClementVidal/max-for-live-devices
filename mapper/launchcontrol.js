@@ -856,6 +856,8 @@ function relinkLater() {
 function auxPressed(code) {
     return function (args) {
         if (args[0] !== "value" || !linked || auxArming || Number(args[1]) <= 0) return;
+        // observers are kept after a release (learning over): not listened to any more
+        if (auxGrabbed.indexOf(auxName(code)) < 0) return;
         if (learning && learnable(code)) { learned(code); return; }
         // Live does not allow changes from a notification: hand over from a Task
         if (code === fnCode) {
