@@ -86,7 +86,7 @@ Live > Settings > Link, Tempo & MIDI :
   voir **Sticky**.
 - **Page Up (Lock)** : le LC3 reste sur ce LC3 Mapper, quelle que soit la piste sélectionnée. Le
   device affiche alors `LC3: locked` (en bas à gauche) au lieu de `LC3: linked`.
-  Track < > et Shift + Track le déplacent encore (le Lock suit). Page Up à nouveau : il suit
+  Track < > et Shift + Track < > le déplacent encore, et retirent alors le Lock. Page Up à nouveau : il suit
   de nouveau la sélection.
 - **Shift + Page Up** : Live montre le LC3 Mapper qui a le LC3 (sa piste et le device
   sélectionnés). Le LC3 y reste.
@@ -156,7 +156,7 @@ chargement.
 ## Versions
 
 - **1.2** (2026-12-09) : Track < > passe au LC3 Mapper précédent / suivant, Shift + Track < >
-  va au Pin A / Pin B (comme avant la 1.0).
+  va au Pin A / Pin B (comme avant la 1.0). Changer de LC3 Mapper avec ces boutons retire le Lock.
 - **1.1** (2026-12-09) : le device s'appelle **LC3 Mapper** (avant : Mapper ; dossier
   `lc3-mapper/`, fichier `LC3 Mapper.amxd`). Champ du nom de knob centré. Bouton de couleur plus
   étroit ; 16 knobs par défaut (avant : 8) ; **Reset knob** sous les couleurs,

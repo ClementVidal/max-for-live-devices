@@ -362,3 +362,5 @@ This is the single source of truth for how devices look. When you build or chang
 - 2026-12-09, **LC3 Mapper 1.2**: Track < > cycle through the LC3 Mappers again, Shift + Track < >
   go to Pin A / Pin B (help rows and pin hints follow); the LED colours stay (light blue, deeper
   blue with Shift).
+- 2026-12-09, **LC3 Mapper 1.2**: moving the LC3 with Track < > or Shift + Track < > ends the Lock
+  (Page Up back to dim green on the next LC3 Mapper; the selection counts again).

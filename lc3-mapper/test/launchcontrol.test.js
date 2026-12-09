@@ -745,6 +745,29 @@ shared.lock = 0; runTasks(); runTasks();     // unlocked there
 assert.ok(vm.runInContext("lockOn", sandbox) === false);
 shared.owner = 0; runTasks(); runTasks();
 assert.ok(linkedNow(), "unlocked: this track's LC3 Mapper takes it");
+// Track < > / Shift + Track < > move the LC3 elsewhere: that ends the Lock
+pressCC(106, 127); pressCC(106, 0); runTasks();
+assert.strictEqual(shared.lock, 1, "locked");
+sent = [];
+pressCC(102, 127); pressCC(102, 0); runTasks();
+assert.deepStrictEqual(sent, [["mapper_lc3_handover", "takeover", 60]], "Track >: handed over");
+assert.strictEqual(shared.lock, 0, "Track >: unlocked");
+assert.ok(posts.some(function (t) { return /unlocked: the LC3 moved/.test(t); }));
+shared.owner = 60; shared.handTo = 0; runTasks();
+shared.owner = 0; m.takeover(30); runTasks();
+assert.ok(linkedNow());
+assert.ok(vm.runInContext("lockOn", sandbox) === false, "taken back: not locked");
+pressCC(106, 127); pressCC(106, 0); runTasks();
+shared.pin1 = 60; runTasks();
+sent = [];
+shiftOn(); pressCC(102, 127); pressCC(102, 0); runTasks();
+assert.deepStrictEqual(sent, [["mapper_lc3_handover", "takeover", 60]], "Shift + Track >: to Pin B");
+assert.strictEqual(shared.lock, 0, "Shift + Track >: unlocked");
+shared.pin1 = 0;
+shared.owner = 60; shared.handTo = 0; runTasks();
+shared.owner = 0; m.takeover(30); runTasks();
+notifyControl("Mapper_Shift", 0);
+assert.ok(linkedNow());
 selected = 11; observers[0].notify(); runTasks();
 shared.owner = 0;
 

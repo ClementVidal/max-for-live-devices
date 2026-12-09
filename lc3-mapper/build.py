@@ -340,7 +340,7 @@ to_mapper(store, "store", 900, 120)
 label([10, 152, 84, 12], "LC3: idle", varname="lc3_status", style="slot_text",
       annotation="Launch Control 3: linked while this track is selected (or brought here with "
                  "Track < > / Shift + Track < >); locked: kept here whatever track is selected "
-                 "(Page Up on the LC3). Needs the MaxForLive control surface on the LC3's "
+                 "(Page Up on the LC3; Track < > and Shift + Track < > unlock it). Needs the MaxForLive control surface on the LC3's "
                  "DAW port (Live Settings > Link, Tempo & MIDI).")
 
 # ---------------------------------------------------------------- knobs
