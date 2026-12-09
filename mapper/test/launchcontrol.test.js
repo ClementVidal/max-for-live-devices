@@ -572,6 +572,39 @@ vm.runInContext("linked = false", sandbox);
 runTasks(); runTasks();
 assert.ok(posts.some(function (t) { return /taking the LC3/.test(t); }), "the poll still runs");
 
+// ---- from one Mapper to another: the LC3 is not redrawn (no DAW off / on, no LEDs off)
+function dawOff() { return midi.some(function (b) { return b.join() === [0x9F, 0x0C, 0x00].join(); }); }
+function dawOn() { return midi.some(function (b) { return b.join() === [0x9F, 0x0C, 0x7F].join(); }); }
+function offs() { return sysexes(0x01).filter(function (b) { return b[7] === 0x53 && b[9] === 0 && b[10] === 0 && b[11] === 0; }).length; }
+shared.mappers = "30 60"; shared.main = 0; shared.owner = 0;
+selected = 10; observers[0].notify(); runTasks();
+assert.ok(linkedNow());
+midi = [];
+selected = 11; observers[0].notify(); runTasks();    // Mapper 60's track
+assert.ok(!linkedNow(), "released for it");
+assert.ok(!dawOff(), "DAW mode stays on");
+assert.strictEqual(offs(), 0, "its LEDs left as they are: Mapper 60 paints over them");
+// Mapper 60 links (owner): this one, handed the LC3 back, paints over without a redraw
+shared.owner = 60; runTasks();
+shared.owner = 0;
+vm.runInContext("knobcount(8)", sandbox);
+midi = [];
+m.takeover(30); runTasks();
+assert.ok(linkedNow());
+assert.ok(!dawOn() && !midi.some(function (b) { return b.join() === [0xB6, 0x1E, 0x02].join(); }),
+    "from another Mapper: no DAW on, no surface mode (both redraw the LC3)");
+assert.strictEqual(leds(17).pop(), "0 0 0", "an encoder this Mapper does not use (8 knobs): off");
+assert.ok(leds(13).length > 0);
+// handed over and nobody takes it: back to standalone after a while
+pressCC(102, 127); runTasks();
+pressCC(102, 0);
+vm.runInContext("handedTo = 0", sandbox);          // (no give-back: test the DAW check alone)
+midi = [];
+runTasks(2000);
+assert.ok(dawOff(), "nobody took it: DAW off");
+assert.strictEqual(shared.daw, false);
+vm.runInContext("knobcount(16)", sandbox);
+
 // deleted while Main: no Main left
 shared.main = 30;
 m.notifydeleted();

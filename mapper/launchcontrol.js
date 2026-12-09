@@ -313,16 +313,21 @@ function encoderControl(e) {
 // ---------------------------------------------------------------- link / unlink
 
 function link() {
-    unlink();
+    var g = sharedState();
+    if (linked) { unlink(true); g.handAt = Date.now(); }  // relink (knob count): no redraw
     surface = findSurface();
     if (!surface) { status("LC3: set MaxForLive", THEME.error); return; }
-    var g = sharedState();
     // left on by the Mapper handing over just now (otherwise sent again: the flag may be
     // stale, e.g. a Mapper gone without sending DAW off, and the LC3 would stay standalone)
     var dawWasOn = !!g.daw && Date.now() - (g.handAt || 0) < HAND_DAW_MS;
-    if (!dawWasOn) send(DAW_NOTE.concat([0x7F]));
+    // DAW mode on and the surface mode make the LC3 redraw itself in its own colours: only
+    // when it was not in DAW mode. From another Mapper, the new colours go over the old ones.
+    if (!dawWasOn) {
+        send(DAW_NOTE.concat([0x7F]));
+        send([FEATURE, MODE_CC, DAW_CONTROL]);           // the encoders' mode (see MODE_CC)
+    }
     g.daw = true;
-    send([FEATURE, MODE_CC, DAW_CONTROL]);               // the encoders' mode (see MODE_CC)
+    clearOthers = dawWasOn;                              // the last Mapper's LEDs are still lit
     send([FEATURE, ROW_RELATIVE[0], 0x00]);              // both rows absolute
     send([FEATURE, ROW_RELATIVE[1], 0x00]);
     send([FEATURE, TOUCH_EVENTS, 0x7F]);                 // tell us when an encoder is touched
@@ -356,9 +361,18 @@ function link() {
 }
 
 // LEDs first (what is seen), then encoder positions, then the screens
+var clearOthers = false;          // after a hand-over: encoders this Mapper does not use, off
+
 function paint() {
     var i;
     for (i = 0; i < links.length; i++) led(ENC_CC + links[i].enc, ledColour(links[i].k));
+    if (clearOthers) {
+        for (var e = 0; e < MAX_KNOBS; e++) {
+            if (knobOnEncoder(e) >= 0) continue;
+            led(ENC_CC + e, OFF);
+            configure(ENC_CC + e, CFG_DEFAULT);
+        }
+    }
     showPresets();
     for (i = 0; i < links.length; i++) setPosition(links[i], Math.round(values[links[i].k] * 1.27));
     for (i = 0; i < links.length; i++) showName(links[i]);
@@ -368,12 +382,17 @@ function paint() {
     led(TRACK_RIGHT_CC, nav);
 }
 
-// handover: another Mapper takes the LC3 right after: stay in DAW mode (no redraw)
+// handover: another Mapper takes the LC3 right after: stay in DAW mode (no redraw) and
+// leave the LEDs as they are (it paints over them; a switch to off and back was seen)
 function unlink(handover) {
     if (!linked) return;
-    releaseControls(true);
+    releaseControls(!handover);
     var g = sharedState();
-    if (!handover) {
+    if (handover) {
+        g.handAt = Date.now();
+        if (!dawCheckTask) dawCheckTask = new Task(safe(dawCheck), this);
+        dawCheckTask.schedule(GIVE_BACK_MS + 500);   // after the give-back
+    } else {
         send([FEATURE, TOUCH_EVENTS, 0x00]);
         send(DAW_NOTE.concat([0x00]));           // back to standalone: the LC3 works as usual
         g.daw = false;
@@ -384,6 +403,22 @@ function unlink(handover) {
     g.busyUntil = Date.now() + queueMs() + RETRY_MS;
     g.busyBy = myDeviceId;           // our own queue keeps its order: we need not wait for it
     status("LC3: idle", THEME.dim);
+}
+
+var dawCheckTask = null;
+
+// Handed over and nobody took it: the LC3 back to standalone (not left dark in DAW mode)
+function dawCheck() {
+    var g = sharedState();
+    if (linked || g.owner || !g.daw) return;
+    post("Mapper LC3: no Mapper took the LC3: back to standalone\n");
+    for (var e = 0; e < MAX_KNOBS; e++) { configure(ENC_CC + e, CFG_DEFAULT); led(ENC_CC + e, OFF); }
+    for (var p = 0; p < PRESETS; p++) led(BTN_CC + p, OFF);
+    led(TRACK_LEFT_CC, OFF);
+    led(TRACK_RIGHT_CC, OFF);
+    send([FEATURE, TOUCH_EVENTS, 0x00]);
+    send(DAW_NOTE.concat([0x00]));
+    g.daw = false;
 }
 
 // Another Mapper has linked: let go without a word to the LC3 (it paints it now)
@@ -719,7 +754,10 @@ var wanted = false;               // handed the LC3 by another Mapper (Track but
 function evaluate() {
     if (!ready) return;
     if (!unlinkTask) unlinkTask = new Task(safe(function () {
-        if (!isMine() && !wanted && !(stickyOn && linked && !selectedHasMapper())) unlink();
+        if (!linked || isMine() || wanted) return;
+        var toMapper = selectedHasMapper();
+        if (stickyOn && !toMapper) return;           // Sticky: kept
+        unlink(toMapper);                            // to that track's Mapper: no redraw
     }), this);
     if (!linkTask) linkTask = new Task(safe(tryLink), this);
     unlinkTask.schedule(0);
