@@ -57,7 +57,7 @@ var myTrackId = 0;
 var selObserver = null;
 var surface = null;              // LiveAPI on the MaxForLive control surface
 var linked = false;
-var links = [];                  // per knob: {enc, control, observer, lastIn}
+var links = [];                  // per knob: {k, enc, control, observer, lastIn, sent}
 var linkTask = null;
 var unlinkTask = null;
 
@@ -191,7 +191,7 @@ function link() {
         var control = encoderControl(e);
         if (!control) { post("Mapper LC3: could not register encoder " + (e + 1) + "\n"); continue; }
         surface.call("grab_control", controlName(e));   // by name, as MxDCore accepts it
-        var l = { k: k, enc: e, control: control, lastIn: -1, primed: false, observer: null };
+        var l = { k: k, enc: e, control: control, lastIn: -1, sent: -1, seen: false, observer: null };
         l.observer = new LiveAPI(encoderMoved(l), "id " + control);
         l.observer.property = "value";
         links.push(l);
@@ -226,19 +226,28 @@ function unlink() {
 
 function showKnob(l) {
     var v = values[l.k];
-    send([ENC_STATUS, ENC_CC + l.enc, Math.round(v * 1.27)]);   // encoder position
+    setPosition(l, Math.round(v * 1.27));
     configure(ENC_CC + l.enc, CFG_NAME_VALUE);
     led(l.enc, GREEN);
     setText(ENC_CC + l.enc, 0, ascii(names[l.k], 24));
     setText(ENC_CC + l.enc, 1, valueText(v));
 }
 
+// Set the encoder's position; the LC3 may send it back: that is not a move.
+function setPosition(l, cc) {
+    send([ENC_STATUS, ENC_CC + l.enc, cc]);
+    l.sent = cc;
+}
+
 function encoderMoved(l) {
     return function (args) {
         var a = args;   // ["value", v]
         if (a[0] !== "value") return;
-        if (!l.primed) { l.primed = true; return; }   // the value at observe time, not a move
+        // Values while linking (the value at observe time, the position echo) are not moves
+        if (!linked) return;
         var cc = Number(a[1]);
+        if (cc === l.sent) { l.sent = -1; return; }
+        l.sent = -1;
         if (!l.seen) {   // diagnostics: one line per encoder, in the Max window
             l.seen = true;
             post("Mapper LC3: encoder " + (l.enc + 1) + " (CC " + (ENC_CC + l.enc) + ") -> knob " + (l.k + 1) + "\n");
@@ -316,7 +325,7 @@ function knobvalue(k, v) {
     if (!l) return;
     var cc = Math.round(v * 1.27);
     // echo of the encoder's own move: it is already there
-    if (cc !== l.lastIn) send([ENC_STATUS, ENC_CC + l.enc, cc]);
+    if (cc !== l.lastIn) setPosition(l, cc);
     l.lastIn = -1;
     setText(ENC_CC + l.enc, 1, valueText(v));
 }

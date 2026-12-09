@@ -144,8 +144,13 @@ assert.ok(sysexes(0x06).every(function (b) { return b.slice(1, -1).every(functio
 
 // ---- turning an encoder drives the knob; the stale value at observe time was ignored
 assert.strictEqual(toMapper.length, 0, "no move on link");
+moveEncoder(0, 64);              // the LC3 sends back the position just set: not a move
+assert.strictEqual(toMapper.length, 0, "position echo ignored");
+assert.strictEqual(posts.filter(function (t) { return /encoder 1 /.test(t); }).length, 0,
+    "no diagnostic line before a real move");
 moveEncoder(0, 127);
 assert.deepStrictEqual(toMapper[0], ["ctl", 0, 100]);
+assert.strictEqual(posts.filter(function (t) { return /encoder 1 \(CC 13\) -> knob 1/.test(t); }).length, 1);
 midi = [];
 m.knobvalue(0, 100);             // mapper.js echoes the value
 assert.ok(!midi.some(function (b) { return b[0] === 0xBF; }), "no position echo to the encoder being turned");
@@ -154,8 +159,9 @@ m.knobvalue(0, 20);              // preset recall: the encoder follows
 assert.ok(midi.some(function (b) { return b.join() === [0xBF, 13, 25].join(); }));
 
 // knob 5 (index 4) of 8 is row 2, first column: encoder 9, CC 21
-moveEncoder(8, 0);
-assert.deepStrictEqual(toMapper[toMapper.length - 1], ["ctl", 4, 0]);
+moveEncoder(8, 0);                // position echo (knob 5 is at 0): ignored
+moveEncoder(8, 127);
+assert.deepStrictEqual(toMapper[toMapper.length - 1], ["ctl", 4, 100]);
 
 // ---- rename while linked
 m.knobname(0, "Cutoff");
