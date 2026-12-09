@@ -511,12 +511,23 @@ function sendLaunchControl() {
 // (getcount answers "banks count n" at once), then make them again: no duplicates when the
 // device is loaded again, and they follow the knob count.
 function sendBanks() {
+    banksMade = -1;
     outlet(5, "getcount");
 }
 
+// banksMade: -1 while making them, then how many were made. At load, Live had one more
+// empty bank than getcount said (seen in Live: "Bank 4", empty): asked again after making
+// them, whatever is past them is deleted.
+var banksMade = -1;
+
 function banks(what, n) {
     if (what !== "count") return;
-    for (var i = Number(n) - 1; i >= 0; i--) outlet(5, "delete", i);
+    var i;
+    if (banksMade >= 0) {
+        for (i = Number(n) - 1; i >= banksMade; i--) outlet(5, "delete", i);
+        return;
+    }
+    for (i = Number(n) - 1; i >= 0; i--) outlet(5, "delete", i);
     var b = 0;
     for (var first = 0; first < knobCount; first += 8) {
         var last = Math.min(knobCount, first + 8);
@@ -528,6 +539,8 @@ function banks(what, n) {
     var presetsBank = [];
     for (var p = 0; p < PRESETS; p++) presetsBank.push("Preset " + (p + 1));
     outlet.apply(this, [5, "new", b, "Presets"].concat(presetsBank));
+    banksMade = b + 1;
+    outlet(5, "getcount");                   // anything past them: deleted
     if (!bankCheckTask) bankCheckTask = new Task(checkBanks, this);
     bankCheckTask.schedule(500);
 }

@@ -473,6 +473,17 @@ assert.strictEqual(deviceBanks[1].params[7], "Knob 16");
 assert.strictEqual(deviceBanks[2].params[0], "Preset 1");
 m.bang(); m.bang();
 assert.strictEqual(deviceBanks.length, 3, "loaded again: not duplicated");
+// a stray empty bank Live has beyond what getcount says (seen at load): deleted
+var realGetcount = pushBanks;
+deviceBanks.push({ name: "Bank 4", params: [] });
+var stray = false;
+pushBanks = function (msg) {     // the first getcount misses the stray bank
+    if (msg[0] === "getcount" && !stray) { stray = true; sandbox.banks("count", deviceBanks.length - 1); return; }
+    realGetcount(msg);
+};
+m.bang();
+pushBanks = realGetcount;
+assert.deepStrictEqual(deviceBanks.map(function (b) { return b.name; }), ["Knobs 1-8", "Knobs 9-16", "Presets"], "stray bank deleted");
 // what Live sees, in the Max window (Push 3 showed only the first 8 knobs)
 deviceParams = ["Knob 1", "Knob 2", "Knob 3", "Knob 4", "Knob 5", "Knob 6", "Knob 7", "Knob 8", "Knob 9",
     "Knob 10", "Knob 11", "Knob 12", "Knob 13", "Knob 14", "Knob 15", "Knob 16", "Preset 1", "Preset 2",
