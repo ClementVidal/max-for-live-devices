@@ -19,7 +19,7 @@
 //   "pbtn p"    one of the 8 bottom buttons pressed: preset p
 //   "storepreset p"  Shift held + bottom button p: save the knobs in preset p
 //   "sel k"     encoder of knob k touched: edit that knob in the device
-// Also: "takeover <device id>" (receive mapper_launchcontrol3, sent by another Mapper with
+// Also: "takeover <device id>" (receive mapper_lc3_handover, sent by another Mapper with
 // messnamed): the Mapper with that id takes the LC3 (Track buttons).
 //
 // On the LC3, while linked:
@@ -79,7 +79,10 @@ var PRESETS = 8;
 var TRACK_LEFT_CC = 103, TRACK_RIGHT_CC = 102;
 var PROBE_CCS = [100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 116, 117, 118, 119];
 var NAV_LED = [40, 40, 44];      // Track buttons: dim white when there is another Mapper
-var RECEIVER = "mapper_launchcontrol3";
+// Not the Global's name: a named Global receives the messages sent to its name.
+var RECEIVER = "mapper_lc3_handover";
+var POLL_MS = 100;               // each Mapper also looks for a hand-over in the Global
+var GIVE_BACK_MS = 1000;         // nobody took the LC3 by then: the Mapper that gave it takes it back
 // LED colours, RGB 0-127
 var GREY = [85, 85, 85];         // knob colour until mapper.js sends one (default grey)
 var ORANGE = [127, 84, 16];      // current preset (the device's accent)
@@ -774,15 +777,47 @@ function navigate() {
     var ids = orderedMappers(), at = ids.indexOf(myDeviceId);
     if (ids.length < 2 || at < 0) return;
     var next = ids[(at + navDir + ids.length) % ids.length];
+    post("Mapper LC3: Track " + (navDir > 0 ? ">" : "<") + ": LC3 handed to the Mapper " + next + "\n");
     navDir = 0;
     wanted = false;
     unlink(true);
+    var g = sharedState();
+    g.handTo = next;                         // read by its poll if the message does not arrive
     messnamed(RECEIVER, "takeover", next);
+    handedTo = next;
+    if (!giveBackTask) giveBackTask = new Task(giveBack, this);
+    giveBackTask.schedule(GIVE_BACK_MS);
+}
+
+var handedTo = 0;
+var giveBackTask = null;
+
+// The LC3 was handed over and nobody took it: take it back rather than leave it dark
+function giveBack() {
+    var g = sharedState();
+    if (linked || !handedTo || g.owner || g.handTo !== handedTo) { handedTo = 0; return; }
+    post("Mapper LC3: the Mapper " + handedTo + " did not take the LC3: taken back\n");
+    handedTo = 0;
+    g.handTo = 0;
+    wanted = true;
+    linkTries = MAX_TRIES;
+    link();
+}
+
+var pollTask = null;
+
+function poll() {
+    var g = sharedState();
+    if (g.handTo === myDeviceId && !linked) takeover(myDeviceId);
+    pollTask.schedule(POLL_MS);
 }
 
 // Another Mapper hands the LC3 to the one with this id
 function takeover(id) {
     if (!ready || Number(id) !== myDeviceId || linked) return;
+    var g = sharedState();
+    if (g.handTo === myDeviceId) g.handTo = 0;
+    post("Mapper LC3: taking the LC3 (Track buttons)\n");
     wanted = true;
     linkTries = 0;
     if (!linkTask) linkTask = new Task(tryLink, this);
@@ -796,6 +831,10 @@ function bang() {
     ready = true;
     myTrackId = findMyTrack();
     registerMapper();
+    if (!pollTask) {
+        pollTask = new Task(poll, this);
+        pollTask.schedule(POLL_MS);
+    }
     if (!selObserver) {
         selObserver = new LiveAPI(selectionChanged, "live_set view");
         selObserver.property = "selected_track";

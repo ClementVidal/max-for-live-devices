@@ -80,7 +80,7 @@ LiveAPI.prototype.call = function (fn) {
 
 var tasks = [];
 function Task(fn, obj) { this.fn = fn; this.obj = obj; tasks.push(this); }
-Task.prototype.schedule = function () { this.due = true; };
+Task.prototype.schedule = function (ms) { this.due = true; this.delay = ms || 0; };
 // a repeating Task (the MIDI queue) runs until it cancels itself: time passes instantly
 Task.prototype.repeat = function () {
     this.running = true;
@@ -88,7 +88,11 @@ Task.prototype.repeat = function () {
     assert.ok(!this.running, "the MIDI queue drains");
 };
 Task.prototype.cancel = function () { this.running = false; };
-function runTasks() { tasks.forEach(function (t) { if (t.due) { t.due = false; t.fn.call(t.obj); } }); }
+// runs the scheduled tasks due within `within` ms (default 500): runTasks(2000) lets time pass
+function runTasks(within) {
+    var limit = within === undefined ? 500 : within;
+    tasks.forEach(function (t) { if (t.due && t.delay <= limit) { t.due = false; t.fn.call(t.obj); } });
+}
 
 var sent = [];                 // messnamed: messages to the other Mappers
 var globals = {};               // Max's Global: shared by name between all JS instances
@@ -377,7 +381,7 @@ function pressCC(cc, v) { notifyControl("Mapper_Button_CC" + cc, v); }
 pressCC(102, 127);
 assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 16, "nothing changes inside the notification");
 runTasks();
-assert.deepStrictEqual(sent, [["mapper_launchcontrol3", "takeover", 60]],
+assert.deepStrictEqual(sent, [["mapper_lc3_handover", "takeover", 60]],
     "Track >: next Mapper in the Set's order (tracks 0, 1, 3, then returns)");
 assert.strictEqual(shared.mappers, "62 30 60 61", "deleted Mappers dropped, list in order");
 assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 0, "released for it");
@@ -385,19 +389,43 @@ assert.ok(!midi.some(function (b) { return b.join() === [0x9F, 0x0C, 0x00].join(
     "the LC3 stays in DAW mode for the next Mapper (no redraw)");
 assert.strictEqual(selected, 10, "the track selected in Live does not change");
 assert.ok(posts.some(function (t) { return /button CC 102 \(channel 1\) = Track >/.test(t); }));
+assert.notStrictEqual(sent[0][0], "mapper_launchcontrol3", "not the Global's name: a named Global takes those messages");
+assert.strictEqual(shared.handTo, 60, "also written in the Global, for the other Mapper's poll");
+// Mapper 60 takes it (its link sets the owner): no give-back then
+shared.owner = 60; shared.handTo = 0;
+runTasks();
+assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 0, "the other Mapper has it");
 // the other Mapper (60) hands it back with Track <: this one takes it
 midi = [];
 m.takeover(60);                  // not this one: ignored
 runTasks();
 assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 0);
+shared.owner = 0;                // 60 released it
 m.takeover(30);
 runTasks();
 assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 16, "takes the LC3 when handed it");
 assert.ok(!midi.some(function (b) { return b.join() === [0x9F, 0x0C, 0x7F].join(); }), "already in DAW mode");
 assert.strictEqual(leds(102).pop(), "40 40 44", "Track buttons lit: there are other Mappers");
+// nobody takes it within a second: this Mapper takes it back (the LC3 is not left dark)
+sent = [];
+pressCC(102, 127); runTasks();
+assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 0);
+runTasks();
+assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 0, "not before a second");
+runTasks(2000);                  // the give-back check (1 s later)
+assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 16, "taken back");
+assert.ok(posts.some(function (t) { return /did not take the LC3: taken back/.test(t); }));
+assert.strictEqual(shared.handTo, 0);
+// handed over through the Global only (the message lost): its poll takes it
+pressCC(102, 127); runTasks();
+shared.owner = 0;
+shared.handTo = 30;              // as if Mapper 60 handed it back this way
+runTasks();
+assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 16, "the poll takes it");
+assert.strictEqual(shared.handTo, 0, "hand-over consumed");
 sent = [];
 pressCC(103, 127); runTasks();
-assert.deepStrictEqual(sent, [["mapper_launchcontrol3", "takeover", 62]], "Track <: previous one");
+assert.deepStrictEqual(sent, [["mapper_lc3_handover", "takeover", 62]], "Track <: previous one");
 m.takeover(30); runTasks();
 pressCC(103, 0); runTasks();
 pressCC(105, 127);

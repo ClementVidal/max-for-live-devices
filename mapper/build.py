@@ -205,8 +205,9 @@ lc3_defer = place("deferlow", 200, 560)    # encoder moves come from a Live noti
 connections += [(this_device.outs[0], lc3.ins[0]), (mapper.outs[4], lc3.ins[0]),
                 (lc3.outs[0], lc3_defer.ins[0]), (lc3_defer.outs[0], mapper.ins[0])]
 # The Mappers of the Set hand the LC3 to each other (Track buttons): launchcontrol.js sends
-# "takeover <device id>" with messnamed to this name, every Mapper hears it.
-lc3_takeover = place("receive mapper_launchcontrol3", 400, 520)
+# "takeover <device id>" with messnamed to this name, every Mapper hears it. (Not the
+# name of the Global they share: a named Global receives the messages sent to its name.)
+lc3_takeover = place("receive mapper_lc3_handover", 400, 520)
 connections += [(lc3_takeover.outs[0], lc3.ins[0])]
 
 # The mapping state is saved in the Live Set by a pattr bound to the js (getvalueof /
