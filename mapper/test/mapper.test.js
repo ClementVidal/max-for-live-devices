@@ -490,7 +490,11 @@ deviceParams = ["Knob 1", "Knob 2", "Knob 3", "Knob 4", "Knob 5", "Knob 6", "Kno
     "Preset 3", "Preset 4", "Preset 5", "Preset 6", "Preset 7", "Preset 8"];
 posts = [];
 vm.runInContext("checkBanks()", sandbox);
-assert.ok(/Live sees 3 banks: Knobs 1-8 \[Knob 1, .*Knob 8\]; Knobs 9-16 \[Knob 9, .*Knob 16\]; Presets \[Preset 1/.test(posts.join("")),
+assert.strictEqual(posts.length, 0, "the banks made: nothing said");
+deviceBanks.push({ name: "Bank 4", params: [] });
+vm.runInContext("checkBanks()", sandbox);
+deviceBanks.pop();
+assert.ok(/Live sees 4 banks: Knobs 1-8 \[Knob 1, .*Knob 8\]; Knobs 9-16 \[Knob 9, .*Knob 16\]; Presets \[Preset 1/.test(posts.join("")),
     posts.join(""));
 m.count(1);   // 4 knobs
 assert.deepStrictEqual(deviceBanks.map(function (b) { return b.name; }), ["Knobs", "Presets"]);

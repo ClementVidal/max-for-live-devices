@@ -305,13 +305,17 @@ function findMyTrack() {
     return 0;
 }
 
-// The first Mapper on the track (top level) takes the controller.
+// The first Mapper on the track (top level) takes the controller. A Mapper is known by its
+// id (every Mapper registers in the Global): by name, a renamed Mapper was missed. One not
+// registered yet (loading) is still known by this device's name.
 function isFirstMapperOnTrack() {
     var track = new LiveAPI("id " + myTrackId);
     var myName = String(new LiveAPI("id " + myDeviceId).get("name"));
-    var devices = idList(track.get("devices"));
+    var devices = idList(track.get("devices")), ids = mapperIds();
     for (var i = 0; i < devices.length; i++) {
-        if (String(new LiveAPI("id " + devices[i]).get("name")) === myName) return devices[i] === myDeviceId;
+        var isMapper = ids.indexOf(devices[i]) >= 0 ||
+            String(new LiveAPI("id " + devices[i]).get("name")) === myName;
+        if (isMapper) return devices[i] === myDeviceId;
     }
     return true;   // inside a rack: no other Mapper at the top level
 }

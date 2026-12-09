@@ -545,8 +545,8 @@ function banks(what, n) {
     bankCheckTask.schedule(500);
 }
 
-// The banks as Live sees them (what Push shows), in the Max window: the banks made above
-// were not all seen on Push 3 (only the first 8 knobs, no other page)
+// The banks as Live sees them (what Push shows), written in the Max window only when they
+// are not the ones made above (checked in Live: they are)
 var bankCheckTask = null;
 
 function checkBanks() {
@@ -565,7 +565,7 @@ function checkBanks() {
             }
             parts.push(name + " [" + names.join(", ") + "]");
         }
-        post("Mapper Push: Live sees " + n + " banks: " + parts.join("; ") + "\n");
+        if (n !== banksMade) post("Mapper Push: Live sees " + n + " banks: " + parts.join("; ") + "\n");
     } catch (e) {
         post("Mapper Push: could not read the banks: " + e + "\n");
     }

@@ -311,7 +311,8 @@ This is the single source of truth for how devices look. When you build or chang
   tell mapped (grey) from empty (dim white).
 - 2026-12-09, **Mapper**: final pass. "Hardware LEDs" section above sums up the LC3 LED
   roles. The edit mode and gamma-decoded colours were checked in Live by the user (the
-  Push banks not yet); the dim/bright Page and Track LEDs and the slot contrast are not yet.
+  Push banks: Live sees them, checked in the Max window; how Push 3 pages through them,
+  not yet); the dim/bright Page and Track LEDs and the slot contrast are not yet.
 - 2026-12-09, **Mapper**: Page Up / Down found in Live (CC 106 / 107): only Page Up's LED is
   lit now (it was lit on both guessed numbers until the first press).
 - 2026-12-09, **Mapper**: Page Up = Lock (new role, light green: the LC3 stays on this Mapper

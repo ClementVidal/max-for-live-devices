@@ -139,9 +139,11 @@ avec `launchcontrol.js`).
 ## Push
 
 Les paramètres sont rangés en banks de 8 : `Knobs` (ou `Knobs 1-8` et `Knobs 9-16` avec 16
-knobs), puis `Presets`. On passe d'une bank à l'autre avec les boutons de page du Push. Sans
-banks, Push les prenait par ordre alphabétique (Knob 1, Knob 10 … : les knobs 2 à 9 étaient
-inaccessibles).
+knobs), puis `Presets`. Sans banks, Push les prenait par ordre alphabétique (Knob 1, Knob 10 … :
+les knobs 2 à 9 étaient inaccessibles). Vérifié dans Live : Live voit bien ces banks (le device
+l'écrit dans la fenêtre Max s'il en voit d'autres). Le Push affiche le nom de paramètre Live
+(`Knob 1`), pas le nom donné dans le device, et pas sa couleur : Live lit les noms une fois, au
+chargement.
 
 ## Développement
 
@@ -225,4 +227,4 @@ autres contrôleurs Novation en mode DAW, déclaré sur les canaux 1 et 16 :
 ### Pas encore vérifié dans Live
 
 - Le rendu exact des couleurs LED choisies (Page, Track, slots du mode édition).
-- L'affichage des banks sur le Push.
+- Comment le Push 3 passe d'une bank à l'autre (seule la première a été vue).

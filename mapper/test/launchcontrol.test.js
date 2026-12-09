@@ -477,6 +477,14 @@ live[10].devices = [31, 30];
 observers[0].notify();
 runTasks();
 assert.strictEqual(linkedCount(), 0, "not the first Mapper on the track: released");
+// renamed: still known as a Mapper (registered), still first
+live[31].name = "Toto";
+var mappersBefore = shared.mappers;
+shared.mappers = "31 30";
+observers[0].notify(); runTasks();
+assert.strictEqual(linkedCount(), 0, "the first Mapper, renamed Toto: still first");
+shared.mappers = mappersBefore;
+live[31].name = "Mapper";
 
 // ---- no MaxForLive surface: says so
 live[10].devices = [30];
