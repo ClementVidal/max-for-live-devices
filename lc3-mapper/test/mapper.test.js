@@ -11,7 +11,7 @@ var live = {
     12: { type: "DeviceParameter", name: "Send A", parent: 11, path: "live_set tracks 0 mixer_device sends 0" },
     20: { type: "RackDevice", name: "Instrument Rack", parent: 10, path: "live_set tracks 0 devices 0" },
     21: { type: "DeviceParameter", name: "Macro 1", parent: 20, path: "live_set tracks 0 devices 0 parameters 1" },
-    30: { type: "MaxDevice", name: "Mapper", parent: 10, path: "live_set tracks 0 devices 1" },
+    30: { type: "MaxDevice", name: "LC3 Mapper", parent: 10, path: "live_set tracks 0 devices 1" },
     31: { type: "DeviceParameter", name: "Knob 1", parent: 30, path: "live_set tracks 0 devices 1 parameters 1" },
     40: { type: "AudioEffectGroupDevice", name: "Echo", parent: 10, path: "live_set tracks 0 devices 2" },
     41: { type: "DeviceParameter", name: "Feedback", parent: 40, path: "live_set tracks 0 devices 2 parameters 5" }
@@ -177,7 +177,7 @@ assert.ok(Math.abs(last(1)[1] - 0.8) < 1e-9, "inverted range");
 m.sel(2);
 m.map(0, 1);
 click(31);
-assert.strictEqual(uiState["slot_name_0"], "Can't map the Mapper itself");
+assert.strictEqual(uiState["slot_name_0"], "Can't map the LC3 Mapper itself");
 click(41);
 assert.strictEqual(uiState["slot_name_0"], "Already on Knob 1");
 click(12);
@@ -197,7 +197,7 @@ assert.deepStrictEqual(picker, [1], "live.map listens");
 assert.deepStrictEqual(editStates().pop(), ["editstate", 2, 1, 1, 0, 0, 0, "Slot 2: click in Live"]);
 assert.strictEqual(uiState.slot_map_1, "1", "the device's Map button follows");
 click(31);
-assert.deepStrictEqual(editStates().pop(), ["editstate", 2, 1, 1, 0, 0, 0, "Can't map the Mapper itself"]);
+assert.deepStrictEqual(editStates().pop(), ["editstate", 2, 1, 1, 0, 0, 0, "Can't map the LC3 Mapper itself"]);
 live[42] = { type: "DeviceParameter", name: "Time", parent: 40, path: "live_set tracks 0 devices 2 parameters 6" };
 click(42);
 var es = editStates().pop();
@@ -426,7 +426,7 @@ assert.deepStrictEqual(lc3.pop(), ["pin", 1, 1]);
 m.stickymode(1);
 assert.deepStrictEqual(lc3.pop(), ["sticky", 1]);
 assert.strictEqual(notified, 3, "all saved with the Set");
-m.setpin(0, 0);                   // another Mapper became Pin A
+m.setpin(0, 0);                   // another LC3 Mapper became Pin A
 assert.strictEqual(uiState.set_pin0, "0");
 assert.strictEqual(uiState.set_pin1, "1");
 var withSettings = JSON.parse(m.getvalueof());
@@ -452,7 +452,7 @@ m.setvalueof(JSON.stringify({ t: [], m: 1, st: 0 }));   // saved before the pins
 lc3 = [];
 m.bang();
 assert.deepStrictEqual(lc3.filter(function (o) { return o[0] === "settings"; }).pop(), ["settings", 1, 0, 0],
-    "an old Main Mapper becomes Pin A");
+    "an old Main LC3 Mapper becomes Pin A");
 
 // ---- a bad saved state is ignored, bad entries are skipped
 var before = m.getvalueof();
@@ -541,7 +541,7 @@ assert.deepStrictEqual(deviceBanks[0].params, ["Knob 1", "Knob 2", "Knob 3", "Kn
 m.count(2);
 
 // ---- the layout in mapper.js matches the built device (8 knobs, as saved)
-var amxd = fs.readFileSync(path.join(__dirname, "..", "Mapper.amxd"));
+var amxd = fs.readFileSync(path.join(__dirname, "..", "LC3 Mapper.amxd"));
 var at = amxd.indexOf("ptch");
 var json = amxd.slice(at + 8).toString("utf8");
 json = json.slice(0, json.lastIndexOf("}") + 1);
@@ -549,7 +549,7 @@ var built = {};
 JSON.parse(json).patcher.boxes.forEach(function (b) {
     if (b.box.varname && b.box.presentation_rect) built[b.box.varname] = b.box.presentation_rect;
 });
-assert.ok(Object.keys(built).length > 40, "presentation rects read from Mapper.amxd");
+assert.ok(Object.keys(built).length > 40, "presentation rects read from LC3 Mapper.amxd");
 // swatch colours in the device = mapper.js PALETTE
 var palette = vm.runInContext("PALETTE", sandbox);
 JSON.parse(json).patcher.boxes.forEach(function (b) {

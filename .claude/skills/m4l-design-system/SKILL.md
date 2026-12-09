@@ -6,11 +6,11 @@ description: Design system for this repo's Max for Live devices (dark theme, col
 # Max for Live design system
 
 Every device in this repo shares one look: a dark, flat panel, a single orange accent, small
-Ableton Sans text, and controls that dim when they do nothing. The reference is **Mapper**
-(`mapper/`), validated in Live 12.4 on 2026-12-09:
+Ableton Sans text, and controls that dim when they do nothing. The reference is **LC3 Mapper**
+(`lc3-mapper/`), validated in Live 12.4 on 2026-12-09:
 [reference/mapper-16-knobs.png](reference/mapper-16-knobs.png).
 
-Read `mapper/build.py` (`STYLE`, `ui()`, `panel()`, `label()`) for working code of everything
+Read `lc3-mapper/build.py` (`STYLE`, `ui()`, `panel()`, `label()`) for working code of everything
 below. When a new device needs something this file does not cover, design it from these tokens,
 then **add it here** (see [Maintaining this file](#maintaining-this-file)).
 
@@ -53,7 +53,7 @@ Text on an `ACCENT` background is `BG` (dark on orange), never white.
 
 ### Item colours (user-picked)
 
-When the user gives items their own colour (Mapper's knobs), offer exactly these 16, taken
+When the user gives items their own colour (LC3 Mapper's knobs), offer exactly these 16, taken
 from Live's clip palette, in this order. Default: `AAAAAA` (grey). On a
 Launch Control 3 LED, decode the screen colour to LED levels: each channel
 `round(127 * (v / 255) ^ 2.2)` (LED light is linear and green is bright: sent as is, `FF3636`
@@ -66,7 +66,8 @@ showed pink). Fixed LED colours (states, below) are LED levels already: no conve
 ## Typography
 
 - Font: `Ableton Sans Medium`; bold: `Ableton Sans Bold`. Nothing else.
-- Sizes (pt): device title **12 bold** `ACCENT`, all caps; section label **8 bold** `DIM`, all
+- Sizes (pt): device title **12 bold** `ACCENT`, all caps (10 when it is longer than 6 letters and must
+  fit left of the gear: `LC3 MAPPER`); section label **8 bold** `DIM`, all
   caps (`KNOBS`, `PRESETS`, `TARGET`, `MIN`, `MAX`); card title **9 bold** `ACCENT`, caps
   (`KNOB 1`); controls and names **9**; list text (target names) **9.5**; text field **10**;
   remove `×` **10 bold**.
@@ -77,7 +78,7 @@ showed pink). Fixed LED colours (states, below) are LED levels already: no conve
 ## Spacing and layout
 
 All numbers are presentation pixels. Live's device height is fixed: keep everything within
-**y 0..~165** (Mapper ends at 162).
+**y 0..~165** (LC3 Mapper ends at 162).
 
 - **Outer margin** 6 (device edge to card), **inner padding** 10 (panel edge to its content).
 - **Sidebar**: x 0..100, `SIDE`. Content x 10..94 (width 84). Order, top to bottom: device title
@@ -96,7 +97,7 @@ All numbers are presentation pixels. Live's device height is fixed: keep everyth
   `setboxattr("presentation_rect", …)` from JS and send `setwidth W` to `live.thisdevice`
   (works in Live 12.4; not saved, so send it again at every init). Keep the layout numbers in
   one place per language (Python `layout_for`, JS `layoutFor`) and test that they agree
-  against the built `.amxd` (see `mapper/test/mapper.test.js`).
+  against the built `.amxd` (see `lc3-mapper/test/mapper.test.js`).
 - **Settings view**: a gear (component "Icon button") right of the device title opens it. The
   main area then shows only a Settings card in the card style (`settings_card`, at x 108, the
   grid's place, width 270, y 6..162): the knobs, the editor card and its palette are hidden
@@ -115,7 +116,7 @@ All numbers are presentation pixels. Live's device height is fixed: keep everyth
 panel placed first hid the sidebar and card placed after it, and a pop-over panel placed after
 some controls was drawn under them and over what came after it. Write `build.py` in back-to-front
 order (backgrounds first, then controls), and reverse `patcher.boxes` when post-processing the
-saved device (see `mapper/build.py`). Even so, do not rely on overlapping controls: show
+saved device (see `lc3-mapper/build.py`). Even so, do not rely on overlapping controls: show
 one set at a time and hide the other from JS (see "Colour picker").
 
 Place backgrounds first, with `background 1`: a `panel` of the full device size in `BG`
@@ -125,7 +126,7 @@ Place backgrounds first, with `background 1`: a `panel` of the full device size 
 
 ## Components
 
-Attribute sets as in `mapper/build.py` `STYLE`. Every control also gets `presentation 1`, its
+Attribute sets as in `lc3-mapper/build.py` `STYLE`. Every control also gets `presentation 1`, its
 `presentation_rect`, a `varname` if JS touches it, and an `annotation`.
 
 **Dial (`live.dial`)**: `showname 0`, `shownumber 1`, 9 pt `TEXT` value under the dial;
@@ -273,86 +274,88 @@ This is the single source of truth for how devices look. When you build or chang
 
 ### Log
 
-- 2026-12-09, **Mapper**: first version. Dark theme, sidebar + knob grid + editor card,
+- 2026-12-09, **LC3 Mapper**: first version. Dark theme, sidebar + knob grid + editor card,
   rename field, auto width. Checked in Live 12.4: explicit colors on `live.*` objects,
   `setwidth` on `live.thisdevice`, `setboxattr presentation_rect` from JS, and `textedit` input
   all work.
-- 2026-12-09, **Mapper**: preset buttons became momentary, mappable recall buttons (component
+- 2026-12-09, **LC3 Mapper**: preset buttons became momentary, mappable recall buttons (component
   "Recall button"); a separate number parameter for the current preset was judged useless and
   removed.
-- 2026-12-09, **Mapper** (branch launch-control-mapping): status line for the Launch Control 3
+- 2026-12-09, **LC3 Mapper** (branch launch-control-mapping): status line for the Launch Control 3
   link (component "Status line").
-- 2026-12-09, **Mapper** (branch launch-control-mapping): per-knob colours from a 16-colour
+- 2026-12-09, **LC3 Mapper** (branch launch-control-mapping): per-knob colours from a 16-colour
   palette ("Item colours", "Colour picker"); the card title shrinks to 56 px to make room.
-- 2026-12-09, **Mapper**: white replaced by grey (`AAAAAA`), grey is the default; the chosen
+- 2026-12-09, **LC3 Mapper**: white replaced by grey (`AAAAAA`), grey is the default; the chosen
   swatch is emphasised (bigger, border, others dimmed, title in its colour). Not yet checked in Live.
-- 2026-12-09, **Mapper**: the swatch row became a colour button + in-device pop-over (4 × 4,
+- 2026-12-09, **LC3 Mapper**: the swatch row became a colour button + in-device pop-over (4 × 4,
   20 px swatches): the user wanted bigger swatches and no floating window. Not yet checked in Live.
-- 2026-12-09, **Mapper**: checked in Live: the pop-over did not work. Its panel drew under the
+- 2026-12-09, **LC3 Mapper**: checked in Live: the pop-over did not work. Its panel drew under the
   slot controls and over its swatches, and the background panel hid the sidebar and card (all
   #151619 in a screenshot): Max draws the first box of the file in front. Boxes are now
   reversed at build, and the palette takes the place of the card's controls (2 × 8, 26 px)
   instead of covering them. Not yet checked in Live.
-- 2026-12-09, **Mapper**: colour bar under each dial (component "Colour bar"), the knob's
+- 2026-12-09, **LC3 Mapper**: colour bar under each dial (component "Colour bar"), the knob's
   colour, as on Push. Not yet checked in Live.
-- 2026-12-09, **Mapper**: the colour bar is clickable (a `ubutton` over it) and selects the
+- 2026-12-09, **LC3 Mapper**: the colour bar is clickable (a `ubutton` over it) and selects the
   knob like its name; no focus ring on the knob-count tab (too thick). Not yet checked in Live.
-- 2026-12-09, **Mapper**: Settings view (gear right of the title, a Settings card in place of
-  the knobs, device narrowed to 384): Main Mapper, Sticky, Learn Function (components "Icon
+- 2026-12-09, **LC3 Mapper**: Settings view (gear right of the title, a Settings card in place of
+  the knobs, device narrowed to 384): Main LC3 Mapper, Sticky, Learn Function (components "Icon
   button", "Setting toggle"). Not yet checked in Live.
-- 2026-12-09, **Mapper**: Learn Function removed (Function is CC 31 on channel 7, hard-coded);
+- 2026-12-09, **LC3 Mapper**: Learn Function removed (Function is CC 31 on channel 7, hard-coded);
   each hint moved right under its toggle (the user read them as the next toggle's).
-- 2026-12-09, **Mapper**: Main Mapper replaced by two toggles side by side, Pin < and Pin >
+- 2026-12-09, **LC3 Mapper**: Main LC3 Mapper replaced by two toggles side by side, Pin < and Pin >
   (Shift + Track < / > on the LC3), with one shared hint; Function no longer used. Not yet
   checked in Live.
-- 2026-12-09, **Mapper**: Pin < / Pin > renamed Pin A / Pin B (the user's choice: a short
+- 2026-12-09, **LC3 Mapper**: Pin < / Pin > renamed Pin A / Pin B (the user's choice: a short
   letter reads better than an arrow on a toggle; the hint says which arrow goes to which).
-- 2026-12-09, **Mapper**: knob colours decoded (gamma 2.2) for the Launch Control 3's LEDs:
+- 2026-12-09, **LC3 Mapper**: knob colours decoded (gamma 2.2) for the Launch Control 3's LEDs:
   the user saw Live's red as pink there. Shift's red is now pure red (127 0 0).
-- 2026-12-09, **Mapper**: LC3 edit mode (Page Up): Page Up lit orange; bottom buttons 1-4 =
+- 2026-12-09, **LC3 Mapper**: LC3 edit mode (Page Up): Page Up lit orange; bottom buttons 1-4 =
   slots (knob colour mapped, dim white empty, blinking knob colour while waiting for a click),
   5-8 = clear (red when there is something to clear, off otherwise); the screen at rest shows
   `EDIT <knob>` and what to do / what happened. Push banks: knobs 8 a bank, then presets.
   Not yet checked in Live.
-- 2026-12-09, **Mapper**: LC3 button LEDs get one hue per role, dim at rest and bright when
+- 2026-12-09, **LC3 Mapper**: LC3 button LEDs get one hue per role, dim at rest and bright when
   active: Page Up orange (20 5 0 / 127 40 0: edit mode), Track < > light blue (3 12 30 /
-  24 70 127: pressed, or Shift held toward a pinned Mapper). Edit-mode slots: mapped = the
+  24 70 127: pressed, or Shift held toward a pinned LC3 Mapper). Edit-mode slots: mapped = the
   knob's colour at full brightness (grey -> white), empty = a glow (2 2 3): the user could not
   tell mapped (grey) from empty (dim white).
-- 2026-12-09, **Mapper**: final pass. "Hardware LEDs" section above sums up the LC3 LED
+- 2026-12-09, **LC3 Mapper**: final pass. "Hardware LEDs" section above sums up the LC3 LED
   roles. The edit mode and gamma-decoded colours were checked in Live by the user (the
   Push banks: Live sees them, checked in the Max window; how Push 3 pages through them,
   not yet); the dim/bright Page and Track LEDs and the slot contrast are not yet.
-- 2026-12-09, **Mapper**: Page Up / Down found in Live (CC 106 / 107): only Page Up's LED is
+- 2026-12-09, **LC3 Mapper**: Page Up / Down found in Live (CC 106 / 107): only Page Up's LED is
   lit now (it was lit on both guessed numbers until the first press).
-- 2026-12-09, **Mapper**: Page Up = Lock (new role, light green: the LC3 stays on this Mapper
+- 2026-12-09, **LC3 Mapper**: Page Up = Lock (new role, light green: the LC3 stays on this LC3 Mapper
   whatever track is selected), Page Down = edit mode (orange moved there). Sticky on by
   default. Settings hints say what a setting is for in one short line.
-- 2026-12-09, **Mapper**: Track < > have two colours only, the same on every Mapper: light
+- 2026-12-09, **LC3 Mapper**: Track < > have two colours only, the same on every LC3 Mapper: light
   blue, deeper blue while Shift is held (a modifier shows on the buttons it changes). No
   per-target or pressed colour: the user read them as changing with the selected device.
   Mode has no CC on the LC3 (its LED is the controller's). Shift + Page Up shows the linked
-  Mapper in Live.
-- 2026-12-09, **Mapper**: Track < > go to Pin A / Pin B (the frequent jump), Shift + Track < >
-  cycles through the Mappers. The status line (bottom left) reads `LC3: locked` instead of
+  LC3 Mapper in Live.
+- 2026-12-09, **LC3 Mapper**: Track < > go to Pin A / Pin B (the frequent jump), Shift + Track < >
+  cycles through the LC3 Mappers. The status line (bottom left) reads `LC3: locked` instead of
   `LC3: linked` while the Lock holds the LC3: a state shown on the controller is also shown
   in the device.
-- 2026-12-09, **Mapper**: help card in the Settings view (component "Help card"): every LC3
+- 2026-12-09, **LC3 Mapper**: help card in the Settings view (component "Help card"): every LC3
   control and what it does; the Settings view widens the device to 720.
-- 2026-12-09, **Mapper**: Page Up turns light violet while Shift is held (Shift + Page Up: show
-  the Mapper in Live). Rule: a button whose Shift function differs takes that function's own
+- 2026-12-09, **LC3 Mapper**: Page Up turns light violet while Shift is held (Shift + Page Up: show
+  the LC3 Mapper in Live). Rule: a button whose Shift function differs takes that function's own
   hue while Shift is held (Track < > deeper blue, Page Up violet).
-- 2026-12-09, **Mapper**: device description (rule for every device): the patcher's
+- 2026-12-09, **LC3 Mapper**: device description (rule for every device): the patcher's
   `description` says in 2-3 sentences what the device does and credits the author, **MAIIRE**
   (all caps); the title label carries the same text as its `annotation`. Set in `build.py`
   (`DESCRIPTION`). Not yet checked in Live which of the two the title bar hover shows.
-- 2026-12-09, **Mapper**: LC3 screen at rest in 3 lines (arrangement 2): `MAPPER`, the track,
-  then the device's own name in Live (big), so renamed Mappers can be told apart; it follows
+- 2026-12-09, **LC3 Mapper**: LC3 screen at rest in 3 lines (arrangement 2): `LC3 MAPPER`, the track,
+  then the device's own name in Live (big), so renamed LC3 Mappers can be told apart; it follows
   renames of the track and the device.
-- 2026-12-09, **Mapper 1.0**: version shown in the device description ("Mapper 1.0, by
+- 2026-12-09, **LC3 Mapper 1.0**: version shown in the device description ("LC3 Mapper 1.0, by
   MAIIRE. …") and at the bottom of the help card (`slot_text`, `DIM`, y 148). Rule for every
   device: one `VERSION` in `build.py`, shown in both places.
-- 2026-12-09, **Mapper 1.1**: colour button 24 wide; Reset knob (palette) and Reset all knobs
+- 2026-12-09, **LC3 Mapper 1.1**: colour button 24 wide; Reset knob (palette) and Reset all knobs
   (Settings, two clicks): component "Reset button".
-- 2026-12-09, **Mapper**: the knob name field's text sat high: the field is now a panel box
+- 2026-12-09, **LC3 Mapper**: the knob name field's text sat high: the field is now a panel box
   with a transparent textedit 2 px lower inside (component "Text field").
+- 2026-12-09, **LC3 Mapper**: the reference device was renamed from Mapper (folder
+  `lc3-mapper/`, `LC3 Mapper.amxd`, title `LC3 MAPPER` at 10 pt to fit left of the gear).

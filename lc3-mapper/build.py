@@ -1,7 +1,7 @@
-"""Build "Mapper.amxd": up to 16 knobs, each mapped to up to 4 Live parameters, 8 presets,
+"""Build "LC3 Mapper.amxd": up to 16 knobs, each mapped to up to 4 Live parameters, 8 presets,
 driven from a Novation Launch Control 3 and banked for Push.
 
-Run from the repo root:  .venv/bin/python mapper/build.py
+Run from the repo root:  .venv/bin/python lc3-mapper/build.py
 The logic lives in two js files, embedded in the device at the end of this script:
 - mapper.js: knobs, targets, presets, layout, Push banks. It also moves objects when the
   knob count changes: the layout numbers below must match its LAYOUT (test/mapper.test.js
@@ -18,7 +18,7 @@ from maxpylang import load_amxd, save_amxd
 HERE = Path(__file__).resolve().parent
 os.chdir(HERE)  # maxpylang reads mapper.js from the current folder to size the js object
 
-DEVICE = "Mapper.amxd"
+DEVICE = "LC3 Mapper.amxd"
 MAX_KNOBS, SLOTS, PRESETS = 16, 4, 8
 DEFAULT_COUNT = 8           # knob count tab starts on "8"
 
@@ -94,10 +94,10 @@ HELP = [
     ("Encoders", "Drive the knobs. Touch: edit that knob"),
     ("Buttons 1-8", "Recall presets 1-8"),
     ("Shift + 1-8", "Store the knobs in that preset"),
-    ("Track < >", "Go to the Pin A / Pin B Mapper"),
-    ("Shift + Track < >", "Previous / next Mapper of the Set"),
-    ("Page Up", "Lock: stay on this Mapper (green)"),
-    ("Shift + Page Up", "Show this Mapper in Live"),
+    ("Track < >", "Go to the Pin A / Pin B LC3 Mapper"),
+    ("Shift + Track < >", "Previous / next LC3 Mapper of the Set"),
+    ("Page Up", "Lock: stay on this LC3 Mapper (green)"),
+    ("Shift + Page Up", "Show this LC3 Mapper in Live"),
     ("Page Down", "Edit mode (orange). Touch a knob, then"),
     ("", "1-4 map a slot (click in Live), 5-8 clear"),
 ]
@@ -140,10 +140,10 @@ def layout_for(n):
 
 
 VERSION = "1.1"
-DESCRIPTION = (f"Mapper {VERSION}, by MAIIRE. Maps up to 16 knobs to any parameters anywhere in the Live Set "
+DESCRIPTION = (f"LC3 Mapper {VERSION}, by MAIIRE. Maps up to 16 knobs to any parameters anywhere in the Live Set "
                "(up to 4 targets per knob, each with its own range), with 8 presets. Binds itself "
                "automatically to a Novation Launch Control 3: its encoders, screen and LEDs follow"
-               " the Mapper of the selected track, and mapping, locking and moving between Mappers"
+               " the LC3 Mapper of the selected track, and mapping, locking and moving between LC3 Mappers"
                " can be done from the controller.")
 
 RECTS = layout_for(DEFAULT_COUNT)
@@ -263,8 +263,8 @@ lc3 = place("js launchcontrol.js", 200, 520, varname="launchcontrol")
 lc3_defer = place("deferlow", 200, 560)    # encoder moves come from a Live notification
 connections += [(this_device.outs[0], lc3.ins[0]), (mapper.outs[4], lc3.ins[0]),
                 (lc3.outs[0], lc3_defer.ins[0]), (lc3_defer.outs[0], mapper.ins[0])]
-# The Mappers of the Set hand the LC3 to each other (Track buttons): launchcontrol.js sends
-# "takeover <device id>" with messnamed to this name, every Mapper hears it. (Not the
+# The LC3 Mappers of the Set hand the LC3 to each other (Track buttons): launchcontrol.js sends
+# "takeover <device id>" with messnamed to this name, every LC3 Mapper hears it. (Not the
 # name of the Global they share: a named Global receives the messages sent to its name.)
 lc3_takeover = place("receive mapper_lc3_handover", 400, 520)
 connections += [(lc3_takeover.outs[0], lc3.ins[0])]
@@ -298,7 +298,8 @@ ui("panel", None, varname="name_box", background=1, raw=dict(
 panel(None, CARD, varname="help_card", rounded=6.0, hidden=1)
 
 # ---------------------------------------------------------------- sidebar: title, knob count, presets
-label([10, 8, 64, 18], "MAPPER", style=None, textcolor=ACCENT, fontname=FONT_BOLD, fontsize=12.0,
+# 10 pt: "LC3 MAPPER" at 12 pt (about 73 px) ran into the gear at x 76
+label([10, 9, 66, 18], "LC3 MAPPER", style=None, textcolor=ACCENT, fontname=FONT_BOLD, fontsize=10.0,
       annotation=DESCRIPTION)
 gear = ui("live.text", [76, 8, 18, 18], varname="gear", style="icon",
           raw=dict(mode=1, text="\u2699", texton="\u2699",
@@ -446,14 +447,14 @@ label(None, "LAUNCH CONTROL 3", varname="set_title", style=None, textcolor=ACCEN
       fontname=FONT_BOLD, fontsize=9.0, hidden=1)
 SETTING_TOGGLES = [
     ("set_pin0", "Pin A", "pin 0", "Pin A",
-     "Pin A: a shortcut. Track < on the Launch Control 3 jumps to this Mapper, from "
+     "Pin A: a shortcut. Track < on the Launch Control 3 jumps to this LC3 Mapper, from "
      "anywhere. One Pin A per Set."),
     ("set_pin1", "Pin B", "pin 1", "Pin B",
-     "Pin B: a shortcut. Track > on the Launch Control 3 jumps to this Mapper, from "
+     "Pin B: a shortcut. Track > on the Launch Control 3 jumps to this LC3 Mapper, from "
      "anywhere. One Pin B per Set."),
     ("set_sticky", "Sticky", "stickymode", "Sticky",
-     "Sticky (on by default): selecting a track without a Mapper keeps the LC3 on the last "
-     "Mapper. Off: the LC3 is released. One setting for the whole Set."),
+     "Sticky (on by default): selecting a track without an LC3 Mapper keeps the LC3 on the last "
+     "LC3 Mapper. Off: the LC3 is released. One setting for the whole Set."),
 ]
 for i, (var, text, msg, pname, note) in enumerate(SETTING_TOGGLES):
     t = ui("live.text", None, varname=var, style="button",
@@ -465,7 +466,7 @@ label(None, "Shortcuts: Track < goes to Pin A, Track > to Pin B.", varname="set_
       style="slot_text", hidden=1)
 label(None, "LAUNCH CONTROL 3: WHAT EACH CONTROL DOES", varname="help_title", style=None,
       textcolor=ACCENT, fontname=FONT_BOLD, fontsize=9.0, hidden=1)
-label(None, f"Mapper {VERSION}, by MAIIRE", varname="help_version", style="slot_text", hidden=1)
+label(None, f"LC3 Mapper {VERSION}, by MAIIRE", varname="help_version", style="slot_text", hidden=1)
 for i, (key, text) in enumerate(HELP):
     label(None, key, varname=f"help_key_{i}", style="slot_text", textcolor=TEXT, hidden=1)
     label(None, text, varname=f"help_text_{i}", style="slot_text", hidden=1)
@@ -478,7 +479,7 @@ ra = ui("live.text", None, varname="reset_all", style="button",
 ra.parameter("Reset All")
 hide_param(ra)
 to_mapper(ra, "resetall", 1340, 160)
-label(None, "A track without a Mapper keeps the LC3 where it is.", varname="set_sticky_hint",
+label(None, "Tracks without an LC3 Mapper keep the LC3 here.", varname="set_sticky_hint",
       style="slot_text", hidden=1)
 
 # ---------------------------------------------------------------- 64 live.remote~ (one per knob x slot)

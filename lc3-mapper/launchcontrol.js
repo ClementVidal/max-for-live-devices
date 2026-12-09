@@ -1,10 +1,10 @@
-// Mapper — Novation Launch Control 3 auto-mapping (no Novation script).
-// Embedded in Mapper.amxd by build.py ([v8 @embed 1]); keep it ES5-compatible.
+// LC3 Mapper — Novation Launch Control 3 auto-mapping (no Novation script).
+// Embedded in LC3 Mapper.amxd by build.py ([v8 @embed 1]); keep it ES5-compatible.
 //
 // Setup in Live: Settings > Link, Tempo & MIDI > Control Surface "MaxForLive", Input and
 // Output: the Launch Control 3's DAW port. This device then talks to the LC3 itself through
 // that surface (Live Object Model, ControlSurface): it registers the 16 encoders, puts the
-// LC3 in DAW mode, and while the selected track holds this Mapper, the encoders drive the
+// LC3 in DAW mode, and while the selected track holds this LC3 Mapper, the encoders drive the
 // knobs and the LC3 screen shows each knob's name and value.
 //
 // Inlet messages:
@@ -27,36 +27,36 @@
 //   "lcedit v"  edit mode on / off (Page Down)
 //   "editmap s", "editclear s"  edit mode: bottom button 1-4 maps slot s, 5-8 clears it
 //   "setpin i v", "setsticky v"
-//               settings changed by another Mapper (shared by all the Mappers of the Set):
+//               settings changed by another LC3 Mapper (shared by all the LC3 Mappers of the Set):
 //               mapper.js shows and saves them
-// Also: "takeover <device id>" (receive mapper_lc3_handover, sent by another Mapper with
-// messnamed): the Mapper with that id takes the LC3 (Track buttons).
+// Also: "takeover <device id>" (receive mapper_lc3_handover, sent by another LC3 Mapper with
+// messnamed): the LC3 Mapper with that id takes the LC3 (Track buttons).
 //
 // On the LC3, while linked:
 //   - each encoder's screen shows its knob's name and its value; touching
 //     the encoder brings that screen up and selects the knob in the device;
 //   - each encoder's LED has its knob's colour, dim at 0 %, full at 100 %;
 //   - holding Shift makes the 8 bottom buttons blink red: a button then saves the preset;
-//   - the screen at rest shows MAPPER, the track, and this device's name in Live (big; as
-//     renamed there, "Mapper" by default), following renames;
-//   - Shift + Track < > hand the LC3 to the previous / next Mapper of the Set (in track
+//   - the screen at rest shows LC3 MAPPER, the track, and this device's name in Live (big; as
+//     renamed there, "LC3 Mapper" by default), following renames;
+//   - Shift + Track < > hand the LC3 to the previous / next LC3 Mapper of the Set (in track
 //     order), without changing the track selected in Live. Selecting a track in Live gives the LC3
-//     to that track's Mapper again (or releases it; with Sticky on, a track without a
-//     Mapper leaves the LC3 where it is).
-//   - Track < / > hand the LC3 to the Mapper pinned "Pin A" / "Pin B" (one each per Set,
+//     to that track's LC3 Mapper again (or releases it; with Sticky on, a track without a
+//     LC3 Mapper leaves the LC3 where it is).
+//   - Track < / > hand the LC3 to the LC3 Mapper pinned "Pin A" / "Pin B" (one each per Set,
 //     in its Settings).
-//   - Page Up: Lock. The LC3 stays on this Mapper whatever track is selected in Live (Track
+//   - Page Up: Lock. The LC3 stays on this LC3 Mapper whatever track is selected in Live (Track
 //     < > and Shift + Track still move it, and the Lock goes along). Page Up again: unlocked,
 //     the LC3 follows the selection again (Sticky or not). Dim green, bright when locked.
-//   - Shift + Page Up: Live shows this Mapper (its track and the device selected). Page Up
+//   - Shift + Page Up: Live shows this LC3 Mapper (its track and the device selected). Page Up
 //     turns light violet while Shift is held.
 //   - Track < >: light blue (pins); deeper blue while Shift is held (cycle).
 //   - Page Down: edit mode. The screen shows EDIT and the knob; touching an encoder picks the
 //     knob; bottom buttons 1-4 map its slots 1-4 (then click a parameter in Live: the button
 //     blinks meanwhile; lit in the knob's colour when mapped), 5-8 clear them (red when
 //     there is something to clear). Page Down again leaves it.
-//   - at Set open, if the selected track has no Mapper, the LC3 goes to the Pin A Mapper,
-//     else the Pin B one, else the first Mapper of the Set.
+//   - at Set open, if the selected track has no LC3 Mapper, the LC3 goes to the Pin An LC3 Mapper,
+//     else the Pin B one, else the first LC3 Mapper of the Set.
 //
 // LC3 MIDI (programmer's reference guide v1.1, DAW mode):
 //   DAW mode on/off: note 12 on channel 16 (9Fh 0Ch 7Fh / 00h)
@@ -92,7 +92,7 @@ var CFG_REST = 0x02;             // stationary display: title, name, value (3 li
 var SHOW = 0x7F;                 // configure value that brings a display up
 var CFG_DEFAULT = 0x64;          // same triggers, arrangement 4 (name + numeric value)
 var STATIONARY = 0x35;
-// Linking waits only for another Mapper that still holds the LC3 or is still sending its
+// Linking waits only for another LC3 Mapper that still holds the LC3 or is still sending its
 // release (shared state, see "follow the selection"): a few tries, then it goes ahead.
 var RETRY_MS = 15, MAX_TRIES = 20, MAX_BUSY_MS = 400;
 var FEATURE = 0xB6;              // Control Change, channel 7
@@ -115,7 +115,7 @@ var PRESETS = 8;
 // numbers): the numbers of Novation's other DAW-mode controllers, which work in Live.
 var TRACK_LEFT_CC = 103, TRACK_RIGHT_CC = 102;
 var NAV_DIM = [3, 12, 30];       // Track buttons: light blue, always
-var NAV_SHIFT = [0, 20, 127];    // Shift held (Shift + Track: previous / next Mapper): deeper blue
+var NAV_SHIFT = [0, 20, 127];    // Shift held (Shift + Track: previous / next LC3 Mapper): deeper blue
 var PAGE_DIM = [20, 5, 0];       // Page Down: dim orange, always (edit mode is there)
 var PAGE_ON = [127, 40, 0];      // edit mode on
 var LOCK_DIM = [6, 26, 8];       // Page Up: dim light green, always (Lock is there)
@@ -124,9 +124,9 @@ var FOCUS = [30, 8, 60];         // Page Up while Shift is held (Shift + Page Up
 var SLOT_EMPTY = [2, 2, 3];      // edit mode: a slot not mapped (mapped: the knob's colour, full)
 // Not the Global's name: a named Global receives the messages sent to its name.
 var RECEIVER = "mapper_lc3_handover";
-var POLL_MS = 100;               // each Mapper also looks for a hand-over in the Global
-var GIVE_BACK_MS = 1000;         // nobody took the LC3 by then: the Mapper that gave it takes it back
-var START_MS = 600;              // after load, the other Mappers of the Set have registered
+var POLL_MS = 100;               // each LC3 Mapper also looks for a hand-over in the Global
+var GIVE_BACK_MS = 1000;         // nobody took the LC3 by then: the LC3 Mapper that gave it takes it back
+var START_MS = 600;              // after load, the other LC3 Mappers of the Set have registered
 var DAW_CHECK_MS = 1500;         // let go and taken by nobody: back to standalone after this
 var HAND_DAW_MS = 3000;          // DAW mode left on by a hand-over is trusted this long
 // Track < >: the same CCs taken on channel 1 and on channel 16 (Novation's DAW-mode
@@ -198,7 +198,7 @@ function idList(v) {
 function safe(fn) {
     return function () {
         try { fn.apply(this, arguments); }
-        catch (e) { post("Mapper LC3 error in " + (fn.name || "a task") + ": " + e + "\n"); }
+        catch (e) { post("LC3 Mapper: error in " + (fn.name || "a task") + ": " + e + "\n"); }
     };
 }
 
@@ -286,7 +286,7 @@ function led(cc, rgb) { sysex([0x01, 0x53, cc].concat(rgb)); }
 
 function valueText(v) { return Math.round(v) + " %"; }
 
-// Knob k -> encoder index (0-15). Mapper shows its knobs on 2 rows like the LC3: keep the
+// Knob k -> encoder index (0-15). LC3 Mapper shows its knobs on 2 rows like the LC3: keep the
 // same spot on the controller (with 8 knobs, the 4 left encoders of each row).
 function encoderFor(k, n) {
     var cols = Math.max(1, n / 2);
@@ -305,8 +305,8 @@ function findMyTrack() {
     return 0;
 }
 
-// The first Mapper on the track (top level) takes the controller. A Mapper is known by its
-// id (every Mapper registers in the Global): by name, a renamed Mapper was missed. One not
+// The first LC3 Mapper on the track (top level) takes the controller. An LC3 Mapper is known by its
+// id (every LC3 Mapper registers in the Global): by name, a renamed LC3 Mapper was missed. One not
 // registered yet (loading) is still known by this device's name.
 function isFirstMapperOnTrack() {
     var track = new LiveAPI("id " + myTrackId);
@@ -317,7 +317,7 @@ function isFirstMapperOnTrack() {
             String(new LiveAPI("id " + devices[i]).get("name")) === myName;
         if (isMapper) return devices[i] === myDeviceId;
     }
-    return true;   // inside a rack: no other Mapper at the top level
+    return true;   // inside a rack: no other LC3 Mapper at the top level
 }
 
 function selectedTrackId() {
@@ -335,7 +335,7 @@ function findSurface() {
         seen.push(api.type);
         if (/max ?for ?live/i.test(String(api.type))) return api;
     }
-    post("Mapper LC3: no MaxForLive control surface (surfaces: " + (seen.join(", ") || "none") + ")\n");
+    post("LC3 Mapper: no MaxForLive control surface (surfaces: " + (seen.join(", ") || "none") + ")\n");
     return null;
 }
 
@@ -353,11 +353,11 @@ function encoderControl(e) {
 
 // ---------------------------------------------------------------- grabs (shared)
 // Grabbing or releasing a control makes Live rebuild its MIDI map, and the surface may send
-// controls' values back to the LC3 then (feedback). Seen in Live: at every change of Mapper
+// controls' values back to the LC3 then (feedback). Seen in Live: at every change of LC3 Mapper
 // (each released its controls, the next grabbed them) the LC3 went to a Custom mode. The
-// controls are now grabbed once, kept from one Mapper to the next (only the owner acts on
+// controls are now grabbed once, kept from one LC3 Mapper to the next (only the owner acts on
 // them), and released only when the LC3 goes back to standalone. The names grabbed are in
-// the Global, for all the Mappers.
+// the Global, for all the LC3 Mappers.
 
 function grabbedNames() {
     var s = String(sharedState().grabbed || "");
@@ -385,17 +385,17 @@ function link() {
     if (linked) unlink();                                 // relink (knob count): no redraw
     surface = findSurface();
     if (!surface) { status("LC3: set MaxForLive", THEME.error); return; }
-    // left on by the Mapper handing over just now (otherwise sent again: the flag may be
-    // stale, e.g. a Mapper gone without sending DAW off, and the LC3 would stay standalone)
+    // left on by the LC3 Mapper handing over just now (otherwise sent again: the flag may be
+    // stale, e.g. an LC3 Mapper gone without sending DAW off, and the LC3 would stay standalone)
     var dawWasOn = !!g.daw && Date.now() - (g.handAt || 0) < HAND_DAW_MS;
     // DAW mode on and the surface mode make the LC3 redraw itself in its own colours: only
-    // when it was not in DAW mode. From another Mapper, the new colours go over the old ones.
+    // when it was not in DAW mode. From another LC3 Mapper, the new colours go over the old ones.
     if (!dawWasOn) {
         send(DAW_NOTE.concat([0x7F]));
         send([FEATURE, MODE_CC, DAW_CONTROL]);           // the encoders' mode (see MODE_CC)
     }
     g.daw = true;
-    clearOthers = dawWasOn;                              // the last Mapper's LEDs are still lit
+    clearOthers = dawWasOn;                              // the last LC3 Mapper's LEDs are still lit
     send([FEATURE, ROW_RELATIVE[0], 0x00]);              // both rows absolute
     send([FEATURE, ROW_RELATIVE[1], 0x00]);
     send([FEATURE, TOUCH_EVENTS, 0x7F]);                 // tell us when an encoder is touched
@@ -409,7 +409,7 @@ function link() {
     for (var k = 0; k < knobCount; k++) {
         var e = encoderFor(k, knobCount);
         var control = encoderControl(e);
-        if (!control) { post("Mapper LC3: could not register encoder " + (e + 1) + "\n"); continue; }
+        if (!control) { post("LC3 Mapper: could not register encoder " + (e + 1) + "\n"); continue; }
         grab(controlName(e));
         var l = { k: k, enc: e, control: control, pending: [], sent: -1, seen: false };
         links.push(l);
@@ -420,7 +420,7 @@ function link() {
     linkButtons();
     linkShift();
     linkAux();
-    post("Mapper LC3: linked " + links.length + " knobs to encoder CCs " + ccs.join(" ") +
+    post("LC3 Mapper: linked " + links.length + " knobs to encoder CCs " + ccs.join(" ") +
          " (channel 16), presets to button CCs 37-44 (channel 1)\n");
     readNames();
     paint();
@@ -432,7 +432,7 @@ function link() {
 }
 
 // LEDs first (what is seen), then encoder positions, then the screens
-var clearOthers = false;          // after a hand-over: encoders this Mapper does not use, off
+var clearOthers = false;          // after a hand-over: encoders this LC3 Mapper does not use, off
 
 function paint() {
     var i;
@@ -452,10 +452,10 @@ function paint() {
     showPage();
 }
 
-// The LC3 is let go without a word: its LEDs and DAW mode stay as they are, the next Mapper
-// paints over them. Sending DAW off here raced with the next Mapper's DAW on (each Mapper
+// The LC3 is let go without a word: its LEDs and DAW mode stay as they are, the next LC3 Mapper
+// paints over them. Sending DAW off here raced with the next LC3 Mapper's DAW on (each LC3 Mapper
 // has its own MIDI queue): seen in Live, the LC3 ended in its standalone (Custom) mode.
-// If no Mapper takes it, dawCheck puts it back to standalone a bit later. With now (the
+// If no LC3 Mapper takes it, dawCheck puts it back to standalone a bit later. With now (the
 // device deleted), back to standalone at once.
 function unlink(now) {
     if (!linked) return;
@@ -465,12 +465,12 @@ function unlink(now) {
     linked = false;
     if (g.owner === myDeviceId) g.owner = 0;
     if (now) {
-        if (!g.owner) g.lock = 0;                // the locked Mapper is gone: unlocked
-        if (!g.owner) releaseAll();              // (another Mapper linked: its grabs stay)
+        if (!g.owner) g.lock = 0;                // the locked LC3 Mapper is gone: unlocked
+        if (!g.owner) releaseAll();              // (another LC3 Mapper linked: its grabs stay)
         send([FEATURE, TOUCH_EVENTS, 0x00]);
         send(DAW_NOTE.concat([0x00]));           // back to standalone: the LC3 works as usual
         g.daw = false;
-        // Another Mapper may link now: it waits until this release has been sent
+        // Another LC3 Mapper may link now: it waits until this release has been sent
         g.busyUntil = Date.now() + queueMs() + RETRY_MS;
         g.busyBy = myDeviceId;       // our own queue keeps its order: we need not wait for it
     } else {
@@ -487,7 +487,7 @@ var dawCheckTask = null;
 function dawCheck() {
     var g = sharedState();
     if (linked || g.owner || !g.daw) return;
-    post("Mapper LC3: no Mapper took the LC3: back to standalone\n");
+    post("LC3 Mapper: no LC3 Mapper took the LC3: back to standalone\n");
     releaseAll();
     for (var e = 0; e < MAX_KNOBS; e++) { configure(ENC_CC + e, CFG_DEFAULT); led(ENC_CC + e, OFF); }
     for (var p = 0; p < PRESETS; p++) led(BTN_CC + p, OFF);
@@ -503,13 +503,13 @@ function dawCheck() {
     g.busyBy = myDeviceId;
 }
 
-// Another Mapper has linked: let go without a word to the LC3 (it paints it now)
+// Another LC3 Mapper has linked: let go without a word to the LC3 (it paints it now)
 function yieldLC3() {
     if (!linked) return;
-    post("Mapper LC3: another Mapper (" + sharedState().owner + ") has the LC3: released\n");
+    post("LC3 Mapper: another LC3 Mapper (" + sharedState().owner + ") has the LC3: released\n");
     wanted = false;
     if (editMode) leaveEdit();            // mapper.js stops waiting for a click
-    // the controls are grabbed by name, and the other Mapper has just grabbed the same names:
+    // the controls are grabbed by name, and the other LC3 Mapper has just grabbed the same names:
     // releasing them would release its grabs. Only forget them.
     stopBlink();
     shiftHeld = false;
@@ -522,7 +522,7 @@ function yieldLC3() {
     status("LC3: idle", THEME.dim);
 }
 
-// Release what this Mapper grabbed; with sendMidi, its LEDs off and the screens as they were
+// Release what this LC3 Mapper grabbed; with sendMidi, its LEDs off and the screens as they were
 function releaseControls(sendMidi) {
     stopBlink();
     shiftHeld = false;
@@ -557,7 +557,7 @@ function showName(l) {
 // ---------------------------------------------------------------- the screen at rest
 
 var trackName = "";
-var deviceName = "";              // this Mapper's name in Live ("Mapper", or as renamed there)
+var deviceName = "";              // this LC3 Mapper's name in Live ("LC3 Mapper", or as renamed there)
 var nameObservers = [];
 
 function readNames() {
@@ -589,10 +589,10 @@ function knobOnEncoder(e) {
     return -1;
 }
 
-// 3 lines: MAPPER, the track, this device's name in Live (big)
+// 3 lines: LC3 MAPPER, the track, this device's name in Live (big)
 function showIdle() {
     configure(STATIONARY, CFG_REST);
-    setText(STATIONARY, 0, "MAPPER");
+    setText(STATIONARY, 0, "LC3 MAPPER");
     setText(STATIONARY, 1, ascii(trackName, 24));
     setText(STATIONARY, 2, ascii(deviceName, 24));
     configure(STATIONARY, SHOW);
@@ -671,7 +671,7 @@ function encoderMoved(e, control) {
         if (cc === Math.round(values[l.k] * 1.27)) return;
         if (!l.seen) {   // diagnostics: one line per encoder, in the Max window
             l.seen = true;
-            post("Mapper LC3: encoder " + (l.enc + 1) + " (CC " + (ENC_CC + l.enc) + ") -> knob " + (l.k + 1) + "\n");
+            post("LC3 Mapper: encoder " + (l.enc + 1) + " (CC " + (ENC_CC + l.enc) + ") -> knob " + (l.k + 1) + "\n");
         }
         // mapper.js sends the knob's value back later (through deferlow): remember every move
         // not yet sent back, so that those values are not taken for another change
@@ -696,7 +696,7 @@ function linkTouch(e) {
     var name = touchName(e);
     var control = idFrom(surface.call("get_control", name));
     if (!control) control = idFrom(surface.call("register_midi_control", name, TOUCH_STATUS, ENC_CC + e));
-    if (!control) { post("Mapper LC3: could not register touch " + (e + 1) + "\n"); return; }
+    if (!control) { post("LC3 Mapper: could not register touch " + (e + 1) + "\n"); return; }
     grab(name);
     if (touchObservers[control]) return;
     var api = new LiveAPI(touched(e), "id " + control);
@@ -713,7 +713,7 @@ function touched(e) {
         if (k < 0) return;
         if (!touchSeen) {
             touchSeen = true;
-            post("Mapper LC3: touch on encoder " + (e + 1) + " (CC " + (ENC_CC + e) + ", channel 15) -> knob " + (k + 1) + "\n");
+            post("LC3 Mapper: touch on encoder " + (e + 1) + " (CC " + (ENC_CC + e) + ", channel 15) -> knob " + (k + 1) + "\n");
         }
         configure(ENC_CC + e, SHOW);   // bring up its screen: name, targets, value
         outlet(0, "sel", k);
@@ -730,7 +730,7 @@ var shiftHeld = false;
 function linkShift() {
     var control = idFrom(surface.call("get_control", SHIFT_NAME));
     if (!control) control = idFrom(surface.call("register_midi_control", SHIFT_NAME, FEATURE, SHIFT_CC));
-    if (!control) { post("Mapper LC3: could not register Shift\n"); return; }
+    if (!control) { post("LC3 Mapper: could not register Shift\n"); return; }
     grab(SHIFT_NAME);
     shiftGrabbed = true;
     if (shiftObserver) return;
@@ -783,7 +783,7 @@ function buttonControl(p) {
 function linkButtons() {
     for (var p = 0; p < PRESETS; p++) {
         var control = buttonControl(p);
-        if (!control) { post("Mapper LC3: could not register button " + (p + 1) + "\n"); continue; }
+        if (!control) { post("LC3 Mapper: could not register button " + (p + 1) + "\n"); continue; }
         grab(buttonName(p));
         grabbedButtons.push(p);
         if (!btnObservers[control]) {
@@ -833,8 +833,8 @@ function showPage() {
     led(PAGE_DOWN_CC, editMode ? PAGE_ON : PAGE_DIM);
 }
 
-// Track < >: two colours only, the same whatever the Mapper: light blue (Pin A / Pin B),
-// deeper blue while Shift is held (Shift + Track < >: previous / next Mapper)
+// Track < >: two colours only, the same whatever the LC3 Mapper: light blue (Pin A / Pin B),
+// deeper blue while Shift is held (Shift + Track < >: previous / next LC3 Mapper)
 function showNav() {
     var c = shiftHeld ? NAV_SHIFT : NAV_DIM;
     led(TRACK_LEFT_CC, c);
@@ -851,7 +851,7 @@ function setEdit(on) {
     showButtons();
 }
 
-// Edit mode off, nothing redrawn (unlink: the next Mapper paints the LC3)
+// Edit mode off, nothing redrawn (unlink: the next LC3 Mapper paints the LC3)
 function leaveEdit() {
     editMode = false;
     editListen = -1;
@@ -920,12 +920,12 @@ function stopEditBlink() {
 // ---------------------------------------------------------------- follow the selection
 
 // Called from Live notifications (selection changed): Live does not allow changes from
-// there, so the work runs from Tasks, right away. Every Mapper unlinks if the track is not
-// its own. The one whose track it is links at once, unless another Mapper still holds the
+// there, so the work runs from Tasks, right away. Every LC3 Mapper unlinks if the track is not
+// its own. The one whose track it is links at once, unless another LC3 Mapper still holds the
 // LC3 or is still sending its release: their MIDI would mix (its "DAW off" after our "DAW
-// on"). The Mappers share that state through a Global (same Max, all devices).
+// on"). The LC3 Mappers share that state through a Global (same Max, all devices).
 var linkTries = 0;
-var wanted = false;               // handed the LC3 by another Mapper (Track buttons)
+var wanted = false;               // handed the LC3 by another LC3 Mapper (Track buttons)
 
 function evaluate() {
     if (!ready) return;
@@ -933,7 +933,7 @@ function evaluate() {
         if (!linked || isMine() || wanted) return;
         if (lockOn) return;                             // Lock: kept
         if (stickyOn && !selectedHasMapper()) return;   // Sticky: kept
-        unlink();                                    // the LC3 waits for the next Mapper
+        unlink();                                    // the LC3 waits for the next LC3 Mapper
     }), this);
     if (!linkTask) linkTask = new Task(safe(tryLink), this);
     unlinkTask.schedule(0);
@@ -955,7 +955,7 @@ function tryLink() {
         return;
     }
     if (linkTries >= MAX_TRIES)
-        post("Mapper LC3: the Mapper " + (g.owner || g.busyBy) + " did not release the LC3: taken anyway\n");
+        post("LC3 Mapper: the LC3 Mapper " + (g.owner || g.busyBy) + " did not release the LC3: taken anyway\n");
     link();
 }
 
@@ -986,13 +986,13 @@ function selectionChanged() {
     focusing = false;
     wanted = keep;
     if (ready && myTrackId && selectedTrackId() === myTrackId)
-        post("Mapper LC3: this track selected: " + (linked ? "already linked" : "linking") + "\n");
+        post("LC3 Mapper: this track selected: " + (linked ? "already linked" : "linking") + "\n");
     if (ready) evaluate();
 }
 
-// ---------------------------------------------------------------- Track buttons: other Mappers
+// ---------------------------------------------------------------- Track buttons: other LC3 Mappers
 
-// Every Mapper of the Set, by device id, in a Global (all Mappers see it)
+// Every LC3 Mapper of the Set, by device id, in a Global (all LC3 Mappers see it)
 function mapperIds() {
     var g = sharedState(), out = [];
     var ids = String(g.mappers || "").split(" ");
@@ -1033,7 +1033,7 @@ function compareKeys(a, b) {
     return a.length - b.length;
 }
 
-// The Mappers that still exist, in the Set's order (deleted ones are dropped)
+// The LC3 Mappers that still exist, in the Set's order (deleted ones are dropped)
 function orderedMappers() {
     var ids = mapperIds(), list = [];
     for (var i = 0; i < ids.length; i++) {
@@ -1048,7 +1048,7 @@ function orderedMappers() {
     return out;
 }
 
-// Is there a Mapper on the selected track?
+// Is there an LC3 Mapper on the selected track?
 function selectedHasMapper() {
     var sel = selectedTrackId(), ids = orderedMappers();
     for (var i = 0; i < ids.length; i++) if (trackOf(ids[i]) === sel) return true;
@@ -1083,7 +1083,7 @@ function auxName(code) {
 }
 
 
-// The control for a code, registered once on the surface, observed once by this Mapper
+// The control for a code, registered once on the surface, observed once by this LC3 Mapper
 function auxControl(code) {
     var name = auxName(code);
     var control = idFrom(surface.call("get_control", name));
@@ -1099,7 +1099,7 @@ function auxControl(code) {
     return control;
 }
 
-// Track < > and Page: grabbed (their presses go to this Mapper only)
+// Track < > and Page: grabbed (their presses go to this LC3 Mapper only)
 function linkAux() {
     var codes = [];
     for (var t = 0; t < TRACK_CHANNELS.length; t++) {
@@ -1124,7 +1124,7 @@ function auxPressed(code) {
         var dir = !onTrackCh ? 0 : cc === TRACK_RIGHT_CC ? 1 : cc === TRACK_LEFT_CC ? -1 : 0;
         var page = !onTrackCh ? 0 : cc === PAGE_UP_CC ? 1 : cc === PAGE_DOWN_CC ? -1 : 0;
         if (Number(args[1]) <= 0) return;                            // released
-        if (page > 0 && shiftHeld) {      // Shift + Page Up: show this Mapper in Live
+        if (page > 0 && shiftHeld) {      // Shift + Page Up: show this LC3 Mapper in Live
             if (!focusTask) focusTask = new Task(safe(focus), this);
             focusTask.schedule(0);
             return;
@@ -1133,7 +1133,7 @@ function auxPressed(code) {
         if (page < 0) { setEdit(!editMode); return; }
         if (!dir) return;
         // Live does not allow changes from a notification: hand over from a Task
-        if (!shiftHeld) {                // Track < / >: to the pinned Mapper (Pin A / Pin B)
+        if (!shiftHeld) {                // Track < / >: to the pinned LC3 Mapper (Pin A / Pin B)
             pinTo = dir < 0 ? 0 : 1;
             if (!pinTask) pinTask = new Task(safe(goPin), this);
             pinTask.schedule(0);
@@ -1150,14 +1150,14 @@ function navigate() {
     var ids = orderedMappers(), at = ids.indexOf(myDeviceId);
     var dir = navDir;
     navDir = 0;
-    if (ids.length < 2 || at < 0) { post("Mapper LC3: Shift + Track: no other Mapper in the Set\n"); return; }
+    if (ids.length < 2 || at < 0) { post("LC3 Mapper: Shift + Track: no other LC3 Mapper in the Set\n"); return; }
     var next = ids[(at + dir + ids.length) % ids.length];
-    post("Mapper LC3: Shift + Track " + (dir > 0 ? ">" : "<") + ": LC3 handed to the Mapper " + next + "\n");
+    post("LC3 Mapper: Shift + Track " + (dir > 0 ? ">" : "<") + ": LC3 handed to the LC3 Mapper " + next + "\n");
     handOver(next);
 }
 
-// Shift + Page Up: Live shows the Mapper that has the LC3: its track selected, the device
-// selected and the device view open. The LC3 stays on it (even if not the track's first Mapper).
+// Shift + Page Up: Live shows the LC3 Mapper that has the LC3: its track selected, the device
+// selected and the device view open. The LC3 stays on it (even if not the track's first LC3 Mapper).
 var focusTask = null;
 var focusing = false;
 
@@ -1169,20 +1169,20 @@ function focus() {
     else focusing = false;                   // no selection change to come
     view.call("select_device", "id", myDeviceId);
     new LiveAPI("live_app view").call("show_view", "Detail/DeviceChain");
-    post("Mapper LC3: Shift + Page Up: this Mapper shown in Live\n");
+    post("LC3 Mapper: Shift + Page Up: this LC3 Mapper shown in Live\n");
 }
 
 function pinText(i) { return i ? "Pin B" : "Pin A"; }
 
-// Track < / >: to the Mapper pinned there; already there, it stays
+// Track < / >: to the LC3 Mapper pinned there; already there, it stays
 function goPin() {
     var i = pinTo;
     pinTo = -1;
     if (!linked || i < 0) return;
     var target = pinId(i);
-    if (!target) { post("Mapper LC3: Track: no Mapper is " + pinText(i) + " in this Set (Mapper Settings)\n"); return; }
-    if (target === myDeviceId) { post("Mapper LC3: Track: already on " + pinText(i) + "\n"); return; }
-    post("Mapper LC3: Track: LC3 handed to " + pinText(i) + " (Mapper " + target + ")\n");
+    if (!target) { post("LC3 Mapper: Track: no LC3 Mapper is " + pinText(i) + " in this Set (LC3 Mapper Settings)\n"); return; }
+    if (target === myDeviceId) { post("LC3 Mapper: Track: already on " + pinText(i) + "\n"); return; }
+    post("LC3 Mapper: Track: LC3 handed to " + pinText(i) + " (LC3 Mapper " + target + ")\n");
     handOver(target);
 }
 
@@ -1198,9 +1198,9 @@ function handOver(next) {
 }
 
 // ---------------------------------------------------------------- settings (shared)
-// Pin A and Pin B: one Mapper of the Set each, the ones Track < / > go to. Sticky is
-// the LC3's: the same for every Mapper. All in the Global (pin0, pin1, sticky); each
-// Mapper's poll tells its mapper.js what another Mapper changed (mapper.js saves it).
+// Pin A and Pin B: one LC3 Mapper of the Set each, the ones Track < / > go to. Sticky is
+// the LC3's: the same for every LC3 Mapper. All in the Global (pin0, pin1, sticky); each
+// LC3 Mapper's poll tells its mapper.js what another LC3 Mapper changed (mapper.js saves it).
 
 var pendingSettings = null;
 var settingsReady = false;
@@ -1219,7 +1219,7 @@ function settings(p0, p1, st) {
     if (ready) applySettings();
 }
 
-// The first Mapper of the Set to load gives Sticky, the others adopt it. Two Mappers saved
+// The first LC3 Mapper of the Set to load gives Sticky, the others adopt it. Two LC3 Mappers saved
 // with the same pin (a copy): the first to load keeps it.
 function applySettings() {
     var s = pendingSettings;
@@ -1240,7 +1240,7 @@ function applySettings() {
     syncSettings(g);
 }
 
-// What the Global says and this Mapper's device does not show yet
+// What the Global says and this LC3 Mapper's device does not show yet
 function syncSettings(g) {
     if (!settingsReady) return;
     for (var i = 0; i < 2; i++) {
@@ -1270,11 +1270,11 @@ function setLock(on) {
     sharedState().lock = lockOn ? 1 : 0;
     showPage();
     showLinked();
-    post("Mapper LC3: " + (lockOn ? "locked on this Mapper" : "unlocked: follows the selection") + "\n");
+    post("LC3 Mapper: " + (lockOn ? "locked on this LC3 Mapper" : "unlocked: follows the selection") + "\n");
     if (!lockOn) evaluate();
 }
 
-// Another Mapper locked or unlocked the LC3: unlocked, the selection counts again
+// Another LC3 Mapper locked or unlocked the LC3: unlocked, the selection counts again
 function syncLock(g) {
     var l = !!g.lock;
     if (l === lockOn) return;
@@ -1293,14 +1293,14 @@ function sticky(v) {
 
 var startTask = null;
 
-// Nobody has the LC3 and the selected track has no Mapper: to the Pin A Mapper, else the
-// Pin B one, else the first Mapper of the Set
+// Nobody has the LC3 and the selected track has no LC3 Mapper: to the Pin An LC3 Mapper, else the
+// Pin B one, else the first LC3 Mapper of the Set
 function startup() {
     var g = sharedState();
     if (linked || g.owner || wanted || selectedHasMapper()) return;
     var p0 = pinId(0), p1 = pinId(1), target = p0 || p1 || orderedMappers()[0];
     if (target !== myDeviceId) return;
-    post("Mapper LC3: the LC3 goes to " + (p0 ? "Pin A" : p1 ? "Pin B" : "the first Mapper of the Set") + "\n");
+    post("LC3 Mapper: the LC3 goes to " + (p0 ? "Pin A" : p1 ? "Pin B" : "the first LC3 Mapper of the Set") + "\n");
     wanted = true;
     linkTries = 0;
     if (!linkTask) linkTask = new Task(safe(tryLink), this);
@@ -1314,7 +1314,7 @@ var giveBackTask = null;
 function giveBack() {
     var g = sharedState();
     if (linked || !handedTo || g.owner || g.handTo !== handedTo) { handedTo = 0; return; }
-    post("Mapper LC3: the Mapper " + handedTo + " did not take the LC3: taken back\n");
+    post("LC3 Mapper: the LC3 Mapper " + handedTo + " did not take the LC3: taken back\n");
     handedTo = 0;
     g.handTo = 0;
     wanted = true;
@@ -1326,7 +1326,7 @@ var pollTask = null;
 
 var regrabSeen = 0;
 
-// The controls this Mapper uses while linked
+// The controls this LC3 Mapper uses while linked
 function ownedNames() {
     var out = [], i;
     for (i = 0; i < links.length; i++) out.push(controlName(links[i].enc), touchName(links[i].enc));
@@ -1348,12 +1348,12 @@ function poll() {
     syncLock(g);
 }
 
-// Another Mapper hands the LC3 to the one with this id
+// Another LC3 Mapper hands the LC3 to the one with this id
 function takeover(id) {
     if (!ready || Number(id) !== myDeviceId || linked) return;
     var g = sharedState();
     if (g.handTo === myDeviceId) g.handTo = 0;
-    post("Mapper LC3: taking the LC3 (handed over)\n");
+    post("LC3 Mapper: taking the LC3 (handed over)\n");
     wanted = true;
     linkTries = 0;
     if (!linkTask) linkTask = new Task(safe(tryLink), this);

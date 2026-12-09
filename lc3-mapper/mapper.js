@@ -1,5 +1,5 @@
-// Mapper — mapping logic for up to 16 knobs x 4 targets, 8 presets, and the device layout.
-// Embedded in Mapper.amxd by build.py ([v8 @embed 1]); keep it ES5-compatible.
+// LC3 Mapper — mapping logic for up to 16 knobs x 4 targets, 8 presets, and the device layout.
+// Embedded in LC3 Mapper.amxd by build.py ([v8 @embed 1]); keep it ES5-compatible.
 //
 // Inlet messages (all from the patch):
 //   bang                 live.thisdevice: Live API ready (also after preset load / device save)
@@ -26,7 +26,7 @@
 //   (sel k also comes from launchcontrol.js: an encoder touched)
 //   gear v               ⚙ button: open / close the Settings (in place of the knobs and the card)
 //   pin i v / stickymode v Settings toggles: Pin A (i 0), Pin B (i 1), Sticky (Launch Control 3)
-//   setpin i v, setsticky v launchcontrol.js: settings changed by another Mapper
+//   setpin i v, setsticky v launchcontrol.js: settings changed by another LC3 Mapper
 //
 // Outlets:
 //   0: "r value"     r = remote index (k*4+s), value 0..1  -> live.remote~ left inlet (@normalized 1)
@@ -130,7 +130,7 @@ var LAYOUT = {
         // help card, right of the Settings card: what each LC3 control does (build.py HELP)
         help_card: [276, 6, 330, 156],
         help_title: [286, 12, 310, 14],
-        help_version: [286, 148, 310, 12],     // "Mapper 1.1, by MAIIRE" (build.py VERSION)
+        help_version: [286, 148, 310, 12],     // "LC3 Mapper 1.1, by MAIIRE" (build.py VERSION)
         help_key_0: [286, 30, 98, 12], help_text_0: [384, 30, 216, 12],
         help_key_1: [286, 43, 98, 12], help_text_1: [384, 43, 216, 12],
         help_key_2: [286, 56, 98, 12], help_text_2: [384, 56, 216, 12],
@@ -207,8 +207,8 @@ var currentPreset = -1;
 var storeMode = false;
 for (var p = 0; p < PRESETS; p++) presets[p] = null;
 
-// Settings (Launch Control 3). Pin A and Pin B are this Mapper's (one Mapper each per Set:
-// Track < / > go to it); Sticky is the LC3's, shared by all the Mappers of the Set
+// Settings (Launch Control 3). Pin A and Pin B are this LC3 Mapper's (one LC3 Mapper each per Set:
+// Track < / > go to it); Sticky is the LC3's, shared by all the LC3 Mappers of the Set
 // (launchcontrol.js keeps them in step). All saved with the Set.
 var settingsOpen = false;
 var pins = [false, false];
@@ -573,9 +573,9 @@ function checkBanks() {
             }
             parts.push(name + " [" + names.join(", ") + "]");
         }
-        if (n !== banksMade) post("Mapper Push: Live sees " + n + " banks: " + parts.join("; ") + "\n");
+        if (n !== banksMade) post("LC3 Mapper Push: Live sees " + n + " banks: " + parts.join("; ") + "\n");
     } catch (e) {
-        post("Mapper Push: could not read the banks: " + e + "\n");
+        post("LC3 Mapper Push: could not read the banks: " + e + "\n");
     }
 }
 
@@ -739,7 +739,7 @@ function resetall() {
     refreshKnobColors();
     refreshPresets();
     notifyclients();
-    post("Mapper: all knobs reset\n");
+    post("LC3 Mapper: all knobs reset\n");
 }
 
 // ---------------------------------------------------------------- LC3 edit mode
@@ -826,7 +826,7 @@ function picked() {
         return;
     }
     if (isOwnParam(api)) {
-        refuse(s, "Can't map the Mapper itself");
+        refuse(s, "Can't map the LC3 Mapper itself");
         return;
     }
     var other = findMapping(id);
@@ -963,7 +963,7 @@ function unit(v, def) { return typeof v === "number" && v === v ? Math.max(0, Ma
 function applyState(str) {
     var data;
     try { data = JSON.parse(str); } catch (e) { data = null; }
-    if (!data || typeof data !== "object") { post("Mapper: bad saved state\n"); return; }
+    if (!data || typeof data !== "object") { post("LC3 Mapper: bad saved state\n"); return; }
     if (data.t === undefined) data = { t: data, p: [] };          // format before presets (a list)
     for (var p = 0; p < PRESETS; p++) presets[p] = (data.p && data.p[p]) ? data.p[p] : null;
     for (var k = 0; k < MAX_KNOBS; k++) names[k] = (data.n && data.n[k]) ? String(data.n[k]) : "";
@@ -972,7 +972,7 @@ function applyState(str) {
         var ci = data.col ? data.col[k] : undefined;
         colors[k] = (typeof ci === "number" && ci >= 0 && ci < PALETTE.length) ? ci : DEFAULT_COLOR;
     }
-    var pd = data.pin || [data.m, 0];                // m: Main Mapper, before the pins
+    var pd = data.pin || [data.m, 0];                // m: Main LC3 Mapper, before the pins
     pins[0] = pd[0] === 1;
     pins[1] = pd[1] === 1;
     sticky = data.st !== 0;
