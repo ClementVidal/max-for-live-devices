@@ -92,6 +92,8 @@ m.bang();
 assert.strictEqual(out.length, 64, "64 id messages at init");
 assert.ok(out.every(function (o) { return o[1] === "id" && o[2] === 0; }));
 assert.strictEqual(uiState["knob_8.hidden"], 1);
+assert.strictEqual(uiState["bar_8.hidden"], 1, "colour bars hidden with their knob");
+assert.strictEqual(uiState["bar_7.hidden"], 0);
 assert.strictEqual(uiState["knob_7.hidden"], 0);
 assert.strictEqual(widths[widths.length - 1], 108 + 4 * 60 + 6 + 270 + 6, "width for 8 knobs (4 columns)");
 assert.strictEqual(uiState["edit_title"], "KNOB 1");
@@ -328,6 +330,8 @@ var cardTop = vm.runInContext("layoutFor(knobCount)", sandbox);
     assert.ok(r[1] + r[3] <= 36, n + " above the palette");
 });
 assert.strictEqual(uiState["knob_3.activedialcolor"], [0x10 / 255, 0xA4 / 255, 0xEE / 255, 1].join(" "));
+assert.strictEqual(uiState["bar_3.bgfillcolor"], uiState["knob_3.activedialcolor"], "colour bar under the dial");
+assert.strictEqual(uiState["bar_3.bgcolor"], uiState["knob_3.activedialcolor"]);
 assert.deepStrictEqual(lc3.filter(function (o) { return o[0] === "knobcolor" && o[1] === 3; }).pop(),
     ["knobcolor", 3, 8, 82, 119], "colour sent to the LC3 in 0-127");
 assert.deepStrictEqual(JSON.parse(m.getvalueof()).col.slice(0, 4), [15, 15, 15, 9], "saved with the Set");
@@ -360,7 +364,7 @@ JSON.parse(json).patcher.boxes.forEach(function (b) {
 });
 var expected = vm.runInContext("layoutFor(8)", sandbox);
 Object.keys(expected).forEach(function (name) {
-    if (/^(knob|sel)_(\d+)$/.test(name) && Number(name.split("_")[1]) >= 8) return;  // hidden
+    if (/^(knob|sel|bar)_(\d+)$/.test(name) && Number(name.split("_")[1]) >= 8) return;  // hidden
     assert.deepStrictEqual(built[name], Array.prototype.slice.call(expected[name]), "layout of " + name);
 });
 

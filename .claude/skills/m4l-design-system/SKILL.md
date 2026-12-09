@@ -82,8 +82,8 @@ All numbers are presentation pixels. Live's device height is fixed: keep everyth
   (y 8, h 18), then sections, each a label (h 12) with its controls 14 px below and 12 px of
   space before the next label.
 - **Main area** starts at x 108 (sidebar + 8).
-- **Control grid** (knobs): cell 60 × 78; dial 44 × 46 at (8, 0) in the cell, name 56 × 16 at
-  (2, 49). Always **2 rows**; columns = count / 2.
+- **Control grid** (knobs): cell 60 × 78; dial 44 × 46 at (8, 0) in the cell, colour bar 36 × 3 at (12, 49),
+  name 56 × 16 at (2, 55). Always **2 rows**; columns = count / 2.
 - **Card**: 6 px after the grid, width 270, y 6..162, `CARD`, rounded 6. Card title at (10, 12),
   then a full-width field at (10, 28, 250 × 20), column headers at y 54, rows from y 70, one row
   every 22 px (controls h 18).
@@ -121,6 +121,11 @@ Attribute sets as in `mapper/build.py` `STYLE`. Every control also gets `present
 arc `dialcolor`/`activedialcolor` `ACCENT`, track `fgdialcolor`/`activefgdialcolor` `SURF`,
 needle `TEXT`, `bordercolor NONE`, `focusbordercolor ACCENT`. The name is a separate control
 below (not `showname`), so it can be renamed and clicked.
+
+**Colour bar (`panel`, under a dial)**: the item's colour as a small bar between the dial and
+its name, as on Push: 36 × 3 at (12, 49) in a 60 × 78 cell (dial at (8, 0) 44 × 46, name moved
+to (2, 55) 56 × 16), rounded 1.5, `border 0`, `background 0`, nothing behind or over it.
+`bgcolor` and `bgfillcolor` set from JS with the item's colour; hidden with its dial.
 
 **Item name / selectable label (`live.text`, mode 1)**: transparent off, `ACCENT_BG` on;
 text `DIM` (or `TEXT` when the item is in use, set from JS), `ACCENT` when selected
@@ -221,3 +226,5 @@ This is the single source of truth for how devices look. When you build or chang
   #151619 in a screenshot): Max draws the first box of the file in front. Boxes are now
   reversed at build, and the palette takes the place of the card's controls (2 × 8, 26 px)
   instead of covering them. Not yet checked in Live.
+- 2026-12-09, **Mapper**: colour bar under each dial (component "Colour bar"), the knob's
+  colour, as on Push. Not yet checked in Live.

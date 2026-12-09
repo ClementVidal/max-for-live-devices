@@ -39,7 +39,8 @@ En survolant n'importe quel contrôle, l'Info View de Live (en bas à gauche) ex
   défaut). Un clic affiche, à la place des emplacements de la carte, les 16 couleurs (palette des
   clips de Live, 2 rangées de 8) ; un clic sur une couleur l'attribue au knob et ré-affiche les
   emplacements. La couleur colore l'arc du
-  knob, le titre, et la LED de son encodeur sur le Launch Control 3. Sauvée avec le Set.
+  knob, la barre sous le knob (comme sur Push), le titre, et la LED de son encodeur sur le
+  Launch Control 3. Sauvée avec le Set.
 - **Map** : l'activer, puis cliquer un paramètre dans Live. La ligne affiche
   `Device › Paramètre` (ou `Piste › Send A` pour le mixer). `—` = emplacement libre.
 - **Min / Max** : valeur de la cible quand le knob est à 0 % / 100 %. Min > Max inverse le sens.

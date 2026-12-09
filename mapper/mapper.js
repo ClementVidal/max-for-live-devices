@@ -78,7 +78,8 @@ var LAYOUT = {
     gridX: 108, gridY: 8,      // knob grid origin
     cellW: 60, cellH: 78,      // one knob: dial + name button
     dial: [8, 0, 44, 46],      // in a cell
-    name: [2, 49, 56, 16],     // in a cell
+    name: [2, 55, 56, 16],     // in a cell
+    bar: [12, 49, 36, 3],      // in a cell: the knob's colour, between dial and name (as on Push)
     cardGap: 6, cardW: 270, margin: 6,
     // editor card objects, x relative to the card's left edge
     editor: {
@@ -116,6 +117,7 @@ function layoutFor(n) {
         var x = L.gridX + col * L.cellW, y = L.gridY + row * L.cellH;
         r["knob_" + k] = [x + L.dial[0], y + L.dial[1], L.dial[2], L.dial[3]];
         r["sel_" + k] = [x + L.name[0], y + L.name[1], L.name[2], L.name[3]];
+        r["bar_" + k] = [x + L.bar[0], y + L.bar[1], L.bar[2], L.bar[3]];
     }
     var cx = cardX(n);
     for (var e in L.editor) {
@@ -339,6 +341,8 @@ function refreshKnobColors() {
         var c = paletteRGB(colors[k]);
         uiAttr("knob_" + k, "activedialcolor", c);
         uiAttr("knob_" + k, "dialcolor", c);
+        uiAttr("bar_" + k, "bgcolor", c);       // the colour bar under the dial (a panel)
+        uiAttr("bar_" + k, "bgfillcolor", c);
         outlet(4, "knobcolor", k, Math.round(c[0] * 127), Math.round(c[1] * 127), Math.round(c[2] * 127));
     }
 }
@@ -377,9 +381,10 @@ function applyLayout() {
     }
     for (var k = 0; k < MAX_KNOBS; k++) {
         var hide = k >= knobCount ? 1 : 0;
-        var d = ui("knob_" + k), b = ui("sel_" + k);
+        var d = ui("knob_" + k), b = ui("sel_" + k), bar = ui("bar_" + k);
         if (d) d.hidden = hide;
         if (b) b.hidden = hide;
+        if (bar) bar.hidden = hide;
     }
     // Live does not save the width set this way: sent again at every init.
     outlet(3, "setwidth", deviceWidth(knobCount));

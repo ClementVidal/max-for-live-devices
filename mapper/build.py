@@ -43,7 +43,8 @@ def hex_rgba(h):
 
 # ---------------------------------------------------------------- layout (= mapper.js LAYOUT)
 GRID_X, GRID_Y, CELL_W, CELL_H = 108, 8, 60, 78
-DIAL, NAME = [8, 0, 44, 46], [2, 49, 56, 16]
+DIAL, NAME = [8, 0, 44, 46], [2, 55, 56, 16]
+BAR = [12, 49, 36, 3]          # the knob's colour, between the dial and its name (as on Push)
 CARD_GAP, CARD_W, MARGIN = 6, 270, 6
 EDITOR = {
     "editor_card": [0, 6, 270, 156],
@@ -82,6 +83,7 @@ def layout_for(n):
         x, y = GRID_X + col * CELL_W, GRID_Y + row * CELL_H
         rects[f"knob_{k}"] = [x + DIAL[0], y + DIAL[1], DIAL[2], DIAL[3]]
         rects[f"sel_{k}"] = [x + NAME[0], y + NAME[1], NAME[2], NAME[3]]
+        rects[f"bar_{k}"] = [x + BAR[0], y + BAR[1], BAR[2], BAR[3]]
     cx = card_x(n)
     for name, (x, y, w, h) in EDITOR.items():
         rects[name] = [cx + x, y, w, h]
@@ -261,6 +263,11 @@ for k in range(MAX_KNOBS):
                                   "Click its name below to edit them."))
     dial.parameter(f"Knob {k + 1}", 0, 100, initial=0, unit="percent")
     to_mapper(dial, f"knob {k}", 20 + k * 110, 200)
+
+    grey = hex_rgba(PALETTE[15])   # default colour; mapper.js sets the knob's
+    ui("panel", None, varname=f"bar_{k}", raw=dict(
+        bgcolor=grey, bgfillcolor={"type": "color", "color": grey}, border=0, bordercolor=NONE,
+        rounded=1.5, hidden=hidden))
 
     name = ui("live.text", None, varname=f"sel_{k}", style="name",
               raw=dict(mode=1, text=f"Knob {k + 1}", texton=f"Knob {k + 1}", hidden=hidden,
