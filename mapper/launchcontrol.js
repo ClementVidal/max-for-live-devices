@@ -38,8 +38,7 @@
 //     to that track's Mapper again (or releases it; with Sticky on, a track without a
 //     Mapper leaves the LC3 where it is).
 //   - Function (CC 31 on channel 7, found in Live) hands the LC3 to the Main Mapper (one per
-//     Set). Every other button of channels 1 and 7 is reported in the Max window, to find
-//     the numbers of the ones not in Novation's guide.
+//     Set).
 //   - at Set open, if the selected track has no Mapper, the LC3 goes to the Main Mapper,
 //     else to the first Mapper of the Set.
 //
@@ -84,9 +83,8 @@ var TOUCH_STATUS = 0xBE;         // Control Change, channel 15
 var TOUCH_EVENTS = 0x47;         // feature control: touch events on/off
 var SHIFT_CC = 0x3F;             // feature control: Shift
 var PRESETS = 8;
-// Track < > buttons, CC on channel 1. Not in Novation's guide (the controls map is a picture
-// without these numbers): the numbers of Novation's other DAW-mode controllers, to be
-// checked. Presses of nearby CCs are reported in the Max window to find the right ones.
+// Track < > buttons: not in Novation's guide (the controls map is a picture without these
+// numbers): the numbers of Novation's other DAW-mode controllers, to be checked.
 var TRACK_LEFT_CC = 103, TRACK_RIGHT_CC = 102;
 var FUNCTION_CODE = 6 * 128 + 31; // Function: CC 31 on channel 7 (found in Live)
 var NAV_LED = [40, 40, 44];      // Track buttons: dim white when there is another Mapper
@@ -96,13 +94,11 @@ var POLL_MS = 100;               // each Mapper also looks for a hand-over in th
 var GIVE_BACK_MS = 1000;         // nobody took the LC3 by then: the Mapper that gave it takes it back
 var START_MS = 600;              // after load, the other Mappers of the Set have registered
 var HAND_DAW_MS = 3000;          // DAW mode left on by a hand-over is trusted this long
-// Reported in the Max window when pressed (listened to, not grabbed): every button of
-// channels 1 and 7 (Shift and Function are there), except the ones used and the feature
-// controls the LC3 reports
-var LISTEN_CHANNELS = [0, 6];
-var LISTEN_SKIP = { 0: [37, 38, 39, 40, 41, 42, 43, 44],
-                    6: [0x1E, SHIFT_CC, ROW_RELATIVE[0], TOUCH_EVENTS, ROW_RELATIVE[1]] };
-var LISTEN_MS = 400;             // set up after the first paint (240 controls)
+// Track < >: the same CCs taken on channel 1 and on channel 16 (Novation's DAW-mode
+// controllers put them there, with the encoders; nothing came on channel 1 in Live).
+// Registering every button of a channel to find numbers broke the link in Live (channel 7
+// holds the LC3's settings): only these few controls are registered.
+var TRACK_CHANNELS = [0, 15];
 // LED colours, RGB 0-127
 var GREY = [85, 85, 85];         // knob colour until mapper.js sends one (default grey)
 var ORANGE = [127, 84, 16];      // current preset (the device's accent)
@@ -341,8 +337,6 @@ function link() {
     linkButtons();
     linkShift();
     linkAux();
-    if (!listenTask) listenTask = new Task(safe(listenAll), this);
-    listenTask.schedule(LISTEN_MS);
     post("Mapper LC3: linked " + links.length + " knobs to encoder CCs " + ccs.join(" ") +
          " (channel 16), presets to button CCs 37-44 (channel 1)\n");
     trackName = String(new LiveAPI("id " + myTrackId).get("name"));
@@ -811,8 +805,6 @@ function trackOf(id) {
 var auxObservers = {};            // control id -> LiveAPI
 var auxGrabbed = [];              // control names
 var auxArming = false;            // observers report the current value when made: not a press
-var listened = {};                // code -> true: observed (made once, kept)
-var listenTask = null;
 var navTask = null;
 var navDir = 0;
 var mainTask = null;
@@ -839,13 +831,15 @@ function auxControl(code) {
         auxObservers[control] = api;
         auxArming = false;
     }
-    listened[code] = true;
     return control;
 }
 
 // Track < > and Function: grabbed (their presses go to this Mapper only)
 function linkAux() {
-    var codes = [TRACK_LEFT_CC, TRACK_RIGHT_CC, FUNCTION_CODE];
+    var codes = [FUNCTION_CODE];
+    for (var t = 0; t < TRACK_CHANNELS.length; t++)
+        codes.push(TRACK_CHANNELS[t] * 128 + TRACK_LEFT_CC, TRACK_CHANNELS[t] * 128 + TRACK_RIGHT_CC);
+    for (var cc = 104; cc <= 107; cc++) codes.push(15 * 128 + cc);   // Page? reported only
     for (var i = 0; i < codes.length; i++) {
         if (!auxControl(codes[i])) continue;
         surface.call("grab_control", auxName(codes[i]));
@@ -853,17 +847,6 @@ function linkAux() {
     }
 }
 
-// The other buttons: observed only, so that a press shows its number in the Max window
-function listenAll() {
-    if (!linked || !surface) return;
-    for (var c = 0; c < LISTEN_CHANNELS.length; c++) {
-        var ch = LISTEN_CHANNELS[c];
-        for (var cc = 0; cc < 128; cc++) {
-            var code = ch * 128 + cc;
-            if (!listened[code] && LISTEN_SKIP[ch].indexOf(cc) < 0) auxControl(code);
-        }
-    }
-}
 
 function releaseAux() {
     for (var i = 0; i < auxGrabbed.length; i++) surface.call("release_control", auxGrabbed[i]);
@@ -881,7 +864,7 @@ function auxPressed(code) {
             return;
         }
         var cc = code & 0x7F;
-        var dir = code >> 7 ? 0 : cc === TRACK_RIGHT_CC ? 1 : cc === TRACK_LEFT_CC ? -1 : 0;
+        var dir = TRACK_CHANNELS.indexOf(code >> 7) < 0 ? 0 : cc === TRACK_RIGHT_CC ? 1 : cc === TRACK_LEFT_CC ? -1 : 0;
         post("Mapper LC3: button " + codeText(code) +
              (dir ? " = Track " + (dir > 0 ? ">" : "<") : ", not used") + "\n");
         if (!dir) return;

@@ -78,9 +78,8 @@ le contrôleur. Pendant le lien :
   des pistes, puis des retours et du master), sans changer la piste sélectionnée dans Live.
   Leurs LEDs s'allument quand il y a un autre Mapper. Sélectionner une piste dans Live rend
   le LC3 au Mapper de cette piste (ou le relâche s'il n'y en a pas). Les numéros de CC de ces
-  boutons ne sont pas dans le guide Novation : ceux utilisés (102 / 103, canal 1) sont à
-  vérifier ; la fenêtre Max indique le CC (et le canal) de chaque bouton pressé des canaux
-  1 et 7.
+  boutons ne sont pas dans le guide Novation : ceux utilisés (102 / 103, canaux 1 et
+  16) sont à vérifier ; la fenêtre Max indique chaque appui reçu.
 - le bouton **Function** passe le LC3 au **Mapper Main** (rien s'il y est déjà). Son CC
   n'est pas dans le guide : CC 31 canal 7, trouvé dans Live.
 

@@ -425,9 +425,6 @@ pressCC(103, 127); runTasks();
 assert.deepStrictEqual(sent, [["mapper_lc3_handover", "takeover", 62]], "Track <: previous one");
 m.takeover(30); runTasks();
 pressCC(103, 0); runTasks();
-pressCC(105, 127);
-assert.ok(posts.some(function (t) { return /button CC 105 \(channel 1\), not used/.test(t); }),
-    "other buttons are reported, to find the Track buttons' numbers if they differ");
 // handed the LC3, it keeps it until the selection changes in Live
 m.bang(); runTasks();
 assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 16, "kept");
@@ -469,12 +466,21 @@ assert.strictEqual(shared.main, 30, "made Main here: taken from the other one");
 // Function: CC 31 on channel 7, grabbed; the other buttons of channels 1 and 7 reported
 assert.strictEqual(registered["Mapper_Ch7_CC31"].status, 0xB6);
 assert.ok(grabbed["Mapper_Ch7_CC31"], "Function grabbed");
-assert.ok(registered["Mapper_Ch7_CC29"] && !grabbed["Mapper_Ch7_CC29"], "others listened to, not grabbed");
-assert.ok(!registered["Mapper_Ch7_CC63"], "not Shift (3Fh): it has its own control");
-notifyControl("Mapper_Ch7_CC29", 127);
-assert.ok(posts.some(function (t) { return /button CC 29 \(channel 7\), not used/.test(t); }),
-    "a press shows its number in the Max window");
-notifyControl("Mapper_Ch7_CC29", 0);
+assert.ok(!registered["Mapper_Ch7_CC29"], "no other channel 7 control registered: that broke the link in Live");
+assert.strictEqual(Object.keys(registered).filter(function (n) { return /^Mapper_Ch7_/.test(n); }).length, 1);
+assert.ok(grabbed["Mapper_Ch16_CC102"] && grabbed["Mapper_Ch16_CC103"], "Track < > also on channel 16");
+assert.ok(!registered["Mapper_Ch16_CC13"], "not the encoders");
+notifyControl("Mapper_Ch16_CC106", 127);
+assert.ok(posts.some(function (t) { return /button CC 106 \(channel 16\), not used/.test(t); }),
+    "CC 104-107 on channel 16 reported (Page?)");
+notifyControl("Mapper_Ch16_CC106", 0);
+sent = [];
+notifyControl("Mapper_Ch16_CC102", 127); runTasks();
+assert.ok(posts.some(function (t) { return /button CC 102 \(channel 16\) = Track >/.test(t); }));
+assert.deepStrictEqual(sent, [["mapper_lc3_handover", "takeover", 60]], "Track > on channel 16: next Mapper");
+notifyControl("Mapper_Ch16_CC102", 0);
+shared.owner = 0; shared.handTo = 0; m.takeover(30); runTasks();
+assert.ok(linkedNow());
 // Function on the Main Mapper: stays
 sent = [];
 notifyControl("Mapper_Ch7_CC31", 0); notifyControl("Mapper_Ch7_CC31", 127); runTasks();
