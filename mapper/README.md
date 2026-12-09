@@ -74,19 +74,20 @@ Live > Settings > Link, Tempo & MIDI :
 ### Quel Mapper a le LC3
 
 - Le Mapper de la **piste sélectionnée** (le premier, s'il y en a plusieurs sur la piste).
-- **Track < >** : le Mapper précédent / suivant du Set (ordre des pistes, puis retours,
-  master), sans changer la piste sélectionnée.
-- **Shift + Track <** : le Mapper **Pin A** ; **Shift + Track >** : le Mapper **Pin B**.
+- **Track <** : le Mapper **Pin A** ; **Track >** : le Mapper **Pin B**.
+- **Shift + Track < >** : le Mapper précédent / suivant du Set (ordre des pistes, puis
+  retours, master), sans changer la piste sélectionnée.
 - Sélectionner une piste dans Live rend le LC3 au Mapper de cette piste. Piste sans Mapper :
   voir **Sticky**.
-- **Page Up (Lock)** : le LC3 reste sur ce Mapper, quelle que soit la piste sélectionnée.
+- **Page Up (Lock)** : le LC3 reste sur ce Mapper, quelle que soit la piste sélectionnée. Le
+  device affiche alors `LC3: locked` (en bas à gauche) au lieu de `LC3: linked`.
   Track < > et Shift + Track le déplacent encore (le Lock suit). Page Up à nouveau : il suit
   de nouveau la sélection.
 - **Shift + Page Up** : Live montre le Mapper qui a le LC3 (sa piste et le device
   sélectionnés). Le LC3 y reste.
 
-**Pin A / Pin B** : deux raccourcis. On épingle un Mapper (Settings ⚙), puis Shift + Track <
-(Pin A) ou Shift + Track > (Pin B) y saute depuis n'importe où. Un Pin A et un Pin B par Set.
+**Pin A / Pin B** : deux raccourcis. On épingle un Mapper (Settings ⚙), puis Track < (Pin A)
+ou Track > (Pin B) y saute depuis n'importe où. Un Pin A et un Pin B par Set.
 
 **Sticky** (activé par défaut) : sélectionner une piste sans Mapper laisse le LC3 sur le
 dernier Mapper. Désactivé : le LC3 est relâché (mode normal du LC3 après 1,5 s). Un seul
@@ -103,8 +104,8 @@ réglage pour tout le Set.
 - **8 boutons du bas** : rappellent les presets 1 à 8 (orange = courant, gris = enregistré,
   éteint = vide ; avec Store activé, ils enregistrent). **Shift maintenu** : ils clignotent en
   rouge, et un bouton enregistre les knobs dans son preset.
-- **Track < >** : bleu clair ; bleu plus profond tant que Shift est maintenu (Shift + Track :
-  Pin A / Pin B). Toujours les mêmes, quel que soit le Mapper.
+- **Track < >** : bleu clair (Pin A / Pin B) ; bleu plus profond tant que Shift est maintenu
+  (Mapper précédent / suivant). Toujours les mêmes, quel que soit le Mapper.
 - **Page Up** : Lock. Vert faible, vert vif quand verrouillé.
 - **Page Down** : mode édition. Orange faible, vif en mode édition.
 - **Mode** et **Function** ne sont pas utilisés : le LC3 s'en sert lui-même (Mode + Function

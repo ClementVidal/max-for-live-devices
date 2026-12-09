@@ -395,7 +395,7 @@ assert.ok(!(shared.busyUntil > Date.now() && shared.busyBy !== 30));
 selected = 10; observers[0].notify(); runTasks();
 assert.strictEqual(linkedCount(), 16, "back at once after its own release");
 
-// ---- Track < >: hand the LC3 to the other Mappers of the Set, Live's selection unchanged
+// ---- Shift + Track < >: hand the LC3 to the other Mappers of the Set, Live's selection unchanged
 assert.strictEqual(shared.mappers, "30", "each Mapper registers itself for the others");
 assert.strictEqual(registered["Mapper_Button_CC103"].cc, 103, "Track < (assumed CC 103, channel 1)");
 assert.strictEqual(registered["Mapper_Button_CC102"].status, 0xB0);
@@ -406,11 +406,12 @@ live[62] = { type: "MaxDevice", name: "Mapper", parent: 0, path: "live_set track
 shared.mappers = "30 61 60 62 77";   // 77: deleted since
 midi = []; sent = [];
 function pressCC(cc, v) { notifyControl("Mapper_Button_CC" + cc, v); }
-pressCC(102, 127);
+function shiftOn() { notifyControl("Mapper_Shift", 127); }     // (let go with the link)
+shiftOn(); pressCC(102, 127);
 assert.strictEqual(linkedCount(), 16, "nothing changes inside the notification");
 runTasks();
 assert.deepStrictEqual(sent, [["mapper_lc3_handover", "takeover", 60]],
-    "Track >: next Mapper in the Set's order (tracks 0, 1, 3, then returns)");
+    "Shift + Track >: next Mapper in the Set's order (tracks 0, 1, 3, then returns)");
 assert.strictEqual(shared.mappers, "62 30 60 61", "deleted Mappers dropped, list in order");
 assert.strictEqual(linkedCount(), 0, "released for it");
 assert.ok(!midi.some(function (b) { return b.join() === [0x9F, 0x0C, 0x00].join(); }),
@@ -438,7 +439,7 @@ assert.strictEqual(leds(106).pop(), "6 26 8", "Page Up (CC 106, Lock) dim green,
 assert.strictEqual(leds(107).pop(), "20 5 0", "Page Down (CC 107, edit mode) dim orange, always");
 // nobody takes it within a second: this Mapper takes it back (the LC3 is not left dark)
 sent = [];
-pressCC(102, 127); runTasks();
+shiftOn(); pressCC(102, 127); runTasks();
 assert.strictEqual(linkedCount(), 0);
 runTasks();
 assert.strictEqual(linkedCount(), 0, "not before a second");
@@ -447,15 +448,15 @@ assert.strictEqual(linkedCount(), 16, "taken back");
 assert.ok(posts.some(function (t) { return /did not take the LC3: taken back/.test(t); }));
 assert.strictEqual(shared.handTo, 0);
 // handed over through the Global only (the message lost): its poll takes it
-pressCC(102, 127); runTasks();
+shiftOn(); pressCC(102, 127); runTasks();
 shared.owner = 0;
 shared.handTo = 30;              // as if Mapper 60 handed it back this way
 runTasks();
 assert.strictEqual(linkedCount(), 16, "the poll takes it");
 assert.strictEqual(shared.handTo, 0, "hand-over consumed");
 sent = [];
-pressCC(103, 127); runTasks();
-assert.deepStrictEqual(sent, [["mapper_lc3_handover", "takeover", 62]], "Track <: previous one");
+shiftOn(); pressCC(103, 127); runTasks();
+assert.deepStrictEqual(sent, [["mapper_lc3_handover", "takeover", 62]], "Shift + Track <: previous one");
 m.takeover(30); runTasks();
 pressCC(103, 0); runTasks();
 // handed the LC3, it keeps it until the selection changes in Live
@@ -587,9 +588,9 @@ shared.owner = 0; m.takeover(30); runTasks();
 m.knobcount(countBefore); runTasks();
 assert.ok(linkedNow());
 sent = [];
-notifyControl("Mapper_Ch16_CC102", 127); runTasks();
+shiftOn(); notifyControl("Mapper_Ch16_CC102", 127); runTasks();
 assert.ok(posts.some(function (t) { return /Track >: LC3 handed to the Mapper 60/.test(t); }));
-assert.deepStrictEqual(sent, [["mapper_lc3_handover", "takeover", 60]], "Track > on channel 16: next Mapper");
+assert.deepStrictEqual(sent, [["mapper_lc3_handover", "takeover", 60]], "Shift + Track > on channel 16: next Mapper");
 notifyControl("Mapper_Ch16_CC102", 0);
 shared.owner = 0; shared.handTo = 0; m.takeover(30); runTasks();
 assert.ok(linkedNow());
@@ -639,36 +640,32 @@ observers[0].notify(); runTasks();
 assert.ok(!linkedNow(), "the next selection change: the track's first Mapper again");
 live[10].devices = [30];
 observers[0].notify(); runTasks();
-// Shift + Track < on the Pin A Mapper: stays
+// Track < on the Pin A Mapper: stays
 sent = [];
-notifyControl("Mapper_Shift", 127);
 notifyControl("Mapper_Ch16_CC103", 127); runTasks();
 notifyControl("Mapper_Ch16_CC103", 0);
 assert.strictEqual(sent.length, 0);
 assert.ok(linkedNow(), "already on Pin A: stays");
-// Shift + Track > with no Pin B: stays, said in the Max window
+// Track > with no Pin B: stays, said in the Max window
 notifyControl("Mapper_Ch16_CC102", 127); runTasks();
 notifyControl("Mapper_Ch16_CC102", 0);
-assert.strictEqual(sent.length, 0, "Shift + Track > does not go to the next Mapper");
+assert.strictEqual(sent.length, 0, "Track > does not go to the next Mapper");
 assert.ok(linkedNow());
 assert.ok(posts.some(function (t) { return /no Mapper is Pin B/.test(t); }));
-// Pin B is another Mapper: Shift + Track > hands the LC3 to it
+// Pin B is another Mapper: Track > hands the LC3 to it
 shared.pin1 = 60; runTasks();
 notifyControl("Mapper_Ch16_CC102", 127); runTasks();
 notifyControl("Mapper_Ch16_CC102", 0);
-notifyControl("Mapper_Shift", 0);
-assert.deepStrictEqual(sent, [["mapper_lc3_handover", "takeover", 60]], "Shift + Track >: to Pin B");
+assert.deepStrictEqual(sent, [["mapper_lc3_handover", "takeover", 60]], "Track >: to Pin B");
 assert.ok(!linkedNow());
 assert.ok(shared.handAt > 0, "hand-over time: the next Mapper trusts DAW mode is on");
 shared.owner = 60; shared.handTo = 0; runTasks();
-// Pin A is another Mapper: Shift + Track < hands the LC3 to it (on channel 1 too)
+// Pin A is another Mapper: Track < hands the LC3 to it (on channel 1 too)
 shared.owner = 0; m.takeover(30); runTasks();
 shared.pin0 = 60; shared.pin1 = 0; runTasks();
 sent = [];
-notifyControl("Mapper_Shift", 127);
 pressCC(103, 127); runTasks(); pressCC(103, 0);
-notifyControl("Mapper_Shift", 0);
-assert.deepStrictEqual(sent, [["mapper_lc3_handover", "takeover", 60]], "Shift + Track <: to Pin A");
+assert.deepStrictEqual(sent, [["mapper_lc3_handover", "takeover", 60]], "Track <: to Pin A");
 shared.owner = 60; shared.handTo = 0; runTasks();
 
 // another Mapper took the LC3 (no hand-over): this one lets go, without a word to the LC3,
@@ -713,6 +710,7 @@ midi = [];
 pressCC(106, 127); pressCC(106, 0); flushMidi();
 assert.strictEqual(shared.lock, 1, "locked (shared)");
 assert.strictEqual(leds(106).pop(), "0 127 16", "Page Up bright green when locked");
+assert.strictEqual(ui.lc3_status, "LC3: locked", "the device says it is locked");
 selected = 12; observers[0].notify(); runTasks();
 assert.ok(linkedNow(), "locked: a track without a Mapper keeps it (Sticky off)");
 selected = 11; observers[0].notify(); runTasks();
@@ -721,6 +719,7 @@ shared.owner = 30;
 pressCC(106, 127); pressCC(106, 0); runTasks(); flushMidi();
 assert.strictEqual(shared.lock, 0, "unlocked");
 assert.strictEqual(leds(106).pop(), "6 26 8", "Page Up dim green again");
+assert.notStrictEqual(ui.lc3_status, "LC3: locked", "unlocked: the device no longer says locked");
 assert.ok(!linkedNow(), "unlocked: follows the selection again (released for track 11's Mapper)");
 shared.lock = 1; shared.owner = 60;          // locked on another Mapper
 selected = 10; observers[0].notify(); runTasks();
@@ -794,7 +793,7 @@ assert.ok(!dawOn() && !midi.some(function (b) { return b.join() === [0xB6, 0x1E,
 assert.strictEqual(leds(17).pop(), "0 0 0", "an encoder this Mapper does not use (8 knobs): off");
 assert.ok(leds(13).length > 0);
 // handed over and nobody takes it: back to standalone after a while
-pressCC(102, 127); runTasks();
+shiftOn(); pressCC(102, 127); runTasks();
 pressCC(102, 0);
 vm.runInContext("handedTo = 0", sandbox);          // (no give-back: test the DAW check alone)
 midi = [];

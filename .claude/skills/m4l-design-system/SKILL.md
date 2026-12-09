@@ -230,7 +230,7 @@ at rest and bright when active, so a glance tells what a button does and whether
 | Item colour (encoder) | its colour at 12 % (value 0 %) | full at 100 % |
 | Mode button (Page Down: edit mode) | orange `20 5 0` | `127 40 0` |
 | Lock (Page Up: stay on this device) | light green `6 26 8` | `0 127 16` |
-| Navigation (Track < >) | light blue `3 12 30`, always | deeper blue `0 20 127` while Shift is held (its Shift function) |
+| Navigation (Track < >) | light blue `3 12 30`, always (pins) | deeper blue `0 20 127` while Shift is held (its Shift function: cycle) |
 | Current item of a set (preset) | | orange `127 84 16` |
 | Filled item (preset saved) | white `24 24 28` | |
 | Assigned slot (edit mode) | | the item's colour at full brightness (grey -> white) |
@@ -314,3 +314,7 @@ This is the single source of truth for how devices look. When you build or chang
   per-target or pressed colour: the user read them as changing with the selected device.
   Mode has no CC on the LC3 (its LED is the controller's). Shift + Page Up shows the linked
   Mapper in Live.
+- 2026-12-09, **Mapper**: Track < > go to Pin A / Pin B (the frequent jump), Shift + Track < >
+  cycles through the Mappers. The status line (bottom left) reads `LC3: locked` instead of
+  `LC3: linked` while the Lock holds the LC3: a state shown on the controller is also shown
+  in the device.

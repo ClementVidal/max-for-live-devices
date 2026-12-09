@@ -38,17 +38,17 @@
 //   - each encoder's LED has its knob's colour, dim at 0 %, full at 100 %;
 //   - holding Shift makes the 8 bottom buttons blink red: a button then saves the preset;
 //   - the screen at rest shows MAPPER, and the track in the big line below;
-//   - Track < > hand the LC3 to the previous / next Mapper of the Set (in track order),
-//     without changing the track selected in Live. Selecting a track in Live gives the LC3
+//   - Shift + Track < > hand the LC3 to the previous / next Mapper of the Set (in track
+//     order), without changing the track selected in Live. Selecting a track in Live gives the LC3
 //     to that track's Mapper again (or releases it; with Sticky on, a track without a
 //     Mapper leaves the LC3 where it is).
-//   - Shift + Track < / > hand the LC3 to the Mapper pinned "Pin A" / "Pin B" (one each
-//     per Set, in its Settings).
+//   - Track < / > hand the LC3 to the Mapper pinned "Pin A" / "Pin B" (one each per Set,
+//     in its Settings).
 //   - Page Up: Lock. The LC3 stays on this Mapper whatever track is selected in Live (Track
 //     < > and Shift + Track still move it, and the Lock goes along). Page Up again: unlocked,
 //     the LC3 follows the selection again (Sticky or not). Dim green, bright when locked.
 //   - Shift + Page Up: Live shows this Mapper (its track and the device selected).
-//   - Track < >: light blue; deeper blue while Shift is held.
+//   - Track < >: light blue (pins); deeper blue while Shift is held (cycle).
 //   - Page Down: edit mode. The screen shows EDIT and the knob; touching an encoder picks the
 //     knob; bottom buttons 1-4 map its slots 1-4 (then click a parameter in Live: the button
 //     blinks meanwhile; lit in the knob's colour when mapped), 5-8 clear them (red when
@@ -112,7 +112,7 @@ var PRESETS = 8;
 // numbers): the numbers of Novation's other DAW-mode controllers, which work in Live.
 var TRACK_LEFT_CC = 103, TRACK_RIGHT_CC = 102;
 var NAV_DIM = [3, 12, 30];       // Track buttons: light blue, always
-var NAV_SHIFT = [0, 20, 127];    // Shift held (Shift + Track: to Pin A / Pin B): deeper blue
+var NAV_SHIFT = [0, 20, 127];    // Shift held (Shift + Track: previous / next Mapper): deeper blue
 var PAGE_DIM = [20, 5, 0];       // Page Down: dim orange, always (edit mode is there)
 var PAGE_ON = [127, 40, 0];      // edit mode on
 var LOCK_DIM = [6, 26, 8];       // Page Up: dim light green, always (Lock is there)
@@ -204,6 +204,9 @@ function status(text, color) {
     o.message("set", text);
     o.setattr("textcolor", color);
 }
+
+// Linked: "LC3: linked", or "LC3: locked" while the Lock (Page Up) holds it here
+function showLinked() { status(lockOn ? "LC3: locked" : "LC3: linked", THEME.accent); }
 
 function ascii(text, max) {
     // The LC3 shows ASCII 20h-7Eh only
@@ -417,7 +420,7 @@ function link() {
     wait(SETTLE_MS);
     paint();
     linked = true;
-    status("LC3: linked", THEME.accent);
+    showLinked();
 }
 
 // LEDs first (what is seen), then encoder positions, then the screens
@@ -794,8 +797,8 @@ function showPage() {
     led(PAGE_DOWN_CC, editMode ? PAGE_ON : PAGE_DIM);
 }
 
-// Track < >: two colours only, the same whatever the Mapper: light blue, deeper blue while
-// Shift is held (Shift + Track < / >: Pin A / Pin B)
+// Track < >: two colours only, the same whatever the Mapper: light blue (Pin A / Pin B),
+// deeper blue while Shift is held (Shift + Track < >: previous / next Mapper)
 function showNav() {
     var c = shiftHeld ? NAV_SHIFT : NAV_DIM;
     led(TRACK_LEFT_CC, c);
@@ -1094,7 +1097,7 @@ function auxPressed(code) {
         if (page < 0) { setEdit(!editMode); return; }
         if (!dir) return;
         // Live does not allow changes from a notification: hand over from a Task
-        if (shiftHeld) {                 // Shift + Track < / >: to the pinned Mapper
+        if (!shiftHeld) {                // Track < / >: to the pinned Mapper (Pin A / Pin B)
             pinTo = dir < 0 ? 0 : 1;
             if (!pinTask) pinTask = new Task(safe(goPin), this);
             pinTask.schedule(0);
@@ -1111,9 +1114,9 @@ function navigate() {
     var ids = orderedMappers(), at = ids.indexOf(myDeviceId);
     var dir = navDir;
     navDir = 0;
-    if (ids.length < 2 || at < 0) { post("Mapper LC3: Track: no other Mapper in the Set\n"); return; }
+    if (ids.length < 2 || at < 0) { post("Mapper LC3: Shift + Track: no other Mapper in the Set\n"); return; }
     var next = ids[(at + dir + ids.length) % ids.length];
-    post("Mapper LC3: Track " + (dir > 0 ? ">" : "<") + ": LC3 handed to the Mapper " + next + "\n");
+    post("Mapper LC3: Shift + Track " + (dir > 0 ? ">" : "<") + ": LC3 handed to the Mapper " + next + "\n");
     handOver(next);
 }
 
@@ -1135,15 +1138,15 @@ function focus() {
 
 function pinText(i) { return i ? "Pin B" : "Pin A"; }
 
-// Shift + Track < / >: to the Mapper pinned there; already there, it stays
+// Track < / >: to the Mapper pinned there; already there, it stays
 function goPin() {
     var i = pinTo;
     pinTo = -1;
     if (!linked || i < 0) return;
     var target = pinId(i);
-    if (!target) { post("Mapper LC3: Shift + Track: no Mapper is " + pinText(i) + " in this Set (Mapper Settings)\n"); return; }
-    if (target === myDeviceId) { post("Mapper LC3: Shift + Track: already on " + pinText(i) + "\n"); return; }
-    post("Mapper LC3: Shift + Track: LC3 handed to " + pinText(i) + " (Mapper " + target + ")\n");
+    if (!target) { post("Mapper LC3: Track: no Mapper is " + pinText(i) + " in this Set (Mapper Settings)\n"); return; }
+    if (target === myDeviceId) { post("Mapper LC3: Track: already on " + pinText(i) + "\n"); return; }
+    post("Mapper LC3: Track: LC3 handed to " + pinText(i) + " (Mapper " + target + ")\n");
     handOver(target);
 }
 
@@ -1159,7 +1162,7 @@ function handOver(next) {
 }
 
 // ---------------------------------------------------------------- settings (shared)
-// Pin A and Pin B: one Mapper of the Set each, the ones Shift + Track < / > go to. Sticky is
+// Pin A and Pin B: one Mapper of the Set each, the ones Track < / > go to. Sticky is
 // the LC3's: the same for every Mapper. All in the Global (pin0, pin1, sticky); each
 // Mapper's poll tells its mapper.js what another Mapper changed (mapper.js saves it).
 
@@ -1230,6 +1233,7 @@ function setLock(on) {
     lockOn = !!on;
     sharedState().lock = lockOn ? 1 : 0;
     showPage();
+    showLinked();
     post("Mapper LC3: " + (lockOn ? "locked on this Mapper" : "unlocked: follows the selection") + "\n");
     if (!lockOn) evaluate();
 }
@@ -1239,7 +1243,7 @@ function syncLock(g) {
     var l = !!g.lock;
     if (l === lockOn) return;
     lockOn = l;
-    if (linked) showPage();
+    if (linked) { showPage(); showLinked(); }
     if (!lockOn) evaluate();
 }
 

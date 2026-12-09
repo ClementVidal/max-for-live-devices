@@ -301,7 +301,8 @@ to_mapper(store, "store", 900, 120)
 
 label([10, 152, 84, 12], "LC3: idle", varname="lc3_status", style="slot_text",
       annotation="Launch Control 3: linked while this track is selected (or brought here with "
-                 "Track < > / Shift + Track < >). Needs the MaxForLive control surface on the LC3's "
+                 "Track < > / Shift + Track < >); locked: kept here whatever track is selected "
+                 "(Page Up on the LC3). Needs the MaxForLive control surface on the LC3's "
                  "DAW port (Live Settings > Link, Tempo & MIDI).")
 
 # ---------------------------------------------------------------- knobs
@@ -399,10 +400,10 @@ label(None, "LAUNCH CONTROL 3", varname="set_title", style=None, textcolor=ACCEN
       fontname=FONT_BOLD, fontsize=9.0, hidden=1)
 SETTING_TOGGLES = [
     ("set_pin0", "Pin A", "pin 0", "Pin A",
-     "Pin A: a shortcut. Shift + Track < on the Launch Control 3 jumps to this Mapper, from "
+     "Pin A: a shortcut. Track < on the Launch Control 3 jumps to this Mapper, from "
      "anywhere. One Pin A per Set."),
     ("set_pin1", "Pin B", "pin 1", "Pin B",
-     "Pin B: a shortcut. Shift + Track > on the Launch Control 3 jumps to this Mapper, from "
+     "Pin B: a shortcut. Track > on the Launch Control 3 jumps to this Mapper, from "
      "anywhere. One Pin B per Set."),
     ("set_sticky", "Sticky", "stickymode", "Sticky",
      "Sticky (on by default): selecting a track without a Mapper keeps the LC3 on the last "
@@ -414,7 +415,7 @@ for i, (var, text, msg, pname, note) in enumerate(SETTING_TOGGLES):
     t.parameter(pname)
     hide_param(t)
     to_mapper(t, msg, 20 + i * 110, 1000)
-label(None, "Shortcuts: Shift + Track < goes to Pin A, Shift + Track > to Pin B.", varname="set_pin_hint",
+label(None, "Shortcuts: Track < goes to Pin A, Track > to Pin B.", varname="set_pin_hint",
       style="slot_text", hidden=1)
 label(None, "A track without a Mapper keeps the LC3 where it is.", varname="set_sticky_hint",
       style="slot_text", hidden=1)
