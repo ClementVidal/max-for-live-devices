@@ -221,6 +221,17 @@ assert.strictEqual(text(13, 2), "100 %");
 assert.strictEqual(leds(13).length, 0, "LEDs follow values in batches, a bit later");
 runTasks();
 assert.deepStrictEqual(leds(13), ["85 85 85"], "at 100 %: full colour");
+// a fast turn: the encoder sends several values before mapper.js sends the first back
+moveEncoder(0, 90); moveEncoder(0, 100); moveEncoder(0, 110); moveEncoder(0, 120);
+midi = [];
+[90, 100, 110, 120].forEach(function (cc) { m.knobvalue(0, cc / 1.27); });
+assert.ok(!midi.some(function (b) { return b[0] === 0xBF; }),
+    "values sent back late are not sent to the encoder (it jumped back)");
+moveEncoder(0, 100); moveEncoder(0, 80);
+midi = [];
+m.knobvalue(0, 100 / 1.27);      // late, while the encoder is already at 80
+assert.ok(!midi.some(function (b) { return b[0] === 0xBF; }), "turning back fast: no jump either");
+m.knobvalue(0, 80 / 1.27);
 m.knobvalue(0, 20);              // preset recall: the encoder follows
 assert.ok(midi.some(function (b) { return b.join() === [0xBF, 13, 25].join(); }));
 

@@ -77,6 +77,7 @@ var RED = [110, 18, 14];         // Shift held: a button saves its preset
 var LED_MIN = 0.12;              // encoder LED brightness at 0 % (1 at 100 %)
 var LED_MS = 40;                 // value LEDs are sent at most this often
 var BLINK_MS = 250;
+var MAX_PENDING = 64;            // encoder values not yet sent back by mapper.js, per knob
 // Outgoing MIDI goes through a queue, a few messages at a time: sent in one burst, the LC3
 // dropped some (LEDs left in its default colours).
 var PUMP_MS = 10, PER_TICK = 12;
@@ -102,7 +103,7 @@ var myTrackId = 0;
 var selObserver = null;
 var surface = null;              // LiveAPI on the MaxForLive control surface
 var linked = false;
-var links = [];                  // per knob: {k, enc, control, observer, lastIn, sent}
+var links = [];                  // per knob: {k, enc, control, pending, sent}
 var linkTask = null;
 var unlinkTask = null;
 
@@ -284,7 +285,7 @@ function link() {
         var control = encoderControl(e);
         if (!control) { post("Mapper LC3: could not register encoder " + (e + 1) + "\n"); continue; }
         surface.call("grab_control", controlName(e));   // by name, as MxDCore accepts it
-        var l = { k: k, enc: e, control: control, lastIn: -1, sent: -1, seen: false };
+        var l = { k: k, enc: e, control: control, pending: [], sent: -1, seen: false };
         links.push(l);
         observe(e, control);
         linkTouch(e);
@@ -452,7 +453,10 @@ function encoderMoved(e, control) {
             l.seen = true;
             post("Mapper LC3: encoder " + (l.enc + 1) + " (CC " + (ENC_CC + l.enc) + ") -> knob " + (l.k + 1) + "\n");
         }
-        l.lastIn = cc;
+        // mapper.js sends the knob's value back later (through deferlow): remember every move
+        // not yet sent back, so that those values are not taken for another change
+        l.pending.push(cc);
+        if (l.pending.length > MAX_PENDING) l.pending.shift();
         outlet(0, "ctl", l.k, cc / 1.27);
     };
 }
@@ -692,9 +696,13 @@ function knobvalue(k, v) {
     var l = linked ? linkFor(k) : null;
     if (!l) return;
     var cc = Math.round(v * 1.27);
-    // echo of the encoder's own move: it is already there
-    if (cc !== l.lastIn) setPosition(l, cc);
-    l.lastIn = -1;
+    // A value the encoder sent (it is there, or already further: a fast turn sends many
+    // values before the first comes back) is not sent to it: that made it jump back.
+    // Values come back in order: drop that one and the ones before it. Any other value
+    // (preset recall, mouse, automation) moves the encoder.
+    var at = l.pending.indexOf(cc);
+    if (at >= 0) l.pending.splice(0, at + 1);
+    else setPosition(l, cc);
     setText(ENC_CC + l.enc, 2, valueText(v));
     ledLater(k);
 }
