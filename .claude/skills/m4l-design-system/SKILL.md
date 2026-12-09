@@ -201,4 +201,4 @@ This is the single source of truth for how devices look. When you build or chang
 - 2026-12-09, **Mapper** (branch launch-control-mapping): per-knob colours from a 16-colour
   palette ("Item colours", "Colour picker"); the card title shrinks to 56 px to make room.
 - 2026-12-09, **Mapper**: white replaced by grey (`AAAAAA`), grey is the default; the chosen
-  swatch is emphasised (bigger, border, others dimmed, title in its colour). Checked in Live.
+  swatch is emphasised (bigger, border, others dimmed, title in its colour). Not yet checked in Live.
