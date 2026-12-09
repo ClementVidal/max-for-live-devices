@@ -49,6 +49,7 @@ LiveAPI.prototype.notify = function () {
     var o = live[Number(this.id)];
     if (this.property === "selected_track") this.cb(["selected_track", "id", selected]);
     else if (this.property === "value") this.cb(["value", o.value || 0]);
+    else if (this.property === "name") this.cb(["name", o.name]);
 };
 LiveAPI.prototype.get = function (prop) {
     var o = live[Number(this.id)];
@@ -195,12 +196,18 @@ var modeAt = midi.findIndex(function (b) { return b.join() === [0xB6, 0x1E, 0x02
 assert.ok(modeAt > 0, "surface mode DAW Control selected (the LC3 keeps its last mode)");
 assert.ok(modeAt < midi.findIndex(function (b) { return b[0] === 0xF0; }), "before the LEDs and screens");
 assert.ok(midi.some(function (b) { return b.join() === [0xB6, 0x47, 0x7F].join(); }), "touch events on");
-// the screen at rest: MAPPER, the track, the current preset (3 lines)
-assert.ok(sysexes(0x04).some(function (b) { return b[7] === 0x35 && b[8] === 0x01; }),
-    "2 lines: name (small), value (big)");
+// the screen at rest: MAPPER, the track, the device's name (3 lines)
 assert.strictEqual(text(0x35, 0), "MAPPER");
-assert.strictEqual(text(0x35, 1), "Bass", "the track, in the big line");
-assert.strictEqual(text(0x35, 2), null, "no preset line");
+assert.strictEqual(text(0x35, 1), "Bass", "the track");
+assert.strictEqual(text(0x35, 2), "Mapper", "this device's name in Live, in the big line");
+assert.ok(sysexes(0x04).some(function (b) { return b[7] === 0x35 && b[8] === 0x02; }), "3-line arrangement");
+// the device renamed in Live: the screen follows
+live[30].name = "Toto";
+observers.filter(function (o) { return o.property === "name" && o.id === "30"; })[0].notify();
+for (var t = 0; t < 20; t++) runTasks();
+assert.strictEqual(text(0x35, 2), "Toto", "renamed: shown");
+live[30].name = "Mapper";
+observers.filter(function (o) { return o.property === "name" && o.id === "30"; })[0].notify();
 assert.strictEqual(leds(13)[leds(13).length - 1], "48 48 48", "linked encoder: its knob colour (default grey), at 50 %");
 assert.strictEqual(leds(14)[leds(14).length - 1], "10 10 10", "at 0 %: dim");
 assert.strictEqual(leds(13).length, 2, "LEDs sent twice (after the LC3 has redrawn)");

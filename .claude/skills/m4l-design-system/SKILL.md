@@ -335,3 +335,6 @@ This is the single source of truth for how devices look. When you build or chang
   `description` says in 2-3 sentences what the device does and credits the author, **MAIIRE**
   (all caps); the title label carries the same text as its `annotation`. Set in `build.py`
   (`DESCRIPTION`). Not yet checked in Live which of the two the title bar hover shows.
+- 2026-12-09, **Mapper**: LC3 screen at rest in 3 lines (arrangement 2): `MAPPER`, the track,
+  then the device's own name in Live (big), so renamed Mappers can be told apart; it follows
+  renames of the track and the device.

@@ -37,7 +37,8 @@
 //     the encoder brings that screen up and selects the knob in the device;
 //   - each encoder's LED has its knob's colour, dim at 0 %, full at 100 %;
 //   - holding Shift makes the 8 bottom buttons blink red: a button then saves the preset;
-//   - the screen at rest shows MAPPER, and the track in the big line below;
+//   - the screen at rest shows MAPPER, the track, and this device's name in Live (big; as
+//     renamed there, "Mapper" by default), following renames;
 //   - Shift + Track < > hand the LC3 to the previous / next Mapper of the Set (in track
 //     order), without changing the track selected in Live. Selecting a track in Live gives the LC3
 //     to that track's Mapper again (or releases it; with Sticky on, a track without a
@@ -73,8 +74,8 @@
 //   (7Fh on), 3Fh = Shift (the LC3 sends 7Fh pressed, 00h released).
 //   touch events: CC on channel 15, 127 touched / 0 released. The guide does not give their
 //   CC numbers: taken as the encoders' (13-28).
-//   display arrangement 1 = 2 lines: name (small), value (big): encoders, and the screen at
-//   rest (MAPPER, the track).
+//   display arrangement 1 = 2 lines: name (small), value (big): encoders, edit mode;
+//   arrangement 2 = 3 lines: title, name, value (big): the screen at rest.
 
 autowatch = 0;
 inlets = 1;
@@ -86,7 +87,8 @@ var ENC_STATUS = 0xBF;           // Control Change, channel 16
 var DAW_NOTE = [0x9F, 0x0C];     // + 7Fh on / 00h off
 var SYSEX = [0xF0, 0x00, 0x20, 0x29, 0x02, 0x16];
 var CFG_ENCODER = 0x61;          // show on change (bit 6) and touch (bit 5), arrangement 1
-var CFG_IDLE = 0x01;             // stationary display: name, value (2 lines)
+var CFG_IDLE = 0x01;             // stationary display: name, value (2 lines): edit mode
+var CFG_REST = 0x02;             // stationary display: title, name, value (3 lines): at rest
 var SHOW = 0x7F;                 // configure value that brings a display up
 var CFG_DEFAULT = 0x64;          // same triggers, arrangement 4 (name + numeric value)
 var STATIONARY = 0x35;
@@ -416,7 +418,7 @@ function link() {
     linkAux();
     post("Mapper LC3: linked " + links.length + " knobs to encoder CCs " + ccs.join(" ") +
          " (channel 16), presets to button CCs 37-44 (channel 1)\n");
-    trackName = String(new LiveAPI("id " + myTrackId).get("name"));
+    readNames();
     paint();
     // everything once more, in case the LC3's own redraw went over the first paint
     wait(SETTLE_MS);
@@ -551,6 +553,31 @@ function showName(l) {
 // ---------------------------------------------------------------- the screen at rest
 
 var trackName = "";
+var deviceName = "";              // this Mapper's name in Live ("Mapper", or as renamed there)
+var nameObservers = [];
+
+function readNames() {
+    if (myTrackId) trackName = String(new LiveAPI("id " + myTrackId).get("name"));
+    if (myDeviceId) deviceName = String(new LiveAPI("id " + myDeviceId).get("name"));
+}
+
+// The track or this device renamed in Live: the screen at rest follows
+function observeNames() {
+    if (nameObservers.length) return;
+    var ids = [myTrackId, myDeviceId];
+    for (var i = 0; i < ids.length; i++) {
+        if (!ids[i]) continue;
+        var o = new LiveAPI(namesChanged, "id " + ids[i]);
+        o.property = "name";
+        nameObservers.push(o);
+    }
+}
+
+function namesChanged(args) {
+    if (!args || args[0] !== "name") return;
+    readNames();
+    if (linked && !editMode) showIdle();
+}
 
 // Knob on encoder e (-1: none)
 function knobOnEncoder(e) {
@@ -558,11 +585,12 @@ function knobOnEncoder(e) {
     return -1;
 }
 
-// 2 lines: MAPPER (small), the track (in the value line, big)
+// 3 lines: MAPPER, the track, this device's name in Live (big)
 function showIdle() {
-    configure(STATIONARY, CFG_IDLE);
+    configure(STATIONARY, CFG_REST);
     setText(STATIONARY, 0, "MAPPER");
     setText(STATIONARY, 1, ascii(trackName, 24));
+    setText(STATIONARY, 2, ascii(deviceName, 24));
     configure(STATIONARY, SHOW);
 }
 
@@ -1348,6 +1376,7 @@ function bang() {
         selObserver = new LiveAPI(selectionChanged, "live_set view");
         selObserver.property = "selected_track";
     }
+    observeNames();
     if (!linked) status("LC3: idle", THEME.dim);
     evaluate();
 }

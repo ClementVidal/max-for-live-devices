@@ -100,7 +100,8 @@ réglage pour tout le Set.
 - **Encodeurs** : à la même place que les knobs du device (2 rangées : avec 8 knobs, les 4 de
   gauche de chaque rangée). Leur LED a la couleur du knob, faible à 0 %, pleine à 100 %.
 - **Toucher** un encodeur : affiche son écran (nom, valeur) et sélectionne son knob.
-- **Écran au repos** : `MAPPER` et, en grand, le nom de la piste.
+- **Écran au repos** : `MAPPER`, le nom de la piste et, en grand, le nom du device dans Live
+  (`Mapper` par défaut, ou le nom qu'on lui donne en le renommant). Suit les renommages.
 - **8 boutons du bas** : rappellent les presets 1 à 8 (orange = courant, gris = enregistré,
   éteint = vide ; avec Store activé, ils enregistrent). **Shift maintenu** : ils clignotent en
   rouge, et un bouton enregistre les knobs dans son preset.
