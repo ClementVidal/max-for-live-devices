@@ -98,7 +98,8 @@ var LAYOUT = {
         editor_card: [0, 6, 270, 156],
         edit_title: [10, 12, 150, 14],
         color_btn: [236, 10, 24, 16],   // the knob's colour; opens the colour palette
-        knob_name: [10, 28, 250, 20],
+        name_box: [10, 28, 250, 20],    // the name field's box (a panel: textedit has no
+        knob_name: [13, 30, 244, 17],   // vertical centring): the text field inside, 2 px down
         hdr_target: [10, 54, 80, 12],
         hdr_min: [184, 54, 30, 12],
         hdr_max: [216, 54, 30, 12]
@@ -364,7 +365,7 @@ var popOpen = false;
 
 // What the palette covers
 function coveredByPalette() {
-    var list = ["knob_name", "hdr_target", "hdr_min", "hdr_max"];
+    var list = ["name_box", "knob_name", "hdr_target", "hdr_min", "hdr_max"];
     for (var s = 0; s < SLOTS; s++)
         for (var p in LAYOUT.slot) list.push(p + s);
     return list;

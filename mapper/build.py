@@ -55,7 +55,8 @@ EDITOR = {
     "editor_card": [0, 6, 270, 156],
     "edit_title": [10, 12, 150, 14],
     "color_btn": [236, 10, 24, 16],    # the knob's colour; opens the colour palette
-    "knob_name": [10, 28, 250, 20],
+    "name_box": [10, 28, 250, 20],     # the name field's box (a panel: textedit has no
+    "knob_name": [13, 30, 244, 17],    # vertical centring): the text field inside, 2 px down
     "hdr_target": [10, 54, 80, 12],
     "hdr_min": [184, 54, 30, 12],
     "hdr_max": [216, 54, 30, 12],
@@ -291,6 +292,9 @@ panel([0, 0, 1400, 172], BG)
 panel([0, 0, 100, 172], SIDE)
 panel(None, CARD, varname="editor_card", rounded=6.0)
 panel(None, CARD, varname="settings_card", rounded=6.0, hidden=1)
+ui("panel", None, varname="name_box", background=1, raw=dict(
+    bgcolor=SURF, bgfillcolor={"type": "color", "color": SURF}, border=1, bordercolor=BORDER,
+    rounded=3.0, ignoreclick=1))
 panel(None, CARD, varname="help_card", rounded=6.0, hidden=1)
 
 # ---------------------------------------------------------------- sidebar: title, knob count, presets
@@ -367,8 +371,8 @@ for k in range(MAX_KNOBS):
 # ---------------------------------------------------------------- editor card
 label(None, "KNOB 1", varname="edit_title", style=None, textcolor=ACCENT, fontname=FONT_BOLD, fontsize=9.0)
 name_field = ui("textedit", None, varname="knob_name", raw=dict(
-    keymode=1, outputmode=1, lines=1, tabmode=1, wordwrap=0, nosymquotes=1, border=1.0, rounded=3.0,
-    bgcolor=SURF, bordercolor=BORDER, textcolor=TEXT, fontname=FONT, fontsize=10.0,
+    keymode=1, outputmode=1, lines=1, tabmode=1, wordwrap=0, nosymquotes=1, border=0.0, rounded=0.0,
+    bgcolor=NONE, bordercolor=NONE, textcolor=TEXT, fontname=FONT, fontsize=10.0,
     annotation="Knob name: type a new name, then press Enter. Empty resets it."))
 to_mapper(name_field, "rename", 1120, 120)
 DEFAULT_COLOR = hex_rgba(PALETTE[15])   # grey (= mapper.js DEFAULT_COLOR)

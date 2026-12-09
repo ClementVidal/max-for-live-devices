@@ -206,7 +206,10 @@ wide around the whole tab and its width can't be set; the user found it too heav
 **Number (`live.numbox`)**: `appearance 0`, `activebgcolor SURF`, `TEXT`, no border,
 `focusbordercolor ACCENT`, triangle `DIM` / `ACCENT` active. `active 0` when it does nothing.
 
-**Text field (`textedit`)**: `SURF` background, `BORDER` border 1, rounded 3, `TEXT` 10 pt;
+**Text field (`textedit`)**: drawn as a `panel` box (`SURF`, `BORDER` border 1, rounded 3,
+`ignoreclick 1`, e.g. 250 × 20) with a transparent, borderless `textedit` inside it, 3 px in
+from the left and 2 px down (244 × 17): `textedit` has no vertical centring and its text sat
+high in its own box (seen in Live). The `textedit`: `TEXT` 10 pt;
 `keymode 1` (Enter sends), `outputmode 1`, `lines 1`, `tabmode 1`, `wordwrap 0`,
 `nosymquotes 1`. Its output starts with the word `text`: drop it (`prepend` + JS).
 Max 24 characters; empty resets to the default.
@@ -351,3 +354,5 @@ This is the single source of truth for how devices look. When you build or chang
   device: one `VERSION` in `build.py`, shown in both places.
 - 2026-12-09, **Mapper 1.1**: colour button 24 wide; Reset knob (palette) and Reset all knobs
   (Settings, two clicks): component "Reset button".
+- 2026-12-09, **Mapper**: the knob name field's text sat high: the field is now a panel box
+  with a transparent textedit 2 px lower inside (component "Text field").
