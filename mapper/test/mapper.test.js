@@ -128,6 +128,11 @@ assert.deepStrictEqual(picker, [1, 1], "live.map restarted after a refused click
 click(21);
 assert.deepStrictEqual(last(1, "id"), [1, "id", 21]);
 assert.strictEqual(uiState["slot_name_1"], "Instrument Rack \u203a Macro 1");
+function lastInfo(k) {
+    return lc3.filter(function (o) { return o[0] === "knobinfo" && o[1] === k; }).pop();
+}
+assert.deepStrictEqual(lastInfo(0), ["knobinfo", 0, "Echo \u203a Feedback +1"], "LC3 hears what knob 1 drives");
+assert.deepStrictEqual(lastInfo(1), ["knobinfo", 1, "No target"]);
 
 // a click when no Map button is on does nothing
 var before = out.length;
@@ -247,6 +252,14 @@ m.pbtn(7, "bang");                            // empty: ignored
 assert.strictEqual(uiState["knob_0"], "90");
 assert.strictEqual(uiState["preset_4.bgcolor"], ORANGE);
 
+// Shift + a bottom button on the LC3: save straight into that preset
+m.knob(0, 55);
+m.storepreset(6);
+assert.strictEqual(uiState["preset_6.bgcolor"], ORANGE, "stored preset is the current one");
+assert.strictEqual(uiState["preset_4.bgcolor"], SURF);
+assert.strictEqual(JSON.parse(m.getvalueof()).p[6][0], 55);
+m.pbtn(4, "bang");                            // back to preset 5 for what follows
+
 var withPresets = JSON.parse(m.getvalueof());
 assert.deepStrictEqual(withPresets.p[2].slice(0, 6), [10, 0, 0, 0, 0, 70]);
 assert.strictEqual(withPresets.p[0], null);
@@ -280,29 +293,40 @@ m.setvalueof(JSON.stringify({ t: [], p: [], n: ["", "Drive"] }));
 m.bang();
 assert.strictEqual(uiState["sel_1.text"], "Drive", "names come back with the Set");
 
-// ---- knob colours: the colour button opens a pop-over in the device; a swatch sets the colour
+// ---- knob colours: the colour button opens the palette in the card; a swatch sets the colour
 m.sel(3);
-assert.strictEqual(uiState["color_pop.hidden"], 1, "pop-over closed");
-assert.strictEqual(uiState["color_0.hidden"], 1);
+assert.strictEqual(uiState["color_0.hidden"], 1, "palette closed");
+assert.strictEqual(uiState["slot_min_3.hidden"], 0);
 m.colorpop();
-assert.strictEqual(uiState["color_pop.hidden"], 0, "colour button opens it");
+assert.strictEqual(uiState["color_0.hidden"], 0, "colour button opens it");
 assert.strictEqual(uiState["color_15.hidden"], 0);
+["knob_name", "hdr_target", "hdr_min", "hdr_max", "slot_map_0", "slot_name_2", "slot_min_3", "slot_max_1", "slot_clear_0"]
+    .forEach(function (n) { assert.strictEqual(uiState[n + ".hidden"], 1, n + " hidden under the palette"); });
 assert.strictEqual(uiState["color_15.bordercolor"], "0.88 0.89 0.91 1", "current colour (grey) outlined");
 m.pickcolor(9);
-assert.strictEqual(uiState["color_pop.hidden"], 1, "picking closes it");
+assert.strictEqual(uiState["color_0.hidden"], 1, "picking closes it");
+assert.strictEqual(uiState["slot_min_3.hidden"], 0, "the slots come back");
+assert.strictEqual(uiState["knob_name.hidden"], 0);
 assert.strictEqual(uiState["color_9.bordercolor"], "0.88 0.89 0.91 1", "picked swatch outlined");
 assert.strictEqual(uiState["color_2.bordercolor"], "0 0 0 0");
 assert.strictEqual(uiState["color_btn.bgcolor"], uiState["knob_3.activedialcolor"], "button shows the colour");
 assert.strictEqual(uiState["edit_title.textcolor"], uiState["knob_3.activedialcolor"], "title in the knob's colour");
 m.colorpop(); m.colorpop();
-assert.strictEqual(uiState["color_pop.hidden"], 1, "the button closes it too");
+assert.strictEqual(uiState["color_0.hidden"], 1, "the button closes it too");
 m.colorpop(); m.sel(2);
-assert.strictEqual(uiState["color_pop.hidden"], 1, "editing another knob closes it");
+assert.strictEqual(uiState["color_0.hidden"], 1, "editing another knob closes it");
 m.colorpop(); m.map(0, 1); m.map(0, 0);
-assert.strictEqual(uiState["color_pop.hidden"], 1, "Map closes it");
+assert.strictEqual(uiState["color_0.hidden"], 1, "Map closes it");
 m.sel(3);
 var cx8 = vm.runInContext("cardX(knobCount)", sandbox);
-assert.deepStrictEqual(rects["color_5"], [cx8 + 157 + 1 * 24, 37 + 1 * 24, 20, 20], "4 x 4 grid");
+assert.deepStrictEqual(rects["color_5"], [cx8 + 10 + 5 * 31, 36, 26, 26], "2 rows of 8");
+assert.deepStrictEqual(rects["color_13"], [cx8 + 10 + 5 * 31, 36 + 31, 26, 26]);
+// nothing the palette leaves visible overlaps it
+var cardTop = vm.runInContext("layoutFor(knobCount)", sandbox);
+["edit_title", "color_btn"].forEach(function (n) {
+    var r = cardTop[n];
+    assert.ok(r[1] + r[3] <= 36, n + " above the palette");
+});
 assert.strictEqual(uiState["knob_3.activedialcolor"], [0x10 / 255, 0xA4 / 255, 0xEE / 255, 1].join(" "));
 assert.deepStrictEqual(lc3.filter(function (o) { return o[0] === "knobcolor" && o[1] === 3; }).pop(),
     ["knobcolor", 3, 8, 82, 119], "colour sent to the LC3 in 0-127");

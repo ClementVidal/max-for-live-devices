@@ -48,14 +48,15 @@ CARD_GAP, CARD_W, MARGIN = 6, 270, 6
 EDITOR = {
     "editor_card": [0, 6, 270, 156],
     "edit_title": [10, 12, 150, 14],
-    "color_btn": [224, 10, 36, 16],    # the knob's colour; opens the pop-over
-    "color_pop": [150, 30, 110, 110],  # pop-over background, over the slots
+    "color_btn": [224, 10, 36, 16],    # the knob's colour; opens the colour palette
     "knob_name": [10, 28, 250, 20],
     "hdr_target": [10, 54, 80, 12],
     "hdr_min": [184, 54, 30, 12],
     "hdr_max": [216, 54, 30, 12],
 }
-SWATCH_X, SWATCH_Y, SWATCH, SWATCH_PITCH, SWATCH_COLS = 157, 37, 20, 24, 4   # pop-over grid
+# colour palette: 2 rows of 8 (as the LC3's encoders), shown in the card in place of the
+# name field and the slots, which mapper.js hides meanwhile (nothing overlaps)
+SWATCH_X, SWATCH_Y, SWATCH, SWATCH_PITCH, SWATCH_COLS = 10, 36, 26, 31, 8
 SLOT_Y, SLOT_H = 70, 22
 SLOT = {
     "slot_map_": [10, 0, 34, 18],
@@ -320,11 +321,8 @@ for s in range(SLOTS):
     hide_param(c)
     to_mapper(c, f"clear {s}", 20 + s * 110, 680)
 
-# ---------------------------------------------------------------- colour pop-over
-# Placed after the slots so it is drawn over them; hidden until the colour button opens it.
-ui("panel", None, varname="color_pop", raw=dict(
-    bgcolor=SURF, bgfillcolor={"type": "color", "color": SURF}, border=1, bordercolor=BORDER,
-    rounded=5.0, hidden=1))
+# ---------------------------------------------------------------- colour palette
+# Hidden until the colour button opens it; mapper.js then hides what it would cover.
 for i, h in enumerate(PALETTE):
     c = hex_rgba(h)
     sw = ui("live.text", None, varname=f"color_{i}", style="swatch",
@@ -354,6 +352,9 @@ patch.save(DEVICE, device_type="audio_effect")
 #   is then a single file: no .js next to it, no Freeze needed.
 data = load_amxd(DEVICE)
 data["patcher"].update(openinpresentation=1, devicewidth=float(DEVICE_WIDTH))
+# Max draws the first box of the file in front (seen in Live: the background panel hid the
+# sidebar and card placed after it). Boxes are placed above from back to front: reverse them.
+data["patcher"]["boxes"].reverse()
 embedded = set()
 for entry in data["patcher"]["boxes"]:
     box = entry["box"]

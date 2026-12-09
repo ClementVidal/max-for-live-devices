@@ -36,8 +36,9 @@ En survolant n'importe quel contrôle, l'Info View de Live (en bas à gauche) ex
   caractères max). Un nom vide remet `Knob N`. Le nom est sauvé avec le Set ; le paramètre
   Live garde son nom `Knob N` (Live ne permet pas de renommer un paramètre à la volée).
 - **Le bouton de couleur** à droite de `KNOB n` : il montre la couleur du knob (gris par
-  défaut). Un clic ouvre, dans le device, une grille de 16 couleurs (palette des clips de Live) ;
-  un clic sur une couleur l'attribue au knob et referme la grille. La couleur colore l'arc du
+  défaut). Un clic affiche, à la place des emplacements de la carte, les 16 couleurs (palette des
+  clips de Live, 2 rangées de 8) ; un clic sur une couleur l'attribue au knob et ré-affiche les
+  emplacements. La couleur colore l'arc du
   knob, le titre, et la LED de son encodeur sur le Launch Control 3. Sauvée avec le Set.
 - **Map** : l'activer, puis cliquer un paramètre dans Live. La ligne affiche
   `Device › Paramètre` (ou `Piste › Send A` pour le mixer). `—` = emplacement libre.
@@ -48,7 +49,8 @@ En survolant n'importe quel contrôle, l'Info View de Live (en bas à gauche) ex
 **Launch Control 3 (Novation, pas le XL)**
 
 Quand la piste sélectionnée contient ce Mapper, les encodeurs du LC3 pilotent ses knobs et
-l'écran du LC3 affiche le nom et la valeur du knob tourné. Les knobs sont à la même place que
+l'écran du LC3 affiche, pour le knob tourné, son nom, ce qu'il pilote (`Echo > Feedback +1`)
+et sa valeur. Les knobs sont à la même place que
 sur le device (2 rangées) : avec 16 knobs, les 16 encodeurs ; avec 8, les 4 de gauche de chaque
 rangée. Quand on sélectionne une autre piste, le LC3 est relâché et revient en mode normal
 (standalone). La ligne `LC3:` en bas à gauche indique l'état (`linked`, `idle`, ou
@@ -65,11 +67,18 @@ Réglage, une fois, dans Live > Settings > Link, Tempo & MIDI :
 Le script Novation n'est pas utilisé : Mapper déclare lui-même les 16 encodeurs (CC 13-28,
 canal 16) auprès de la surface MaxForLive, met le LC3 en mode DAW, et écrit l'écran en SysEx
 (guide de programmation Novation v1.1). S'il y a plusieurs Mapper sur la piste, le premier prend
-le contrôleur. Pendant le lien, chaque encodeur utilisé prend la couleur de son knob.
+le contrôleur. Pendant le lien :
+- chaque encodeur utilisé prend la couleur de son knob, faible à 0 %, pleine à 100 % : on lit
+  la valeur des knobs d'un coup d'œil ;
+- **toucher** un encodeur (sans le tourner) affiche son écran et sélectionne son knob dans la
+  carte du device ;
+- l'**écran au repos** affiche la piste, le preset courant (`Bass - P3`) et les 8 noms de la
+  rangée d'encodeurs touchée ou tournée en dernier.
 
 Les 8 boutons sous les encodeurs rappellent les presets 1 à 8 (avec Store activé, ils
 enregistrent). Leur LED suit le device : orange = preset courant, gris = preset enregistré,
-éteint = vide.
+éteint = vide. **Shift maintenu** : les boutons clignotent en rouge, et un bouton enregistre
+les knobs dans son preset.
 
 Comportements :
 - Une cible mappée est « prise » (grisée dans Live) et suit le knob, sans créer d'étapes

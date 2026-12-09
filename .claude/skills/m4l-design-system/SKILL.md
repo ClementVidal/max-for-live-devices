@@ -100,6 +100,13 @@ All numbers are presentation pixels. Live's device height is fixed: keep everyth
 
 ## Panels (z-order)
 
+**Max draws the first box of the file in front.** Seen in Live 12.4: a full-size background
+panel placed first hid the sidebar and card placed after it, and a pop-over panel placed after
+some controls was drawn under them and over what came after it. Write `build.py` in back-to-front
+order (backgrounds first, then controls), and reverse `patcher.boxes` when post-processing the
+saved device (see `mapper/build.py`). Even so, do not rely on overlapping controls: show
+one set at a time and hide the other from JS (see "Colour picker").
+
 Place backgrounds first, with `background 1`: a `panel` of the full device size in `BG`
 (make it wider than any width the device can take), the sidebar in `SIDE`, then cards in
 `CARD`. A panel needs both `bgcolor` and `bgfillcolor {"type": "color", "color": …}`, `border 0`,
@@ -129,14 +136,16 @@ parameter so it can be MIDI-mapped to a pad. Square 19 × 17, `SURF`, text `TEXT
 `ACCENT`, `activetextcolor` `BG`. Don't use a toggle for "current item": a mapped pad would
 toggle it off.
 
-**Colour picker (button + pop-over, in the device)**: never a floating window. A colour button
+**Colour picker (button + palette in the card)**: never a floating window. A colour button
 (`live.text` mode 0, 36 × 16, rounded 3, `bordercolor BORDER`, background = the item's colour
-set from JS, a `▾` in `BG`) at the right end of the card's title row. A click shows a pop-over
-drawn over the card: a `panel` (`SURF`, border 1 `BORDER`, rounded 5, `background 0`, placed
-after the card's controls so it is on top), holding the 16 colours as `live.text` mode 0
-swatches, 20 × 20, pitch 24, 4 × 4, rounded 3. All are saved `hidden 1` and shown / hidden from
-JS. The item's colour has `bordercolor TEXT`. Picking a colour, the button again, or any other
-action in the card (select another item, Map) closes it. The item's colour then replaces
+set from JS, a `▾` in `BG`) at the right end of the card's title row. A click turns the card
+into the palette: the card's other controls (name field, headers, slots) are hidden from JS
+and the 16 colours show in their place, as `live.text` mode 0 swatches, 26 × 26, pitch 31,
+2 rows of 8 (like the Launch Control 3's encoders) at (10, 36) in the card, rounded 3. No
+panel behind them and nothing under them: overlapping boxes did not draw in the wanted order
+(see "Panels"). Swatches are saved `hidden 1`. The item's colour has `bordercolor TEXT`.
+Picking a colour, the button again, or any other action in the card (select another item,
+Map) closes it and shows the card's controls again. The item's colour then replaces
 `ACCENT` on its own control (dial arc: `dialcolor`, `activedialcolor`) and the card title.
 
 **Destructive mode (`live.text`, e.g. Store)**: like a button but `ARMED` when on, `TEXT` on it.
@@ -207,3 +216,8 @@ This is the single source of truth for how devices look. When you build or chang
   swatch is emphasised (bigger, border, others dimmed, title in its colour). Not yet checked in Live.
 - 2026-12-09, **Mapper**: the swatch row became a colour button + in-device pop-over (4 × 4,
   20 px swatches): the user wanted bigger swatches and no floating window. Not yet checked in Live.
+- 2026-12-09, **Mapper**: checked in Live: the pop-over did not work. Its panel drew under the
+  slot controls and over its swatches, and the background panel hid the sidebar and card (all
+  #151619 in a screenshot): Max draws the first box of the file in front. Boxes are now
+  reversed at build, and the palette takes the place of the card's controls (2 × 8, 26 px)
+  instead of covering them. Not yet checked in Live.

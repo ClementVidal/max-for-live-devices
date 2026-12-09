@@ -11,12 +11,23 @@
 //   bang              live.thisdevice: Live API ready
 //   knobcount n         knob count (2, 4, 8, 16)            (from mapper.js)
 //   knobname k <words>  knob k's name                       (from mapper.js)
+//   knobinfo k <words>  what knob k drives: "Echo › Feedback +2" (from mapper.js)
 //   knobvalue k v       knob k's value, 0..100              (from mapper.js)
 //   knobcolor k r g b   knob k's colour, 0..127 a channel   (from mapper.js)
 //   presetstate p s     preset p (0-7): 0 empty, 1 filled, 2 current (from mapper.js)
 // Outlet 0 -> mapper.js (through deferlow):
 //   "ctl k v"   an encoder moved, set knob k to v (0..100)
 //   "pbtn p"    one of the 8 bottom buttons pressed: preset p
+//   "storepreset p"  Shift held + bottom button p: save the knobs in preset p
+//   "sel k"     encoder of knob k touched: edit that knob in the device
+//
+// On the LC3, while linked:
+//   - each encoder's screen shows its knob's name, what it drives, and its value; touching
+//     the encoder brings that screen up and selects the knob in the device;
+//   - each encoder's LED has its knob's colour, dim at 0 %, full at 100 %;
+//   - holding Shift makes the 8 bottom buttons blink red: a button then saves the preset;
+//   - the screen at rest shows the track, the current preset and the 8 knob names of the
+//     row last touched or turned.
 //
 // LC3 MIDI (programmer's reference guide v1.1, DAW mode):
 //   DAW mode on/off: note 12 on channel 16 (9Fh 0Ch 7Fh / 00h)
@@ -27,7 +38,11 @@
 //   06 <target> <field> <text> (set a text field). Encoder displays use target = their CC.
 //   LED colour: SysEx ... 01 53 <CC> <R> <G> <B> (0-127 each). Encoders take their knob's colour.
 //   feature controls, CC on channel 7: 1Eh = surface mode (02h DAW Control),
-//   45h / 48h = row 1 / row 2 relative output (00h: off, absolute).
+//   45h / 48h = row 1 / row 2 relative output (00h: off, absolute), 47h = touch events
+//   (7Fh on), 3Fh = Shift (the LC3 sends 7Fh pressed, 00h released).
+//   touch events: CC on channel 15, 127 touched / 0 released. The guide does not give their
+//   CC numbers: taken as the encoders' (13-28).
+//   display arrangements: 2 = title, name, value (encoders); 3 = title + 8 names (at rest).
 
 autowatch = 0;
 inlets = 1;
@@ -38,7 +53,9 @@ var ENC_CC = 13;                 // first encoder CC
 var ENC_STATUS = 0xBF;           // Control Change, channel 16
 var DAW_NOTE = [0x9F, 0x0C];     // + 7Fh on / 00h off
 var SYSEX = [0xF0, 0x00, 0x20, 0x29, 0x02, 0x16];
-var CFG_NAME_VALUE = 0x61;       // show on change (bit 6) and touch (bit 5), arrangement 1
+var CFG_ENCODER = 0x62;          // show on change (bit 6) and touch (bit 5), arrangement 2
+var CFG_IDLE = 0x03;             // stationary display: title + 8 names
+var SHOW = 0x7F;                 // configure value that brings a display up
 var CFG_DEFAULT = 0x64;          // same triggers, arrangement 4 (name + numeric value)
 var STATIONARY = 0x35;
 var LINK_DELAY = 150;
@@ -46,12 +63,19 @@ var FEATURE = 0xB6;              // Control Change, channel 7
 var ROW_RELATIVE = [0x45, 0x48];
 var BTN_CC = 37;                 // first of the 8 buttons under the encoders
 var BTN_STATUS = 0xB0;           // Control Change, channel 1
+var TOUCH_STATUS = 0xBE;         // Control Change, channel 15
+var TOUCH_EVENTS = 0x47;         // feature control: touch events on/off
+var SHIFT_CC = 0x3F;             // feature control: Shift
 var PRESETS = 8;
 // LED colours, RGB 0-127
 var GREY = [85, 85, 85];         // knob colour until mapper.js sends one (default grey)
 var ORANGE = [127, 84, 16];      // current preset (the device's accent)
 var DIM_WHITE = [24, 24, 28];    // preset with values saved
 var OFF = [0, 0, 0];
+var RED = [110, 18, 14];         // Shift held: a button saves its preset
+var LED_MIN = 0.12;              // encoder LED brightness at 0 % (1 at 100 %)
+var LED_MS = 40;                 // value LEDs are sent at most this often
+var BLINK_MS = 250;
 // Outgoing MIDI goes through a queue, a few messages at a time: sent in one burst, the LC3
 // dropped some (LEDs left in its default colours).
 var PUMP_MS = 10, PER_TICK = 12;
@@ -63,9 +87,12 @@ var ready = false;
 var thePatcher = null;
 var knobCount = 8;
 var names = [];
+var infos = [];
 var values = [];
 var colors = [];
-for (var k = 0; k < MAX_KNOBS; k++) { names[k] = "Knob " + (k + 1); values[k] = 0; colors[k] = GREY; }
+for (var k = 0; k < MAX_KNOBS; k++) {
+    names[k] = "Knob " + (k + 1); infos[k] = "No target"; values[k] = 0; colors[k] = GREY;
+}
 
 var myDeviceId = 0;
 var myTrackId = 0;
@@ -103,7 +130,7 @@ function status(text, color) {
 
 function ascii(text, max) {
     // The LC3 shows ASCII 20h-7Eh only
-    var s = String(text).replace(/[^\x20-\x7e]/g, "");
+    var s = String(text).replace(/\u203a/g, ">").replace(/[^\x20-\x7e]/g, "");
     return s.substring(0, max);
 }
 
@@ -245,6 +272,7 @@ function link() {
     send(DAW_NOTE.concat([0x7F]));
     send([FEATURE, ROW_RELATIVE[0], 0x00]);              // both rows absolute
     send([FEATURE, ROW_RELATIVE[1], 0x00]);
+    send([FEATURE, TOUCH_EVENTS, 0x7F]);                 // tell us when an encoder is touched
     wait(SETTLE_MS);                                     // the LC3 redraws its surface
     var ccs = [];
     for (var k = 0; k < knobCount; k++) {
@@ -255,28 +283,27 @@ function link() {
         var l = { k: k, enc: e, control: control, lastIn: -1, sent: -1, seen: false };
         links.push(l);
         observe(e, control);
+        linkTouch(e);
         ccs.push(ENC_CC + e);
     }
     linkButtons();
+    linkShift();
     post("Mapper LC3: linked " + links.length + " knobs to encoder CCs " + ccs.join(" ") +
          " (channel 16), presets to button CCs 37-44 (channel 1)\n");
     // What shows first: LEDs and positions, then the screens
     var i;
     for (i = 0; i < links.length; i++) {
-        led(ENC_CC + links[i].enc, colors[links[i].k]);
+        led(ENC_CC + links[i].enc, ledColour(links[i].k));
         setPosition(links[i], Math.round(values[links[i].k] * 1.27));
     }
     showPresets();
     for (i = 0; i < links.length; i++) showName(links[i]);
-    var track = new LiveAPI("id " + myTrackId);
-    configure(STATIONARY, 0x02);                  // 3 lines: title, name, value
-    setText(STATIONARY, 0, "MAPPER");
-    setText(STATIONARY, 1, ascii(track.get("name"), 24));
-    setText(STATIONARY, 2, knobCount + " knobs");
-    configure(STATIONARY, 0x7F);                  // bring it up
+    trackName = String(new LiveAPI("id " + myTrackId).get("name"));
+    idleRow = 0;
+    showIdle();
     // the LEDs once more, in case the LC3 redrew its own colours over them
     wait(SETTLE_MS);
-    for (i = 0; i < links.length; i++) led(ENC_CC + links[i].enc, colors[links[i].k]);
+    for (i = 0; i < links.length; i++) led(ENC_CC + links[i].enc, ledColour(links[i].k));
     showPresets();
     linked = true;
     status("LC3: linked", THEME.accent);
@@ -284,9 +311,13 @@ function link() {
 
 function unlink() {
     if (!linked) return;
+    stopBlink();
+    shiftHeld = false;
+    dirtyLeds = {};
     for (var i = 0; i < links.length; i++) {
         var l = links[i];
         surface.call("release_control", controlName(l.enc));
+        surface.call("release_control", touchName(l.enc));
         configure(ENC_CC + l.enc, CFG_DEFAULT);
         led(ENC_CC + l.enc, OFF);
     }
@@ -296,15 +327,90 @@ function unlink() {
         led(BTN_CC + grabbedButtons[i], OFF);
     }
     grabbedButtons = [];
+    if (shiftGrabbed) surface.call("release_control", SHIFT_NAME);
+    shiftGrabbed = false;
+    send([FEATURE, TOUCH_EVENTS, 0x00]);
     send(DAW_NOTE.concat([0x00]));               // back to standalone: the LC3 works as usual
     linked = false;
     status("LC3: idle", THEME.dim);
 }
 
+// An encoder's screen: knob name, what it drives, value
 function showName(l) {
-    configure(ENC_CC + l.enc, CFG_NAME_VALUE);
+    configure(ENC_CC + l.enc, CFG_ENCODER);
     setText(ENC_CC + l.enc, 0, ascii(names[l.k], 24));
-    setText(ENC_CC + l.enc, 1, valueText(values[l.k]));
+    setText(ENC_CC + l.enc, 1, ascii(infos[l.k], 24));
+    setText(ENC_CC + l.enc, 2, valueText(values[l.k]));
+}
+
+// ---------------------------------------------------------------- the screen at rest
+
+var trackName = "";
+var idleRow = 0;                  // 0: top row of encoders, 1: bottom row
+
+function idleTitle() {
+    var cur = -1;
+    for (var p = 0; p < PRESETS; p++) if (presetStates[p] === 2) cur = p;
+    return ascii(trackName, 16) + (cur >= 0 ? " - P" + (cur + 1) : "");
+}
+
+// Knob on encoder e (-1: none)
+function knobOnEncoder(e) {
+    for (var i = 0; i < links.length; i++) if (links[i].enc === e) return links[i].k;
+    return -1;
+}
+
+function idleName(col) {
+    var k = knobOnEncoder(idleRow * 8 + col);
+    return k >= 0 ? ascii(names[k], 12) : " ";
+}
+
+function showIdle() {
+    configure(STATIONARY, CFG_IDLE);
+    setText(STATIONARY, 0, idleTitle());
+    for (var c = 0; c < 8; c++) setText(STATIONARY, 1 + c, idleName(c));
+    configure(STATIONARY, SHOW);
+}
+
+// The screen at rest shows the row last touched or turned
+function setIdleRow(e) {
+    var row = e < 8 ? 0 : 1;
+    if (row === idleRow) return;
+    idleRow = row;
+    for (var c = 0; c < 8; c++) setText(STATIONARY, 1 + c, idleName(c));
+}
+
+// ---------------------------------------------------------------- LEDs follow the values
+
+// Knob k's colour, dim at 0 %, full at 100 %
+function ledColour(k) {
+    var f = LED_MIN + (1 - LED_MIN) * Math.max(0, Math.min(100, values[k])) / 100;
+    var c = colors[k], out = [];
+    for (var i = 0; i < 3; i++) out.push(Math.round(c[i] * f));
+    return out;
+}
+
+var dirtyLeds = {};               // knob -> true: LED to send
+var ledTask = null;
+var ledPending = false;
+
+// Values change fast (an encoder turned, a preset recalled): send their LEDs in batches
+function ledLater(k) {
+    dirtyLeds[k] = true;
+    if (ledPending) return;
+    if (!ledTask) ledTask = new Task(sendDirtyLeds, this);
+    ledPending = true;
+    ledTask.schedule(LED_MS);
+}
+
+function sendDirtyLeds() {
+    ledPending = false;
+    if (!linked) { dirtyLeds = {}; return; }
+    for (var k in dirtyLeds) {
+        var l = linkFor(Number(k));
+        if (l) led(ENC_CC + l.enc, ledColour(l.k));
+    }
+    dirtyLeds = {};
 }
 
 // Set the encoder's position; the LC3 may send it back: that is not a move.
@@ -347,6 +453,7 @@ function encoderMoved(e, control) {
             post("Mapper LC3: encoder " + (l.enc + 1) + " (CC " + (ENC_CC + l.enc) + ") -> knob " + (l.k + 1) + "\n");
         }
         l.lastIn = cc;
+        setIdleRow(l.enc);
         outlet(0, "ctl", l.k, cc / 1.27);
     };
 }
@@ -354,6 +461,84 @@ function encoderMoved(e, control) {
 function linkFor(k) {
     for (var i = 0; i < links.length; i++) if (links[i].k === k) return links[i];
     return null;
+}
+
+// ---------------------------------------------------------------- touch
+
+var touchObservers = {};          // control id -> LiveAPI
+
+function touchName(e) { return "Mapper_Touch_" + (e + 1); }
+
+function linkTouch(e) {
+    var name = touchName(e);
+    var control = idFrom(surface.call("get_control", name));
+    if (!control) control = idFrom(surface.call("register_midi_control", name, TOUCH_STATUS, ENC_CC + e));
+    if (!control) { post("Mapper LC3: could not register touch " + (e + 1) + "\n"); return; }
+    surface.call("grab_control", name);
+    if (touchObservers[control]) return;
+    var api = new LiveAPI(touched(e), "id " + control);
+    api.property = "value";
+    touchObservers[control] = api;
+}
+
+var touchSeen = false;
+
+function touched(e) {
+    return function (args) {
+        if (args[0] !== "value" || !linked || Number(args[1]) <= 0) return;
+        var k = knobOnEncoder(e);
+        if (k < 0) return;
+        if (!touchSeen) {
+            touchSeen = true;
+            post("Mapper LC3: touch on encoder " + (e + 1) + " (CC " + (ENC_CC + e) + ", channel 15) -> knob " + (k + 1) + "\n");
+        }
+        configure(ENC_CC + e, SHOW);   // bring up its screen: name, targets, value
+        setIdleRow(e);
+        outlet(0, "sel", k);
+    };
+}
+
+// ---------------------------------------------------------------- Shift: store presets
+
+var SHIFT_NAME = "Mapper_Shift";
+var shiftObserver = null;
+var shiftGrabbed = false;
+var shiftHeld = false;
+
+function linkShift() {
+    var control = idFrom(surface.call("get_control", SHIFT_NAME));
+    if (!control) control = idFrom(surface.call("register_midi_control", SHIFT_NAME, FEATURE, SHIFT_CC));
+    if (!control) { post("Mapper LC3: could not register Shift\n"); return; }
+    surface.call("grab_control", SHIFT_NAME);
+    shiftGrabbed = true;
+    if (shiftObserver) return;
+    shiftObserver = new LiveAPI(shiftChanged, "id " + control);
+    shiftObserver.property = "value";
+}
+
+function shiftChanged(args) {
+    if (args[0] !== "value" || !linked) return;
+    var held = Number(args[1]) > 0;
+    if (held === shiftHeld) return;
+    shiftHeld = held;
+    if (held) { blinkOn = false; blink(); }
+    else { stopBlink(); showPresets(); }
+}
+
+var blinkTask = null;
+var blinkOn = false;
+
+function blink() {
+    if (!shiftHeld || !linked) return;
+    blinkOn = !blinkOn;
+    for (var p = 0; p < PRESETS; p++) led(BTN_CC + p, blinkOn ? RED : presetColour(presetStates[p]));
+    if (!blinkTask) blinkTask = new Task(blink, this);
+    blinkTask.schedule(BLINK_MS);
+}
+
+function stopBlink() {
+    if (blinkTask) blinkTask.cancel();
+    blinkOn = false;
 }
 
 // ---------------------------------------------------------------- preset buttons
@@ -389,7 +574,9 @@ function buttonPressed(p) {
     return function (args) {
         if (args[0] !== "value" || !linked) return;
         post("Mapper LC3: button " + (p + 1) + " (CC " + (BTN_CC + p) + ") value " + args[1] + "\n");
-        if (Number(args[1]) > 0) outlet(0, "pbtn", p);   // on press, not on release
+        if (Number(args[1]) <= 0) return;               // on press, not on release
+        if (shiftHeld) outlet(0, "storepreset", p);
+        else outlet(0, "pbtn", p);
     };
 }
 
@@ -452,7 +639,19 @@ function knobname(k) {
     if (k < 0 || k >= MAX_KNOBS || text === names[k]) return;
     names[k] = text;
     var l = linked ? linkFor(k) : null;
-    if (l) setText(ENC_CC + l.enc, 0, ascii(text, 24));
+    if (!l) return;
+    setText(ENC_CC + l.enc, 0, ascii(text, 24));
+    if ((l.enc < 8 ? 0 : 1) === idleRow) setText(STATIONARY, 1 + l.enc % 8, idleName(l.enc % 8));
+}
+
+function knobinfo(k) {
+    var a = arrayfromargs(arguments);
+    k = Number(a.shift());
+    var text = a.join(" ");
+    if (k < 0 || k >= MAX_KNOBS || text === infos[k]) return;
+    infos[k] = text;
+    var l = linked ? linkFor(k) : null;
+    if (l) setText(ENC_CC + l.enc, 1, ascii(text, 24));
 }
 
 function knobvalue(k, v) {
@@ -464,7 +663,8 @@ function knobvalue(k, v) {
     // echo of the encoder's own move: it is already there
     if (cc !== l.lastIn) setPosition(l, cc);
     l.lastIn = -1;
-    setText(ENC_CC + l.enc, 1, valueText(v));
+    setText(ENC_CC + l.enc, 2, valueText(v));
+    ledLater(k);
 }
 
 function knobcolor(k, r, g, b) {
@@ -473,13 +673,15 @@ function knobcolor(k, r, g, b) {
     if (c.join() === colors[k].join()) return;
     colors[k] = c;
     var l = linked ? linkFor(k) : null;
-    if (l) led(ENC_CC + l.enc, c);
+    if (l) led(ENC_CC + l.enc, ledColour(k));
 }
 
 function presetstate(p, st) {
     if (p < 0 || p >= PRESETS || presetStates[p] === st) return;
     presetStates[p] = st;
-    if (linked) led(BTN_CC + p, presetColour(st));
+    if (!linked) return;
+    if (!blinkOn) led(BTN_CC + p, presetColour(st));
+    setText(STATIONARY, 0, idleTitle());
 }
 
 function notifydeleted() {

@@ -122,6 +122,12 @@ function pressButton(p, v) {
     observers.filter(function (o) { return o.id === String(id) && o.property === "value"; })
         .forEach(function (o) { o.notify(); });
 }
+function notifyControl(name, v) {
+    var id = registered[name].id;
+    live[id].value = v;
+    observers.filter(function (o) { return o.id === String(id) && o.property === "value"; })
+        .forEach(function (o) { o.notify(); });
+}
 function isEncoder(name) { return /Encoder/.test(name); }
 function controlFor(e) { return registered["Mapper_Encoder_" + (e + 1)]; }
 function moveEncoder(e, cc) {
@@ -136,6 +142,7 @@ m.knobcount(8);
 m.knobname(0, "Filter", "Sweep");
 m.knobname(5, "Délai");          // non-ASCII is dropped on the LC3 screen
 m.knobvalue(0, 50);
+m.knobinfo(0, "Echo", "\u203a", "Feedback", "+1");
 m.presetstate(0, 1); m.presetstate(2, 2);
 m.bang();
 assert.strictEqual(Object.keys(registered).filter(isEncoder).length, 0, "link waits a moment (another Mapper may release)");
@@ -149,11 +156,23 @@ assert.strictEqual(registered["Mapper_Encoder_1"].status, 0xBF, "CC on channel 1
 assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 8, "all grabbed");
 assert.ok(midi.some(function (b) { return b.join() === [0xBF, 13, 64].join(); }), "encoder 1 set to 50 %");
 assert.strictEqual(text(13, 0), "Filter Sweep", "name on the LC3 screen");
-assert.strictEqual(text(13, 1), "50 %");
+assert.strictEqual(text(13, 1), "Echo > Feedback +1", "what it drives ('>' for the arrow)");
+assert.strictEqual(text(13, 2), "50 %");
+assert.strictEqual(text(14, 1), "No target");
+assert.ok(sysexes(0x04).some(function (b) { return b[7] === 13 && b[8] === 0x62; }),
+    "encoder screen: title, name, value (arrangement 2), on change and touch");
 assert.strictEqual(text(22, 0), "Dlai", "knob 6 of 8 = row 2, column 2: CC 22");
 assert.strictEqual(ui.lc3_status, "LC3: linked");
 assert.ok(midi.some(function (b) { return b.join() === [0xB6, 0x48, 0x00].join(); }), "row 2 absolute");
-assert.strictEqual(leds(13)[leds(13).length - 1], "85 85 85", "linked encoder: its knob colour (default grey)");
+assert.ok(midi.some(function (b) { return b.join() === [0xB6, 0x47, 0x7F].join(); }), "touch events on");
+// the screen at rest: track, current preset, the 8 names of the top row
+assert.ok(sysexes(0x04).some(function (b) { return b[7] === 0x35 && b[8] === 0x03; }), "title + 8 names");
+assert.strictEqual(text(0x35, 0), "Bass - P3", "track and current preset");
+assert.strictEqual(text(0x35, 1), "Filter Sweep", "row 1, first name");
+assert.strictEqual(text(0x35, 4), "Knob 4");
+assert.strictEqual(text(0x35, 5), " ", "encoder 5 drives nothing with 8 knobs");
+assert.strictEqual(leds(13)[leds(13).length - 1], "48 48 48", "linked encoder: its knob colour (default grey), at 50 %");
+assert.strictEqual(leds(14)[leds(14).length - 1], "10 10 10", "at 0 %: dim");
 assert.strictEqual(leds(13).length, 2, "LEDs sent twice (after the LC3 has redrawn)");
 assert.strictEqual(leds(17).length, 0, "encoder 5 not linked with 8 knobs");
 var waitAt = midi.findIndex(function (b) { return b[0] === 0xF0; });
@@ -193,7 +212,10 @@ assert.strictEqual(posts.filter(function (t) { return /encoder 1 \(CC 13\) -> kn
 midi = [];
 m.knobvalue(0, 100);             // mapper.js echoes the value
 assert.ok(!midi.some(function (b) { return b[0] === 0xBF; }), "no position echo to the encoder being turned");
-assert.strictEqual(text(13, 1), "100 %");
+assert.strictEqual(text(13, 2), "100 %");
+assert.strictEqual(leds(13).length, 0, "LEDs follow values in batches, a bit later");
+runTasks();
+assert.deepStrictEqual(leds(13), ["85 85 85"], "at 100 %: full colour");
 m.knobvalue(0, 20);              // preset recall: the encoder follows
 assert.ok(midi.some(function (b) { return b.join() === [0xBF, 13, 25].join(); }));
 
@@ -203,24 +225,75 @@ moveEncoder(8, 127);
 assert.deepStrictEqual(toMapper[toMapper.length - 1], ["ctl", 4, 100]);
 
 // ---- knob colour while linked: the encoder's LED follows; unlinked knobs: stored only
+m.knobvalue(0, 100); runTasks();
 m.knobcolor(0, 13, 63, 127);
 assert.strictEqual(leds(13).pop(), "13 63 127");
 var nl = leds(17).length;
-m.knobcolor(4, 127, 0, 0);       // knob 5 is on encoder 9 (CC 21) with 8 knobs
-assert.strictEqual(leds(21).pop(), "127 0 0");
+m.knobcolor(4, 127, 0, 0);       // knob 5 is on encoder 9 (CC 21) with 8 knobs, at 0 %
+assert.strictEqual(leds(21).pop(), "15 0 0", "dim at 0 %");
 assert.strictEqual(leds(17).length, nl);
 
 // ---- rename while linked
 m.knobname(0, "Cutoff");
 assert.strictEqual(text(13, 0), "Cutoff");
+m.knobinfo(0, "Auto", "Filter", "\u203a", "Frequency");
+assert.strictEqual(text(13, 1), "Auto Filter > Frequency");
+
+// ---- the screen at rest follows the row turned, the presets and the names
+moveEncoder(9, 127);             // knob 6 (row 2): the screen at rest shows row 2
+assert.strictEqual(text(0x35, 2), "Dlai");
+assert.strictEqual(text(0x35, 1), "Knob 5");
+m.presetstate(4, 1); m.presetstate(1, 2);
+assert.strictEqual(text(0x35, 0), "Bass - P2", "title follows the current preset");
+m.presetstate(1, 1);
+assert.strictEqual(text(0x35, 0), "Bass", "no current preset");
+m.knobname(5, "Delay");
+assert.strictEqual(text(0x35, 2), "Delay", "renaming a knob of the row shown updates it");
+
+// ---- touching an encoder: its screen comes up, the knob is selected in the device
+assert.strictEqual(registered["Mapper_Touch_1"].status, 0xBE, "touch: CC on channel 15");
+assert.strictEqual(registered["Mapper_Touch_1"].cc, 13);
+assert.ok(grabbed["Mapper_Touch_9"]);
+midi = []; toMapper = [];
+notifyControl("Mapper_Touch_2", 127);
+assert.deepStrictEqual(toMapper.pop(), ["sel", 1], "touch selects knob 2");
+assert.ok(sysexes(0x04).some(function (b) { return b[7] === 14 && b[8] === 0x7F; }), "its screen comes up");
+assert.strictEqual(text(0x35, 1), "Cutoff", "screen at rest back on row 1");
+notifyControl("Mapper_Touch_2", 0);
+assert.strictEqual(toMapper.length, 0, "release does nothing");
+assert.ok(!registered["Mapper_Touch_5"], "encoder 5 drives nothing with 8 knobs: no touch");
+
+// ---- Shift held: buttons blink red, a button saves its preset
+assert.strictEqual(registered["Mapper_Shift"].status, 0xB6, "Shift: CC 3Fh on channel 7");
+assert.strictEqual(registered["Mapper_Shift"].cc, 0x3F);
+midi = [];
+notifyControl("Mapper_Shift", 127);
+assert.strictEqual(leds(37).pop(), "110 18 14", "blink: red");
+runTasks();
+assert.strictEqual(leds(37).pop(), "24 24 28", "blink: back to its state");
+runTasks();
+assert.strictEqual(leds(38).pop(), "110 18 14");
+pressButton(3, 127);
+assert.deepStrictEqual(toMapper.pop(), ["storepreset", 3], "Shift + button 4 saves preset 4");
+pressButton(3, 0);
+notifyControl("Mapper_Shift", 0);
+assert.strictEqual(leds(37).pop(), "24 24 28", "released: the preset colours");
+var nLeds = leds(37).length;
+runTasks();
+assert.strictEqual(leds(37).length, nLeds, "blinking stopped");
+pressButton(3, 127);
+assert.deepStrictEqual(toMapper.pop(), ["pbtn", 3], "without Shift: recall");
+pressButton(3, 0);
 
 // ---- 16 knobs: re-linked on all 16 encoders, in the same order as the device
+function ctlsFor(k) { return toMapper.filter(function (o) { return o[0] === "ctl" && o[1] === k; }).length; }
+var knob5Moves = ctlsFor(4);
 m.knobcount(16);
 assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 16);
 assert.strictEqual(leds(13).pop(), "13 63 127", "colours kept across a relink");
 moveEncoder(8, 127);
 assert.deepStrictEqual(toMapper[toMapper.length - 1], ["ctl", 8, 100], "16 knobs: encoder 9 = knob 9");
-assert.strictEqual(toMapper.filter(function (o) { return o[1] === 4; }).length, 1,
+assert.strictEqual(ctlsFor(4), knob5Moves,
     "encoder 9 no longer drives knob 5 (its knob with 8 knobs)");
 var n0 = toMapper.length;
 moveEncoder(8, 30);
@@ -240,6 +313,8 @@ nb = toMapper.length;
 pressButton(0, 127);
 assert.strictEqual(toMapper.length, nb, "released buttons recall nothing");
 assert.ok(midi.some(function (b) { return b.join() === [0x9F, 0x0C, 0x00].join(); }), "DAW mode off");
+assert.ok(!grabbed["Mapper_Touch_1"] && !grabbed["Mapper_Shift"], "touch and Shift released");
+assert.ok(midi.some(function (b) { return b.join() === [0xB6, 0x47, 0x00].join(); }), "touch events off");
 assert.strictEqual(ui.lc3_status, "LC3: idle");
 var before = toMapper.length;
 moveEncoder(0, 10);

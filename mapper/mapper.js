@@ -15,15 +15,17 @@
 //                        Launch Control button): recall, or save if Store is on
 //   store v              Store button toggled
 //   ctl k v              launchcontrol.js: an encoder moved, set knob k to v (0..100)
-//   colorpop             colour button clicked: open / close the colour pop-over
+//   colorpop             colour button clicked: open / close the colour palette
 //   pickcolor i          colour swatch i (0-15) clicked: colour of the knob being edited
+//   storepreset p        launchcontrol.js: Shift + bottom button p, save the knobs in preset p
+//   (sel k also comes from launchcontrol.js: an encoder touched)
 //
 // Outlets:
 //   0: "r value"     r = remote index (k*4+s), value 0..1  -> live.remote~ left inlet (@normalized 1)
 //   1: "r id N"      -> live.remote~ right inlet (N = 0 releases the parameter)
 //   2: 1 / 0         -> live.map: start / stop listening for a click in Live
 //   3: "setwidth W"  -> live.thisdevice: device width follows the knob count
-//   4: knobcount / knobname / knobvalue / knobcolor / presetstate -> launchcontrol.js
+//   4: knobcount / knobname / knobinfo / knobvalue / knobcolor / presetstate -> launchcontrol.js
 //
 // Presets: 8 snapshots of the 16 knob values. Recalling one sets the knobs, which
 // drives their targets. The 8 preset buttons are momentary Live parameters, so each can be
@@ -82,15 +84,15 @@ var LAYOUT = {
     editor: {
         editor_card: [0, 6, 270, 156],
         edit_title: [10, 12, 150, 14],
-        color_btn: [224, 10, 36, 16],   // the knob's colour; opens the pop-over
-        color_pop: [150, 30, 110, 110], // pop-over background, over the slots
+        color_btn: [224, 10, 36, 16],   // the knob's colour; opens the colour palette
         knob_name: [10, 28, 250, 20],
         hdr_target: [10, 54, 80, 12],
         hdr_min: [184, 54, 30, 12],
         hdr_max: [216, 54, 30, 12]
     },
-    // pop-over swatches: 4 x 4, x relative to the card
-    swatchX: 157, swatchY: 37, swatch: 20, swatchPitch: 24, swatchCols: 4,
+    // colour palette: 2 rows of 8 (as the LC3's encoders), x relative to the card. It takes
+    // the place of the name field and the slots, hidden meanwhile: nothing overlaps.
+    swatchX: 10, swatchY: 36, swatch: 26, swatchPitch: 31, swatchCols: 8,
     slotY: 70, slotH: 22,
     slot: {                    // per slot row, y relative to the row
         slot_map_: [10, 0, 34, 18],
@@ -294,9 +296,19 @@ function refreshEditor() {
     refreshKnobNames();
 }
 
-// Colour: a button in the knob's colour opens a pop-over of the 16 colours; the knob's
-// colour has a light border there. The card title takes the colour too.
+// Colour: a button in the knob's colour opens the palette of 16 colours in the card, in place
+// of the name field and the slots (hidden meanwhile: overlapping boxes draw in an order that
+// is not the one wanted). The knob's colour has a light border there. The card title takes
+// the colour too.
 var popOpen = false;
+
+// What the palette covers
+function coveredByPalette() {
+    var list = ["knob_name", "hdr_target", "hdr_min", "hdr_max"];
+    for (var s = 0; s < SLOTS; s++)
+        for (var p in LAYOUT.slot) list.push(p + s);
+    return list;
+}
 
 function refreshSwatches() {
     var c = paletteRGB(colors[editKnob]);
@@ -304,8 +316,11 @@ function refreshSwatches() {
     uiAttr("color_btn", "activebgcolor", c);
     uiAttr("edit_title", "textcolor", c);
     var hide = popOpen ? 0 : 1;
-    var pop = ui("color_pop");
-    if (pop) pop.hidden = hide;
+    var covered = coveredByPalette();
+    for (var j = 0; j < covered.length; j++) {
+        var b = ui(covered[j]);
+        if (b) b.hidden = popOpen ? 1 : 0;
+    }
     for (var i = 0; i < PALETTE.length; i++) {
         var o = ui("color_" + i);
         if (o) o.hidden = hide;
@@ -328,12 +343,26 @@ function refreshKnobColors() {
     }
 }
 
+// What knob k drives, in a few words: "Echo › Feedback +2" (LC3 screen, on touch).
+function targetSummary(k) {
+    var first = "", n = 0;
+    for (var s = 0; s < SLOTS; s++) {
+        var t = targets[k][s];
+        if (!t.id) continue;
+        if (!n) first = t.label;
+        n++;
+    }
+    if (!n) return "No target";
+    return n > 1 ? first + " +" + (n - 1) : first;
+}
+
 function refreshKnobNames() {
     for (var k = 0; k < MAX_KNOBS; k++) {
         var label = knobName(k);
         uiAttr("sel_" + k, "text", label);
         uiAttr("sel_" + k, "texton", label);
         outlet(4, "knobname", k, label);
+        outlet(4, "knobinfo", k, targetSummary(k));
         // a knob that controls nothing has a dimmed name
         uiAttr("sel_" + k, "activetextcolor", mappedCount(k) ? THEME.text : THEME.dim);
         uiSet("sel_" + k, k === editKnob ? 1 : 0);
@@ -569,6 +598,14 @@ function pbtn(p) {
     } else if (presets[p]) {
         recallPreset(p);
     }
+    refreshPresets();
+}
+
+// Shift + a bottom button on the Launch Control: save the knobs in preset p.
+function storepreset(p) {
+    if (!ready || p < 0 || p >= PRESETS) return;
+    storePreset(p);
+    storeMode = false;
     refreshPresets();
 }
 
