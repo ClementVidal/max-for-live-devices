@@ -1,0 +1,198 @@
+// Runs launchcontrol.js outside Max, against a fake Live set and MaxForLive surface.
+// node test/launchcontrol.test.js
+var fs = require("fs");
+var path = require("path");
+var vm = require("vm");
+var assert = require("assert");
+
+// ---- fake Live set: id -> object
+var live = {
+    1: { type: "Application", path: "live_app", control_surfaces: [0, 50] },
+    2: { type: "SongView", path: "live_set view" },
+    10: { type: "Track", name: "Bass", devices: [30], parent: 0 },
+    11: { type: "Track", name: "Drums", devices: [], parent: 0 },
+    30: { type: "MaxDevice", name: "Mapper", parent: 10 },
+    50: { type: "MaxForLive" }
+};
+var selected = 10;
+var midi = [];                 // what the surface sent to the LC3
+var grabbed = {};
+var registered = {};           // name -> {id, status, cc}
+var nextId = 100;
+var observers = [];
+
+function LiveAPI(a, b) {
+    var cb = typeof a === "function" ? a : null;
+    var p = cb ? b : a;
+    var id = 0;
+    if (/^id /.test(p)) id = Number(p.slice(3));
+    else if (p === "this_device") id = 30;
+    else for (var k in live) if (live[k].path === p) id = Number(k);
+    if (!live[id]) id = 0;
+    this.id = String(id);
+    this.type = id ? live[id].type : undefined;
+    this.cb = cb;
+    var prop = "";
+    var self = this;
+    Object.defineProperty(this, "property", {
+        get: function () { return prop; },
+        set: function (v) { prop = v; if (v) { observers.push(self); self.notify(); } }
+    });
+}
+LiveAPI.prototype.notify = function () {
+    if (!this.cb || !this.property) return;
+    var o = live[Number(this.id)];
+    if (this.property === "selected_track") this.cb(["selected_track", "id", selected]);
+    else if (this.property === "value") this.cb(["value", o.value || 0]);
+};
+LiveAPI.prototype.get = function (prop) {
+    var o = live[Number(this.id)];
+    if (prop === "name") return [o.name];
+    if (prop === "canonical_parent") return ["id", o.parent || 0];
+    if (prop === "selected_track") return ["id", selected];
+    if (prop === "devices" || prop === "control_surfaces") {
+        var out = [];
+        (o[prop] || []).forEach(function (i) { out.push("id", i); });
+        return out;
+    }
+    throw new Error("unexpected get " + prop);
+};
+LiveAPI.prototype.call = function (fn) {
+    var a = Array.prototype.slice.call(arguments, 1);
+    assert.strictEqual(this.id, "50", "calls go to the MaxForLive surface");
+    if (fn === "send_midi") { midi.push(a); return; }
+    if (fn === "get_control") return registered[a[0]] ? ["id", registered[a[0]].id] : ["id", 0];
+    if (fn === "register_midi_control") {
+        assert.ok(!registered[a[0]], "a name is registered once (MaxForLive raises otherwise)");
+        assert.ok([0x90, 0xB0, 0xE0].indexOf(a[1] & 0xF0) >= 0 && a[2] >= 0 && a[2] <= 127);
+        var id = nextId++;
+        registered[a[0]] = { id: id, status: a[1], cc: a[2] };
+        live[id] = { type: "MidiControl", value: 99 };
+        return ["id", id];
+    }
+    // MxDCore takes one argument: the control's name (or the control itself)
+    if (fn === "grab_control") { assert.ok(registered[a[0]], "grab a registered name"); grabbed[a[0]] = true; return; }
+    if (fn === "release_control") { assert.strictEqual(a.length, 1); delete grabbed[a[0]]; return; }
+    throw new Error("unexpected call " + fn);
+};
+
+var tasks = [];
+function Task(fn, obj) { this.fn = fn; this.obj = obj; tasks.push(this); }
+Task.prototype.schedule = function () { this.due = true; };
+function runTasks() { tasks.forEach(function (t) { if (t.due) { t.due = false; t.fn.call(t.obj); } }); }
+
+var ui = {};
+var toMapper = [];
+var sandbox = {
+    LiveAPI: LiveAPI, Task: Task, JSON: JSON, Math: Math, Number: Number, String: String,
+    outlet: function (n) { toMapper.push(Array.prototype.slice.call(arguments, 1)); },
+    arrayfromargs: function (a) { return Array.prototype.slice.call(a); },
+    post: function () {}
+};
+vm.createContext(sandbox);
+vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "launchcontrol.js"), "utf8"), sandbox);
+sandbox.patcher = { getnamed: function (n) {
+    return { message: function (s, v) { ui[n] = v; }, setattr: function () {} };
+} };
+var m = sandbox;
+
+function sysexes(cmd) {
+    return midi.filter(function (b) { return b[0] === 0xF0 && b[6] === cmd; });
+}
+function text(target, field) {
+    var hits = sysexes(0x06).filter(function (b) { return b[7] === target && b[8] === field; });
+    if (!hits.length) return null;
+    return String.fromCharCode.apply(null, hits[hits.length - 1].slice(9, -1));
+}
+function controlFor(e) { return registered["Mapper_Encoder_" + (e + 1)]; }
+function moveEncoder(e, cc) {
+    var id = controlFor(e).id;
+    live[id].value = cc;
+    observers.filter(function (o) { return o.id === String(id) && o.property === "value"; })
+        .forEach(function (o) { o.notify(); });
+}
+
+// ---- mapper.js sends the knobs (8 by default), then live.thisdevice bangs
+m.knobcount(8);
+m.knobname(0, "Filter", "Sweep");
+m.knobname(5, "Délai");          // non-ASCII is dropped on the LC3 screen
+m.knobvalue(0, 50);
+m.bang();
+assert.strictEqual(Object.keys(registered).length, 0, "link waits a moment (another Mapper may release)");
+runTasks();
+
+// DAW mode on, 8 encoders registered: CC 13-16 and 21-24 on channel 16 (2 rows of 4)
+assert.deepStrictEqual(midi[0], [0x9F, 0x0C, 0x7F], "DAW mode on");
+var ccs = Object.keys(registered).map(function (n) { return registered[n].cc; }).sort(function (a, b) { return a - b; });
+assert.deepStrictEqual(ccs, [13, 14, 15, 16, 21, 22, 23, 24]);
+assert.strictEqual(registered["Mapper_Encoder_1"].status, 0xBF, "CC on channel 16");
+assert.strictEqual(Object.keys(grabbed).length, 8, "all grabbed");
+assert.ok(midi.some(function (b) { return b.join() === [0xBF, 13, 64].join(); }), "encoder 1 set to 50 %");
+assert.strictEqual(text(13, 0), "Filter Sweep", "name on the LC3 screen");
+assert.strictEqual(text(13, 1), "50 %");
+assert.strictEqual(text(22, 0), "Dlai", "knob 6 of 8 = row 2, column 2: CC 22");
+assert.strictEqual(ui.lc3_status, "LC3: linked");
+assert.ok(midi.every(function (b) { return b.every(function (x) { return x >= 0 && x <= 255; }); }));
+assert.ok(sysexes(0x06).every(function (b) { return b.slice(1, -1).every(function (x) { return x < 128; }); }),
+    "SysEx data bytes are 7-bit");
+
+// ---- turning an encoder drives the knob; the stale value at observe time was ignored
+assert.strictEqual(toMapper.length, 0, "no move on link");
+moveEncoder(0, 127);
+assert.deepStrictEqual(toMapper[0], ["ctl", 0, 100]);
+midi = [];
+m.knobvalue(0, 100);             // mapper.js echoes the value
+assert.ok(!midi.some(function (b) { return b[0] === 0xBF; }), "no position echo to the encoder being turned");
+assert.strictEqual(text(13, 1), "100 %");
+m.knobvalue(0, 20);              // preset recall: the encoder follows
+assert.ok(midi.some(function (b) { return b.join() === [0xBF, 13, 25].join(); }));
+
+// knob 5 (index 4) of 8 is row 2, first column: encoder 9, CC 21
+moveEncoder(8, 0);
+assert.deepStrictEqual(toMapper[toMapper.length - 1], ["ctl", 4, 0]);
+
+// ---- rename while linked
+m.knobname(0, "Cutoff");
+assert.strictEqual(text(13, 0), "Cutoff");
+
+// ---- 16 knobs: re-linked on all 16 encoders, in the same order as the device
+m.knobcount(16);
+assert.strictEqual(Object.keys(grabbed).length, 16);
+moveEncoder(8, 127);
+assert.deepStrictEqual(toMapper[toMapper.length - 1], ["ctl", 8, 100], "16 knobs: encoder 9 = knob 9");
+
+// ---- another track selected: released, DAW mode off
+midi = [];
+selected = 11;
+observers[0].notify();
+assert.strictEqual(Object.keys(grabbed).length, 16, "nothing changes inside the notification");
+runTasks();
+assert.strictEqual(Object.keys(grabbed).length, 0, "released");
+assert.ok(midi.some(function (b) { return b.join() === [0x9F, 0x0C, 0x00].join(); }), "DAW mode off");
+assert.strictEqual(ui.lc3_status, "LC3: idle");
+var before = toMapper.length;
+moveEncoder(0, 10);
+assert.strictEqual(toMapper.length, before, "released encoders don't drive the knobs");
+
+// ---- back on the track: linked again, controls reused (not registered twice)
+selected = 10;
+observers[0].notify();
+runTasks();
+assert.strictEqual(Object.keys(grabbed).length, 16);
+assert.strictEqual(Object.keys(registered).length, 16);
+
+// ---- a second Mapper earlier on the same track takes over
+live[31] = { type: "MaxDevice", name: "Mapper", parent: 10 };
+live[10].devices = [31, 30];
+observers[0].notify();
+runTasks();
+assert.strictEqual(Object.keys(grabbed).length, 0, "not the first Mapper on the track: released");
+
+// ---- no MaxForLive surface: says so
+live[10].devices = [30];
+live[1].control_surfaces = [0];
+observers[0].notify();
+runTasks();
+assert.strictEqual(ui.lc3_status, "LC3: set MaxForLive");
+
+console.log("launchcontrol.js: all tests passed");

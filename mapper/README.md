@@ -41,6 +41,27 @@ En survolant n'importe quel contrôle, l'Info View de Live (en bas à gauche) ex
 - **×** : supprime la cible, le paramètre redevient normal.
 - Min, Max et × sont grisés tant que l'emplacement est vide.
 
+**Launch Control 3 (Novation, pas le XL)**
+
+Quand la piste sélectionnée contient ce Mapper, les encodeurs du LC3 pilotent ses knobs et
+l'écran du LC3 affiche le nom et la valeur du knob tourné. Les knobs sont à la même place que
+sur le device (2 rangées) : avec 16 knobs, les 16 encodeurs ; avec 8, les 4 de gauche de chaque
+rangée. Quand on sélectionne une autre piste, le LC3 est relâché et revient en mode normal
+(standalone). La ligne `LC3:` en bas à gauche indique l'état (`linked`, `idle`, ou
+`set MaxForLive` si le réglage ci-dessous manque).
+
+Réglage, une fois, dans Live > Settings > Link, Tempo & MIDI :
+- **Control Surface** : `MaxForLive` dans un emplacement libre ; **Input** et **Output** : le port
+  **DAW** du Launch Control 3 (pas le port MIDI principal).
+- Si un autre emplacement utilise le script Novation `Launch Control 3` sur ce même port DAW,
+  le mettre sur `None` : les deux se disputeraient le contrôleur.
+- Dans la section MIDI Ports, rien d'autre à activer pour ce port.
+
+Le script Novation n'est pas utilisé : Mapper déclare lui-même les 16 encodeurs (CC 13-28,
+canal 16) auprès de la surface MaxForLive, met le LC3 en mode DAW, et écrit l'écran en SysEx
+(guide de programmation Novation v1.1). S'il y a plusieurs Mapper sur la piste, le premier prend
+le contrôleur.
+
 Comportements :
 - Une cible mappée est « prise » (grisée dans Live) et suit le knob, sans créer d'étapes
   d'annulation (`live.remote~`).
@@ -59,4 +80,5 @@ Comportements :
 - `build.py` : génère le device avec MaxPyLang (`../.venv/bin/python build.py`) et y embarque
   `mapper.js`.
 - `mapper.js` : toute la logique (mapping, plages, presets, sauvegarde).
-- `test/mapper.test.js` : tests de la logique hors Max (`node test/mapper.test.js`).
+- `launchcontrol.js` : le lien avec le Launch Control 3 (embarqué aussi).
+- `test/*.test.js` : tests de la logique hors Max (`node test/mapper.test.js`, `node test/launchcontrol.test.js`).

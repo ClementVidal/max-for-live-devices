@@ -14,12 +14,14 @@
 //   pbtn p               preset button p (0-7) pressed (mouse, MIDI mapping, automation):
 //                        recall, or save if Store is on
 //   store v              Store button toggled
+//   ctl k v              launchcontrol.js: an encoder moved, set knob k to v (0..100)
 //
 // Outlets:
 //   0: "r value"     r = remote index (k*4+s), value 0..1  -> live.remote~ left inlet (@normalized 1)
 //   1: "r id N"      -> live.remote~ right inlet (N = 0 releases the parameter)
 //   2: 1 / 0         -> live.map: start / stop listening for a click in Live
 //   3: "setwidth W"  -> live.thisdevice: device width follows the knob count
+//   4: knobcount / knobname / knobvalue -> launchcontrol.js (Launch Control 3)
 //
 // Presets: 8 snapshots of the 16 knob values. Recalling one sets the knobs, which
 // drives their targets. The 8 preset buttons are momentary Live parameters, so each can be
@@ -31,7 +33,7 @@
 
 autowatch = 0;
 inlets = 1;
-outlets = 4;
+outlets = 5;
 
 var MAX_KNOBS = 16;
 var SLOTS = 4;
@@ -268,6 +270,7 @@ function refreshKnobNames() {
         var label = knobName(k);
         uiAttr("sel_" + k, "text", label);
         uiAttr("sel_" + k, "texton", label);
+        outlet(4, "knobname", k, label);
         // a knob that controls nothing has a dimmed name
         uiAttr("sel_" + k, "activetextcolor", mappedCount(k) ? THEME.text : THEME.dim);
         uiSet("sel_" + k, k === editKnob ? 1 : 0);
@@ -317,6 +320,7 @@ function bang() {
     applyLayout();
     refreshEditor();
     refreshPresets();
+    sendLaunchControl();
     if (!refreshTask) {
         refreshTask = new Task(refreshPaths, this);
         refreshTask.interval = 2000;
@@ -329,6 +333,22 @@ function knob(k, v) {
     knobVals[k] = Math.max(0, Math.min(1, v / 100));
     if (!ready) return;
     for (var s = 0; s < SLOTS; s++) sendValue(k, s);
+    outlet(4, "knobvalue", k, knobVals[k] * 100);
+}
+
+// An encoder of the Launch Control moved: turn the dial, which outputs into knob().
+function ctl(k, v) {
+    if (!ready || k < 0 || k >= knobCount) return;
+    var d = ui("knob_" + k);
+    if (d) d.message("float", Math.max(0, Math.min(100, v)));
+}
+
+function sendLaunchControl() {
+    outlet(4, "knobcount", knobCount);
+    for (var k = 0; k < MAX_KNOBS; k++) {
+        outlet(4, "knobname", k, knobName(k));
+        outlet(4, "knobvalue", k, knobVals[k] * 100);
+    }
 }
 
 function count(i) {
@@ -344,6 +364,7 @@ function count(i) {
     sendAllValues();
     applyLayout();
     refreshEditor();
+    outlet(4, "knobcount", knobCount);
 }
 
 function sel(k) {

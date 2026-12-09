@@ -138,6 +138,10 @@ Max 24 characters; empty resets to the default.
 **Section label / list text (`live.comment`)**: see Typography. List text that reflects state
 (a target name, a prompt) is set from JS with `set` and its `textcolor`.
 
+**Status line (`live.comment`, sidebar bottom, e.g. `LC3: linked`)**: 9.5 pt, at
+(10, 152, 84 × 12). `DIM` when idle, `ACCENT` when active, `ERROR` when a setting is missing,
+with a short text that says which setting.
+
 ## States (set from JS)
 
 | State | Look |
@@ -175,3 +179,5 @@ This is the single source of truth for how devices look. When you build or chang
 - 2026-12-09, **Mapper**: preset buttons became momentary, mappable recall buttons (component
   "Recall button"); a separate number parameter for the current preset was judged useless and
   removed.
+- 2026-12-09, **Mapper** (branch launch-control-mapping): status line for the Launch Control 3
+  link (component "Status line").

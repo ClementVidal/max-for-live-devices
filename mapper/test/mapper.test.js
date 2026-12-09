@@ -44,6 +44,7 @@ var uiState = {};
 var out = [];      // outlets 0 and 1 (to live.remote~)
 var picker = [];   // outlet 2 (to live.map)
 var widths = [];   // outlet 3 (setwidth, to live.thisdevice)
+var lc3 = [];       // outlet 4 (to launchcontrol.js)
 var rects = {};    // presentation_rect set by applyLayout
 var notified = 0;
 function box(name) {
@@ -65,6 +66,7 @@ var sandbox = {
     outlet: function (n) {
         var rest = Array.prototype.slice.call(arguments, 1);
         if (n === 2) picker.push(rest[0]);
+        else if (n === 4) lc3.push(rest);
         else if (n === 3) { assert.strictEqual(rest[0], "setwidth"); widths.push(rest[1]); }
         else out.push(rest);
     },
@@ -95,6 +97,14 @@ assert.strictEqual(widths[widths.length - 1], 108 + 4 * 60 + 6 + 270 + 6, "width
 assert.strictEqual(uiState["edit_title"], "KNOB 1");
 assert.strictEqual(uiState["slot_name_0"], "\u2014");
 assert.strictEqual(uiState["slot_clear_0.active"], "0", "remove inactive on an empty slot");
+assert.ok(lc3.some(function (o) { return o[0] === "knobcount" && o[1] === 8; }), "knob count sent to the LC3 script");
+assert.ok(lc3.some(function (o) { return o[0] === "knobname" && o[1] === 15 && o[2] === "Knob 16"; }));
+m.ctl(2, 40);                                 // an LC3 encoder turns knob 3's dial
+assert.strictEqual(uiState["knob_2"], "40");
+assert.deepStrictEqual(lc3[lc3.length - 1], ["knobvalue", 2, 40], "the value goes back to the LC3");
+m.ctl(12, 40);                                // knob 13 hidden with 8 knobs: ignored
+assert.strictEqual(uiState["knob_12"], undefined);
+m.ctl(2, 0);
 m.bang(); m.bang();
 assert.strictEqual(tasks.length, 1, "repeated bangs (preset load, save) create one refresh task");
 

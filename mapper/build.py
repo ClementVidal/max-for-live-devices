@@ -173,6 +173,13 @@ this_device = place("live.thisdevice", 20, 340)
 connections += [(this_device.outs[0], mapper.ins[0]),
                 (mapper.outs[3], this_device.ins[0])]   # setwidth
 
+# Launch Control 3: launchcontrol.js links the LC3's encoders and screen to the knobs while
+# the selected track holds this device (through a MaxForLive control surface).
+lc3 = place("js launchcontrol.js", 200, 520, varname="launchcontrol")
+lc3_defer = place("deferlow", 200, 560)    # encoder moves come from a Live notification
+connections += [(this_device.outs[0], lc3.ins[0]), (mapper.outs[4], lc3.ins[0]),
+                (lc3.outs[0], lc3_defer.ins[0]), (lc3_defer.outs[0], mapper.ins[0])]
+
 # The mapping state is saved in the Live Set by a pattr bound to the js (getvalueof /
 # setvalueof), in Parameter Mode as a Blob (type 3), Stored Only (visibility 1).
 # For an object box Max reads parameter_enable from saved_object_attributes.
@@ -225,6 +232,10 @@ store = ui("live.text", [10, 131, 82, 17], varname="preset_store", style="store"
 store.parameter("Store")
 hide_param(store)
 to_mapper(store, "store", 900, 120)
+
+label([10, 152, 84, 12], "LC3: idle", varname="lc3_status", style="slot_text",
+      annotation="Launch Control 3: linked while this track is selected. Needs the MaxForLive "
+                 "control surface on the LC3's DAW port (Live Settings > Link, Tempo & MIDI).")
 
 # ---------------------------------------------------------------- knobs
 for k in range(MAX_KNOBS):
@@ -303,15 +314,18 @@ patch.save(DEVICE, device_type="audio_effect")
 #   is then a single file: no .js next to it, no Freeze needed.
 data = load_amxd(DEVICE)
 data["patcher"].update(openinpresentation=1, devicewidth=float(DEVICE_WIDTH))
-code = (HERE / "mapper.js").read_text()
+embedded = set()
 for entry in data["patcher"]["boxes"]:
     box = entry["box"]
-    if str(box.get("text", "")).startswith("js ") and box["text"].endswith("mapper.js"):
+    text = str(box.get("text", ""))
+    if text.startswith("js ") and text.endswith(".js"):
+        source = text.split()[-1]
+        code = (HERE / source).read_text()
         box.update(text="v8 @embed 1", filename="none",
                    saved_object_attributes={"embed": 1, "parameter_enable": 0},
                    textfile={"text": code, "filename": "none", "flags": 1, "embed": 1, "autowatch": 1})
-        break
-else:
-    raise RuntimeError("js mapper.js box not found")
+        embedded.add(source)
+if embedded != {"mapper.js", "launchcontrol.js"}:
+    raise RuntimeError(f"js boxes embedded: {sorted(embedded)}")
 save_amxd(data, DEVICE, device_type="audio_effect")
 print("built", HERE / DEVICE)
