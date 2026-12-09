@@ -201,47 +201,53 @@ var after = JSON.parse(m.getvalueof()).t;
 assert.strictEqual(after.length, 2);
 assert.strictEqual(after[1][2], "", "path dropped");
 
-// ---- presets
+// ---- presets: momentary buttons (mouse, MIDI mapping); the current one is orange
+var ORANGE = "1 0.66 0.26 1", SURF = "0.188 0.196 0.22 1";
+var TEXT = "0.88 0.89 0.91 1", DIM = "0.47 0.49 0.54 1", DARK = "0.082 0.086 0.098 1";
 m.setvalueof(JSON.stringify([]));            // old format (targets only, empty): no presets
-assert.strictEqual(uiState["preset_0.activetextcolor"], "0.47 0.49 0.54 1", "empty preset dimmed");
+assert.strictEqual(uiState["preset_0.activetextcolor"], DIM, "empty preset dimmed");
+assert.strictEqual(uiState["preset_0.bgcolor"], SURF);
 m.setvalueof(saved);
 m.knob(0, 10); m.knob(5, 70);
-m.pbtn(2);                                    // empty slot, Store off: nothing
-assert.strictEqual(uiState["preset_2"], "0");
+m.pbtn(2, "bang");                            // empty slot, Store off: nothing
+assert.strictEqual(uiState["preset_2.bgcolor"], SURF);
 m.store(1);
 assert.strictEqual(uiState["preset_store"], "1");
-m.pbtn(2);                                    // Store on: save into preset 3
+m.pbtn(2, "bang");                            // Store on: save into preset 3
 assert.strictEqual(uiState["preset_store"], "0", "Store turns off after saving");
-assert.strictEqual(uiState["preset_2"], "1", "saved preset is the current one");
-assert.strictEqual(uiState["preset_2.activetextcolor"], "0.88 0.89 0.91 1", "filled preset not dimmed");
-assert.strictEqual(uiState["preset_param"], "3");
+assert.strictEqual(uiState["preset_2.bgcolor"], ORANGE, "saved preset is the current one");
+assert.strictEqual(uiState["preset_2.activebgcolor"], ORANGE);
+assert.strictEqual(uiState["preset_2.activetextcolor"], DARK, "dark text on orange");
 
 m.knob(0, 90); m.knob(5, 0);
-m.store(1); m.pbtn(4);                        // preset 5 = 90 / 0
+m.store(1); m.pbtn(4, "bang");                // preset 5 = 90 / 0
+assert.strictEqual(uiState["preset_2.bgcolor"], SURF, "only one current preset");
+assert.strictEqual(uiState["preset_2.activetextcolor"], TEXT, "filled preset not dimmed");
 out = [];
-m.pbtn(2);                                    // recall preset 3
+m.pbtn(2, "bang");                            // recall preset 3
 assert.strictEqual(uiState["knob_0"], "10");
 assert.strictEqual(uiState["knob_5"], "70");
 assert.deepStrictEqual(last(0), [0, 0.1], "recall drives the targets");
-assert.strictEqual(uiState["preset_param"], "3");
-
-m.preset(5);                                  // Preset parameter (automation / MIDI)
+assert.strictEqual(uiState["preset_2.bgcolor"], ORANGE);
+m.pbtn(4, "bang");                            // a mapped pad pressed: same path
 assert.strictEqual(uiState["knob_0"], "90");
-m.preset(8);                                  // empty: ignored
+m.pbtn(7, "bang");                            // empty: ignored
 assert.strictEqual(uiState["knob_0"], "90");
+assert.strictEqual(uiState["preset_4.bgcolor"], ORANGE);
 
 var withPresets = JSON.parse(m.getvalueof());
 assert.deepStrictEqual(withPresets.p[2].slice(0, 6), [10, 0, 0, 0, 0, 70]);
 assert.strictEqual(withPresets.p[0], null);
+assert.strictEqual(withPresets.c, 4, "current preset saved");
 
-// reload: presets come back; the Preset value restored before init does not recall
+// reload: presets and the current one come back; a button press before init does nothing
 vm.runInContext("ready = false; pendingState = null; currentPreset = -1; for (var p = 0; p < PRESETS; p++) presets[p] = null;", sandbox);
 m.setvalueof(JSON.stringify(withPresets));
 m.knob(0, 33);
-m.preset(3);
+m.pbtn(2, "bang");
 m.bang();
-assert.strictEqual(uiState["preset_2"], "1", "current preset restored");
-assert.strictEqual(uiState["preset_4.activetextcolor"], "0.88 0.89 0.91 1");
+assert.strictEqual(uiState["preset_4.bgcolor"], ORANGE, "current preset restored");
+assert.strictEqual(uiState["preset_2.activetextcolor"], TEXT);
 assert.ok(Math.abs(last(0)[1] - 0.33) < 1e-9, "knob value from the Set kept at load");
 
 // ---- rename: textedit sends "text <name>"

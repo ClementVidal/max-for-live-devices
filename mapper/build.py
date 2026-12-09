@@ -96,6 +96,10 @@ STYLE = {
                    bgcolor=SURF, activebgcolor=SURF, bgoncolor=ACCENT, activebgoncolor=ACCENT,
                    textcolor=FAINT, activetextcolor=TEXT, textoffcolor=FAINT, activetextoncolor=BG,
                    bordercolor=NONE, focusbordercolor=ACCENT),
+    "preset": dict(fontname=FONT, fontsize=9.0, rounded=3.0,
+                   bgcolor=SURF, activebgcolor=SURF, bgoncolor=ACCENT, activebgoncolor=ACCENT,
+                   textcolor=DIM, activetextcolor=DIM, textoffcolor=DIM, activetextoncolor=BG,
+                   bordercolor=NONE, focusbordercolor=ACCENT),
     "store": dict(fontname=FONT, fontsize=9.0, rounded=3.0,
                   bgcolor=SURF, activebgcolor=SURF, bgoncolor=ARMED, activebgoncolor=ARMED,
                   textcolor=DIM, activetextcolor=TEXT, activetextoncolor=TEXT,
@@ -205,26 +209,22 @@ to_mapper(count, "count", 20, 300)
 
 label([10, 74, 84, 12], "PRESETS")
 for p in range(PRESETS):
+    # Momentary buttons, and real Live parameters ("Preset 1".."Preset 8"): each can be
+    # MIDI-mapped to a pad. mapper.js colors the current preset (bgcolor / activebgcolor).
     b = ui("live.text", [10 + (p % 4) * 21, 88 + (p // 4) * 20, 19, 17], varname=f"preset_{p}",
-           style="button", raw=dict(mode=1, text=str(p + 1), texton=str(p + 1),
-           annotation=f"Preset {p + 1}: click to recall the knob values saved here. To save "
-                      "the current values here, turn Store on, then click. Dimmed: empty."))
-    b.parameter(f"Preset Button {p + 1}")
-    hide_param(b)
+           style="preset", raw=dict(mode=0, text=str(p + 1), texton=str(p + 1),
+           annotation=f"Preset {p + 1}: recall the knob values saved here (orange: current, dimmed: "
+                      "empty). Turn Store on first to save the current values here instead. "
+                      "MIDI-map it to recall from a controller."))
+    b.parameter(f"Preset {p + 1}")
     to_mapper(b, f"pbtn {p}", 20 + p * 110, 120)
 
-store = ui("live.text", [10, 131, 40, 17], varname="preset_store", style="store",
+store = ui("live.text", [10, 131, 82, 17], varname="preset_store", style="store",
            raw=dict(mode=1, text="Store", texton="Store",
-                    annotation="Store: turn on, then click a preset number to save the current knob values there."))
+                    annotation="Store: turn on, then press a preset to save the current knob values there."))
 store.parameter("Store")
 hide_param(store)
 to_mapper(store, "store", 900, 120)
-
-preset_param = ui("live.numbox", [54, 131, 40, 17], varname="preset_param", style="numbox",
-                  raw=dict(annotation="Preset: the current preset (1-8). Automate it or map it to "
-                                      "a MIDI control to switch presets; empty presets are skipped."))
-preset_param.parameter("Preset", 1, PRESETS, initial=1, integer=True, unit="int")
-to_mapper(preset_param, "preset", 1010, 120)
 
 # ---------------------------------------------------------------- knobs
 for k in range(MAX_KNOBS):

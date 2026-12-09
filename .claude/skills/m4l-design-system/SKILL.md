@@ -113,6 +113,12 @@ text `DIM` (or `TEXT` when the item is in use, set from JS), `ACCENT` when selec
 text `TEXT` when active, `FAINT` when inactive; rounded 3; `focusbordercolor ACCENT`.
 Mode 1 (toggle) for states, mode 0 (button) for actions.
 
+**Recall button (`live.text` mode 0, e.g. presets 1-8)**: momentary, and a visible Live
+parameter so it can be MIDI-mapped to a pad. Square 19 × 17, `SURF`, text `TEXT` (filled) or
+`DIM` (empty). The current one is shown by color, set from JS: `bgcolor` and `activebgcolor`
+`ACCENT`, `activetextcolor` `BG`. Don't use a toggle for "current item": a mapped pad would
+toggle it off.
+
 **Destructive mode (`live.text`, e.g. Store)**: like a button but `ARMED` when on, `TEXT` on it.
 
 **Remove (`live.text` mode 0, `×`)**: transparent, 14 × 14, rounded 7, `FAINT` when inactive,
@@ -141,6 +147,7 @@ Max 24 characters; empty resets to the default.
 | Waiting for the user (e.g. Map on) | prompt in `ACCENT` ("Click a parameter in Live…") |
 | Refused / error | message in `ERROR`, short, says what to do ("Not a parameter: click a knob or slider") |
 | Selected item | `ACCENT_BG` background, `ACCENT` text |
+| Current item of a set (current preset) | `ACCENT` background, `BG` text |
 | Unused item (knob controls nothing, empty preset) | `DIM` text |
 | Armed destructive mode | `ARMED` background |
 
@@ -165,3 +172,6 @@ This is the single source of truth for how devices look. When you build or chang
   rename field, auto width. Checked in Live 12.4: explicit colors on `live.*` objects,
   `setwidth` on `live.thisdevice`, `setboxattr presentation_rect` from JS, and `textedit` input
   all work.
+- 2026-12-09, **Mapper**: preset buttons became momentary, mappable recall buttons (component
+  "Recall button"); a separate number parameter for the current preset was judged useless and
+  removed.

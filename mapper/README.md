@@ -19,11 +19,11 @@ En survolant n'importe quel contrôle, l'Info View de Live (en bas à gauche) ex
 **Colonne de gauche**
 - **KNOBS 2 / 4 / 8 / 16** : nombre de knobs affichés ; le device se redimensionne. Les knobs
   masqués libèrent leurs cibles mais gardent leur mapping, qui revient si on les réaffiche.
-- **1 … 8** : presets. Un clic rappelle les valeurs des 16 knobs enregistrées dans ce preset
-  (les cibles suivent). Les presets vides sont grisés.
-- **Store** : l'activer puis cliquer un preset pour y enregistrer les valeurs actuelles.
-- **Preset** (le petit nombre) : le preset courant. C'est un paramètre Live : on peut
-  l'automatiser ou le mapper à un contrôle MIDI pour changer de preset (les vides sont ignorés).
+- **1 … 8** : presets. Un appui rappelle les valeurs des 16 knobs enregistrées dans ce preset
+  (les cibles suivent). Le preset courant est orange, les presets vides sont grisés.
+  Chaque bouton est un paramètre Live (`Preset 1` … `Preset 8`) : en mode MIDI Map, on mappe
+  chacun sur un pad ou un bouton du contrôleur pour rappeler le preset d'un appui.
+- **Store** : l'activer puis appuyer sur un preset pour y enregistrer les valeurs actuelles.
 
 **Knobs**
 - Chaque knob (`Knob 1` … `Knob 16` dans Live) s'automatise ou se mappe en MIDI comme

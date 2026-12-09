@@ -11,9 +11,9 @@
 //   clear s              Clear button of slot s
 //   rmin s v / rmax s v  range of slot s, in % (0..100)
 //   picked id N          live.map: the Live element the user clicked (through deferlow)
-//   pbtn p               preset button p (0-7) clicked: recall, or save if Store is on
+//   pbtn p               preset button p (0-7) pressed (mouse, MIDI mapping, automation):
+//                        recall, or save if Store is on
 //   store v              Store button toggled
-//   preset n             "Preset" parameter (1-8) changed (automation, MIDI): recall
 //
 // Outlets:
 //   0: "r value"     r = remote index (k*4+s), value 0..1  -> live.remote~ left inlet (@normalized 1)
@@ -22,7 +22,8 @@
 //   3: "setwidth W"  -> live.thisdevice: device width follows the knob count
 //
 // Presets: 8 snapshots of the 16 knob values. Recalling one sets the knobs, which
-// drives their targets.
+// drives their targets. The 8 preset buttons are momentary Live parameters, so each can be
+// MIDI-mapped to a pad; the current preset is shown by its color, set here.
 //
 // State (targets, ranges, presets, knob names) is saved in the Live Set through a [pattr]
 // bound to this object (getvalueof / setvalueof), as a JSON string. Live ids change between
@@ -46,6 +47,8 @@ var THEME = {
     text: [0.88, 0.89, 0.91, 1],
     dim: [0.47, 0.49, 0.54, 1],
     accent: [1.0, 0.66, 0.26, 1],
+    bg: [0.082, 0.086, 0.098, 1],
+    surf: [0.188, 0.196, 0.22, 1],
     error: [1.0, 0.43, 0.39, 1]
 };
 
@@ -290,9 +293,11 @@ function applyLayout() {
 function refreshPresets() {
     uiSet("preset_store", storeMode ? 1 : 0);
     for (var p = 0; p < PRESETS; p++) {
-        // empty slots are dimmed
-        uiAttr("preset_" + p, "activetextcolor", presets[p] ? THEME.text : THEME.dim);
-        uiSet("preset_" + p, p === currentPreset ? 1 : 0);
+        // the current preset is orange, empty ones are dimmed
+        var cur = p === currentPreset;
+        uiAttr("preset_" + p, "bgcolor", cur ? THEME.accent : THEME.surf);
+        uiAttr("preset_" + p, "activebgcolor", cur ? THEME.accent : THEME.surf);
+        uiAttr("preset_" + p, "activetextcolor", cur ? THEME.bg : presets[p] ? THEME.text : THEME.dim);
     }
 }
 
@@ -454,7 +459,7 @@ function refreshPaths() {
 // ---------------------------------------------------------------- presets
 
 function pbtn(p) {
-    if (p < 0 || p >= PRESETS) return;
+    if (!ready || p < 0 || p >= PRESETS) return;
     if (storeMode) {
         storePreset(p);
         storeMode = false;
@@ -469,26 +474,16 @@ function store(v) {
     refreshPresets();
 }
 
-function preset(n) {
-    var p = Math.floor(n) - 1;
-    // Live restores parameters before the device is ready: just remember the value then.
-    if (!ready) { currentPreset = p; return; }
-    if (p === currentPreset || p < 0 || p >= PRESETS || !presets[p]) return;
-    recallPreset(p);
-    refreshPresets();
-}
-
 function storePreset(p) {
     presets[p] = [];
     for (var k = 0; k < MAX_KNOBS; k++) presets[p][k] = Math.round(knobVals[k] * 10000) / 100;
     currentPreset = p;
-    uiSet("preset_param", p + 1);
     notifyclients();
 }
 
 function recallPreset(p) {
     currentPreset = p;
-    uiSet("preset_param", p + 1);
+    notifyclients();
     // Sending the value to each dial makes it output, as if turned: Live records the
     // change and the dial's value reaches knob() and the targets.
     for (var k = 0; k < MAX_KNOBS; k++) {
@@ -507,7 +502,7 @@ function getvalueof() {
             if (t.path || t.lo !== 0 || t.hi !== 1)
                 out.push([k, s, t.path, t.lo, t.hi]);
         }
-    return JSON.stringify({ t: out, p: presets, n: names });
+    return JSON.stringify({ t: out, p: presets, n: names, c: currentPreset });
 }
 
 function setvalueof() {
@@ -535,6 +530,7 @@ function applyState(str) {
     if (data && data.t === undefined) data = { t: data, p: [] };  // format before presets
     for (var p = 0; p < PRESETS; p++) presets[p] = (data.p && data.p[p]) ? data.p[p] : null;
     for (var k = 0; k < MAX_KNOBS; k++) names[k] = (data.n && data.n[k]) ? String(data.n[k]) : "";
+    currentPreset = (typeof data.c === "number" && data.c < PRESETS) ? data.c : -1;
     data = data.t || [];
     for (k = 0; k < MAX_KNOBS; k++)
         for (var s = 0; s < SLOTS; s++) targets[k][s] = emptySlot();
