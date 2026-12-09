@@ -54,7 +54,7 @@ CARD_GAP, CARD_W, MARGIN = 6, 270, 6
 EDITOR = {
     "editor_card": [0, 6, 270, 156],
     "edit_title": [10, 12, 150, 14],
-    "color_btn": [224, 10, 36, 16],    # the knob's colour; opens the colour palette
+    "color_btn": [236, 10, 24, 16],    # the knob's colour; opens the colour palette
     "knob_name": [10, 28, 250, 20],
     "hdr_target": [10, 54, 80, 12],
     "hdr_min": [184, 54, 30, 12],
@@ -63,6 +63,7 @@ EDITOR = {
 # colour palette: 2 rows of 8 (as the LC3's encoders), shown in the card in place of the
 # name field and the slots, which mapper.js hides meanwhile (nothing overlaps)
 SWATCH_X, SWATCH_Y, SWATCH, SWATCH_PITCH, SWATCH_COLS = 10, 36, 26, 31, 8
+RESET_KNOB = [10, 104, 110, 18]   # under the palette, shown with it: resets the knob
 SLOT_Y, SLOT_H = 70, 22
 SLOT = {
     "slot_map_": [10, 0, 34, 18],
@@ -81,6 +82,7 @@ SETTINGS = {
     "set_pin_hint": [10, 50, 250, 12],      # right under its toggles, far from the next one
     "set_sticky": [10, 82, 110, 18],
     "set_sticky_hint": [10, 102, 250, 12],
+    "reset_all": [10, 134, 110, 18],        # resets every knob and the presets (2 clicks)
     # help card, right of the Settings card: what each LC3 control does
     "help_card": [276, 6, 330, 156],
     "help_title": [286, 12, 310, 14],
@@ -127,6 +129,7 @@ def layout_for(n):
     for i in range(len(PALETTE)):
         rects[f"color_{i}"] = [cx + SWATCH_X + (i % SWATCH_COLS) * SWATCH_PITCH,
                                SWATCH_Y + (i // SWATCH_COLS) * SWATCH_PITCH, SWATCH, SWATCH]
+    rects["reset_knob"] = [cx + RESET_KNOB[0], RESET_KNOB[1], RESET_KNOB[2], RESET_KNOB[3]]
     for s in range(SLOTS):
         for prefix, (x, y, w, h) in SLOT.items():
             rects[f"{prefix}{s}"] = [cx + x, SLOT_Y + s * SLOT_H + y, w, h]
@@ -135,7 +138,7 @@ def layout_for(n):
     return rects
 
 
-VERSION = "1.0"
+VERSION = "1.1"
 DESCRIPTION = (f"Mapper {VERSION}, by MAIIRE. Maps up to 16 knobs to any parameters anywhere in the Live Set "
                "(up to 4 targets per knob, each with its own range), with 8 presets. Binds itself "
                "automatically to a Novation Launch Control 3: its encoders, screen and LEDs follow"
@@ -424,6 +427,15 @@ for i, h in enumerate(PALETTE):
     hide_param(sw)
     to_mapper(sw, f"pickcolor {i}", 20 + i * 70, 720)
 
+rk = ui("live.text", None, varname="reset_knob", style="button",
+        raw=dict(mode=0, text="Reset knob", texton="Reset knob", hidden=1,
+                 annotation="Reset knob: back to a new knob. Its targets are released, its value "
+                            "goes to 0, its name and colour back to the defaults. The other knobs "
+                            "and the presets do not change."))
+rk.parameter("Reset Knob")
+hide_param(rk)
+to_mapper(rk, "resetknob", 1340, 120)
+
 # ---------------------------------------------------------------- Settings view
 # Hidden until the gear opens it; mapper.js then hides the knobs and the editor card.
 label(None, "LAUNCH CONTROL 3", varname="set_title", style=None, textcolor=ACCENT,
@@ -453,6 +465,15 @@ label(None, f"Mapper {VERSION}, by MAIIRE", varname="help_version", style="slot_
 for i, (key, text) in enumerate(HELP):
     label(None, key, varname=f"help_key_{i}", style="slot_text", textcolor=TEXT, hidden=1)
     label(None, text, varname=f"help_text_{i}", style="slot_text", hidden=1)
+ra = ui("live.text", None, varname="reset_all", style="button",
+        raw=dict(mode=0, text="Reset all knobs", texton="Reset all knobs", hidden=1,
+                 annotation="Reset all knobs: the device as new. Every target is released, every "
+                            "knob goes to 0 with its default name and colour, the presets are "
+                            "emptied. Click twice: the first click asks to confirm. The knob count "
+                            "and the Launch Control 3 settings do not change."))
+ra.parameter("Reset All")
+hide_param(ra)
+to_mapper(ra, "resetall", 1340, 160)
 label(None, "A track without a Mapper keeps the LC3 where it is.", varname="set_sticky_hint",
       style="slot_text", hidden=1)
 

@@ -54,6 +54,7 @@ function Task(fn, obj) { this.fn = fn; this.obj = obj; tasks.push(this); }
 Task.prototype.repeat = function () {};
 Task.prototype.run = function () { this.fn.call(this.obj); };
 Task.prototype.schedule = function () {};   // (checkBanks is run by hand)
+Task.prototype.cancel = function () {};
 
 // ---- fake patcher UI and outlets
 var uiState = {};
@@ -462,6 +463,44 @@ assert.strictEqual(m.getvalueof(), before);
 m.setvalueof(JSON.stringify({ t: [null, [99, 0, "", 0, 1], [0, 7, "", 0, 1], [1, 0, "", 0.2, 5], [1, 1, "", "x", 1]], p: [] }));
 var junk = JSON.parse(m.getvalueof());
 assert.deepStrictEqual(junk.t, [[1, 0, "", 0.2, 1]], "out-of-range entries skipped, range clamped / defaulted");
+m.setvalueof(before);
+
+// ---- Reset knob (under the palette) and Reset all knobs (Settings, two clicks)
+m.setvalueof(JSON.stringify({ t: [[1, 0, "live_set tracks 0 mixer_device sends 0", 0.2, 0.8],
+    [2, 1, "live_set tracks 0 devices 2 parameters 5", 0, 1]], p: [null, [10, 20]], n: ["", "Bass", "Drive"],
+    c: 1, col: [0, 3, 4], pin: [0, 0], st: 1 }));
+m.sel(1);
+m.knob(1, 60);
+m.colorpop();
+assert.strictEqual(uiState["reset_knob.hidden"], 0, "Reset knob shown with the palette");
+out = [];
+m.resetknob();
+assert.ok(out.some(function (o) { return o.join(" ") === "4 id 0"; }), "its target released");
+var st = JSON.parse(m.getvalueof());
+assert.deepStrictEqual(st.t, [[2, 1, "live_set tracks 0 devices 2 parameters 5", 0, 1]], "only this knob's targets go");
+assert.strictEqual(st.n[1], "", "default name");
+assert.strictEqual(st.col[1], 15, "default colour");
+assert.strictEqual(st.n[2], "Drive", "the other knobs unchanged");
+assert.strictEqual(st.col[2], 4);
+assert.strictEqual(uiState["knob_1"], "0", "value 0");
+assert.deepStrictEqual(st.p[1], [10, 20], "presets unchanged");
+assert.strictEqual(uiState["reset_knob.hidden"], 1, "the palette closes");
+// Reset all: the first click arms, the second resets
+m.gear(1);
+m.resetall();
+st = JSON.parse(m.getvalueof());
+assert.strictEqual(st.t.length, 1, "first click: nothing reset yet");
+assert.ok(vm.runInContext("resetArmed", sandbox), "armed");
+m.resetall();
+st = JSON.parse(m.getvalueof());
+assert.deepStrictEqual(st.t, [], "every target released");
+assert.ok(st.p.every(function (x) { return x === null; }), "presets emptied");
+assert.ok(st.n.every(function (x) { return x === ""; }) && st.col.every(function (x) { return x === 15; }));
+assert.strictEqual(st.c, -1);
+assert.ok(!vm.runInContext("resetArmed", sandbox), "disarmed after");
+m.resetall();                     // armed again, then the Settings closed: disarmed
+m.gear(0);
+assert.ok(!vm.runInContext("resetArmed", sandbox), "closing the Settings disarms it");
 m.setvalueof(before);
 
 // ---- Push banks: the knobs in use 8 a bank, then the presets; never duplicated

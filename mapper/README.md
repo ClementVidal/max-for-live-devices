@@ -1,4 +1,4 @@
-# Mapper 1.0
+# Mapper 1.1
 
 Par **MAIIRE**.
 
@@ -44,6 +44,9 @@ En survolant n'importe quel contrôle, l'Info View de Live (en bas à gauche) ex
 - **Le bouton de couleur** à droite de `KNOB n` : ouvre les 16 couleurs (palette des clips de
   Live) à la place des emplacements. La couleur colore l'arc du knob, sa barre, le titre, et la
   LED de son encodeur sur le LC3.
+- **Reset knob** (sous les couleurs, quand elles sont ouvertes) : remet le knob à neuf. Ses
+  cibles sont libérées, sa valeur passe à 0, son nom et sa couleur reviennent par défaut. Les
+  autres knobs et les presets ne changent pas.
 - **Map** : l'activer, puis cliquer un paramètre dans Live. La ligne affiche
   `Device › Paramètre` (ou `Piste › Send A` pour le mixer). `—` = emplacement libre.
 - **Min / Max** : valeur de la cible quand le knob est à 0 % / 100 %. Min > Max inverse le sens.
@@ -137,6 +140,9 @@ avec `launchcontrol.js`).
 - **Pin A** / **Pin B** : épingle ce Mapper (voir plus haut). L'activer ici l'enlève à
   l'autre Mapper. Un Mapper peut avoir les deux.
 - **Sticky** : voir plus haut. Le même pour tous les Mapper du Set.
+- **Reset all knobs** : le device comme neuf (toutes les cibles libérées, knobs à 0, noms et
+  couleurs par défaut, presets vidés). Deux clics : le premier demande confirmation (bouton
+  rouge « Click again: reset », 3 s). Le nombre de knobs et les réglages du LC3 restent.
 
 ## Push
 
@@ -149,6 +155,8 @@ chargement.
 
 ## Versions
 
+- **1.1** (2026-12-09) : bouton de couleur plus étroit ; **Reset knob** sous les couleurs,
+  **Reset all knobs** dans les Settings.
 - **1.0** (2026-12-09) : première version finale.
   - 2 à 16 knobs, 4 cibles par knob avec plage min/max, noms et couleurs, 8 presets.
   - Launch Control 3 : liaison automatique au Mapper de la piste sélectionnée, écran (knobs,

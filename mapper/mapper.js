@@ -66,6 +66,7 @@ var THEME = {
     bg: [0.082, 0.086, 0.098, 1],
     surf: [0.188, 0.196, 0.22, 1],
     error: [1.0, 0.43, 0.39, 1],
+    armed: [0.85, 0.33, 0.3, 1],
     none: [0, 0, 0, 0]
 };
 
@@ -96,7 +97,7 @@ var LAYOUT = {
     editor: {
         editor_card: [0, 6, 270, 156],
         edit_title: [10, 12, 150, 14],
-        color_btn: [224, 10, 36, 16],   // the knob's colour; opens the colour palette
+        color_btn: [236, 10, 24, 16],   // the knob's colour; opens the colour palette
         knob_name: [10, 28, 250, 20],
         hdr_target: [10, 54, 80, 12],
         hdr_min: [184, 54, 30, 12],
@@ -105,6 +106,7 @@ var LAYOUT = {
     // colour palette: 2 rows of 8 (as the LC3's encoders), x relative to the card. It takes
     // the place of the name field and the slots, hidden meanwhile: nothing overlaps.
     swatchX: 10, swatchY: 36, swatch: 26, swatchPitch: 31, swatchCols: 8,
+    resetKnob: [10, 104, 110, 18],   // under the palette, shown with it: resets the knob
     slotY: 70, slotH: 22,
     slot: {                    // per slot row, y relative to the row
         slot_map_: [10, 0, 34, 18],
@@ -123,10 +125,11 @@ var LAYOUT = {
         set_pin_hint: [10, 50, 250, 12],      // right under its toggles, far from the next one
         set_sticky: [10, 82, 110, 18],
         set_sticky_hint: [10, 102, 250, 12],
+        reset_all: [10, 134, 110, 18],        // resets every knob and the presets (2 clicks)
         // help card, right of the Settings card: what each LC3 control does (build.py HELP)
         help_card: [276, 6, 330, 156],
         help_title: [286, 12, 310, 14],
-        help_version: [286, 148, 310, 12],     // "Mapper 1.0, by MAIIRE" (build.py VERSION)
+        help_version: [286, 148, 310, 12],     // "Mapper 1.1, by MAIIRE" (build.py VERSION)
         help_key_0: [286, 30, 98, 12], help_text_0: [384, 30, 216, 12],
         help_key_1: [286, 43, 98, 12], help_text_1: [384, 43, 216, 12],
         help_key_2: [286, 56, 98, 12], help_text_2: [384, 56, 216, 12],
@@ -169,6 +172,8 @@ function layoutFor(n) {
         r["color_" + i] = [cx + L.swatchX + (i % L.swatchCols) * L.swatchPitch,
                            L.swatchY + Math.floor(i / L.swatchCols) * L.swatchPitch, L.swatch, L.swatch];
     }
+    var rk = L.resetKnob;
+    r.reset_knob = [cx + rk[0], rk[1], rk[2], rk[3]];
     for (var s = 0; s < SLOTS; s++) {
         for (var p in L.slot) {
             var b = L.slot[p];
@@ -389,6 +394,7 @@ function applyVisibility() {
     var covered = coveredByPalette();
     for (i = 0; i < covered.length; i++) setHidden(covered[i], settingsOpen || popOpen);
     for (i = 0; i < PALETTE.length; i++) setHidden("color_" + i, settingsOpen || !popOpen);
+    setHidden("reset_knob", settingsOpen || !popOpen);
     for (var s in LAYOUT.settings) setHidden(s, !settingsOpen);
 }
 
@@ -591,6 +597,7 @@ function count(i) {
 
 function gear(v) {
     settingsOpen = !!v;
+    if (resetArmed) { if (resetTask) resetTask.cancel(); disarmReset(); }
     popOpen = false;
     setListening(-1);
     applyLayout();
@@ -662,6 +669,76 @@ function pickcolor(i) {
     refreshEditor();
     refreshKnobColors();
     notifyclients();
+}
+
+// ---------------------------------------------------------------- reset
+
+// Knob k as new: targets released (ranges back to full), value 0, default name and colour.
+// Presets keep their values.
+function resetKnobState(k) {
+    for (var s = 0; s < SLOTS; s++) {
+        if (targets[k][s].id) outlet(1, remoteIndex(k, s), "id", 0);
+        targets[k][s] = emptySlot();
+    }
+    names[k] = "";
+    colors[k] = DEFAULT_COLOR;
+    var d = ui("knob_" + k);
+    if (d) d.message("float", 0);           // the dial outputs: Live records it, knob() follows
+    else knobVals[k] = 0;
+}
+
+// Reset knob (under the palette): the knob being edited
+function resetknob() {
+    if (!ready) return;
+    setListening(-1);
+    popOpen = false;
+    resetKnobState(editKnob);
+    refreshEditor();
+    refreshKnobColors();
+    notifyclients();
+}
+
+// Reset all knobs (Settings): two clicks, the first arms it for a few seconds
+var RESET_ARM_MS = 3000;
+var resetArmed = false;
+var resetTask = null;
+
+function showResetAll() {
+    var text = resetArmed ? "Click again: reset" : "Reset all knobs";
+    uiAttr("reset_all", "text", text);
+    uiAttr("reset_all", "texton", text);
+    uiAttr("reset_all", "bgcolor", resetArmed ? THEME.armed : THEME.surf);
+    uiAttr("reset_all", "activebgcolor", resetArmed ? THEME.armed : THEME.surf);
+}
+
+function disarmReset() {
+    resetArmed = false;
+    showResetAll();
+}
+
+function resetall() {
+    if (!ready) return;
+    if (!resetTask) resetTask = new Task(disarmReset, this);
+    if (!resetArmed) {
+        resetArmed = true;
+        showResetAll();
+        resetTask.schedule(RESET_ARM_MS);
+        return;
+    }
+    resetTask.cancel();
+    disarmReset();
+    setListening(-1);
+    popOpen = false;
+    for (var k = 0; k < MAX_KNOBS; k++) resetKnobState(k);
+    for (var p = 0; p < PRESETS; p++) presets[p] = null;
+    currentPreset = -1;
+    storeMode = false;
+    editKnob = 0;
+    refreshEditor();
+    refreshKnobColors();
+    refreshPresets();
+    notifyclients();
+    post("Mapper: all knobs reset\n");
 }
 
 // ---------------------------------------------------------------- LC3 edit mode

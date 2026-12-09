@@ -156,7 +156,7 @@ parameter so it can be MIDI-mapped to a pad. Square 19 × 17, `SURF`, text `TEXT
 toggle it off.
 
 **Colour picker (button + palette in the card)**: never a floating window. A colour button
-(`live.text` mode 0, 36 × 16, rounded 3, `bordercolor BORDER`, background = the item's colour
+(`live.text` mode 0, 24 × 16 (the user found 36 too wide), rounded 3, `bordercolor BORDER`, background = the item's colour
 set from JS, a `▾` in `BG`) at the right end of the card's title row. A click turns the card
 into the palette: the card's other controls (name field, headers, slots) are hidden from JS
 and the 16 colours show in their place, as `live.text` mode 0 swatches, 26 × 26, pitch 31,
@@ -186,6 +186,13 @@ Pin A / Pin B) sit side by side, 6 px apart, and share one hint. A setting share
 the Set is saved in each device and kept in step from JS. No "learn" toggles for a fixed
 hardware control: find its number once and hard-code it (the user found Learn Function
 pointless and asked to remove it).
+
+**Reset button (`live.text` mode 0, Button style, 110 × 18)**: puts something back as new.
+Scoped to what is on screen: "Reset knob" sits under the colour palette (at (10, 104) in the
+card, shown with the palette) and resets the edited item only; "Reset all knobs" sits at the
+bottom of the Settings card (y 134). A reset of everything takes **two clicks**: the first
+turns the button `ARMED` with "Click again: reset" for 3 s (closing the Settings disarms it),
+the second resets. A reset of one item takes one click.
 
 **Destructive mode (`live.text`, e.g. Store)**: like a button but `ARMED` when on, `TEXT` on it.
 
@@ -342,3 +349,5 @@ This is the single source of truth for how devices look. When you build or chang
 - 2026-12-09, **Mapper 1.0**: version shown in the device description ("Mapper 1.0, by
   MAIIRE. …") and at the bottom of the help card (`slot_text`, `DIM`, y 148). Rule for every
   device: one `VERSION` in `build.py`, shown in both places.
+- 2026-12-09, **Mapper 1.1**: colour button 24 wide; Reset knob (palette) and Reset all knobs
+  (Settings, two clicks): component "Reset button".
