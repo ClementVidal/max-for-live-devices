@@ -208,7 +208,7 @@ var storeMode = false;
 for (var p = 0; p < PRESETS; p++) presets[p] = null;
 
 // Settings (Launch Control 3). Pin A and Pin B are this LC3 Mapper's (one LC3 Mapper each per Set:
-// Track < / > go to it); Sticky is the LC3's, shared by all the LC3 Mappers of the Set
+// Shift + Track < / > go to it); Sticky is the LC3's, shared by all the LC3 Mappers of the Set
 // (launchcontrol.js keeps them in step). All saved with the Set.
 var settingsOpen = false;
 var pins = [false, false];

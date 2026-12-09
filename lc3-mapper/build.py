@@ -94,8 +94,8 @@ HELP = [
     ("Encoders", "Drive the knobs. Touch: edit that knob"),
     ("Buttons 1-8", "Recall presets 1-8"),
     ("Shift + 1-8", "Store the knobs in that preset"),
-    ("Track < >", "Go to the Pin A / Pin B LC3 Mapper"),
-    ("Shift + Track < >", "Previous / next LC3 Mapper of the Set"),
+    ("Track < >", "Previous / next LC3 Mapper of the Set"),
+    ("Shift + Track < >", "Go to the Pin A / Pin B LC3 Mapper"),
     ("Page Up", "Lock: stay on this LC3 Mapper (green)"),
     ("Shift + Page Up", "Show this LC3 Mapper in Live"),
     ("Page Down", "Edit mode (orange). Touch a knob, then"),
@@ -139,7 +139,7 @@ def layout_for(n):
     return rects
 
 
-VERSION = "1.1"
+VERSION = "1.2"
 DESCRIPTION = (f"LC3 Mapper {VERSION}, by MAIIRE. Maps up to 16 knobs to any parameters anywhere in the Live Set "
                "(up to 4 targets per knob, each with its own range), with 8 presets. Binds itself "
                "automatically to a Novation Launch Control 3: its encoders, screen and LEDs follow"
@@ -447,10 +447,10 @@ label(None, "LAUNCH CONTROL 3", varname="set_title", style=None, textcolor=ACCEN
       fontname=FONT_BOLD, fontsize=9.0, hidden=1)
 SETTING_TOGGLES = [
     ("set_pin0", "Pin A", "pin 0", "Pin A",
-     "Pin A: a shortcut. Track < on the Launch Control 3 jumps to this LC3 Mapper, from "
+     "Pin A: a shortcut. Shift + Track < on the Launch Control 3 jumps to this LC3 Mapper, from "
      "anywhere. One Pin A per Set."),
     ("set_pin1", "Pin B", "pin 1", "Pin B",
-     "Pin B: a shortcut. Track > on the Launch Control 3 jumps to this LC3 Mapper, from "
+     "Pin B: a shortcut. Shift + Track > on the Launch Control 3 jumps to this LC3 Mapper, from "
      "anywhere. One Pin B per Set."),
     ("set_sticky", "Sticky", "stickymode", "Sticky",
      "Sticky (on by default): selecting a track without an LC3 Mapper keeps the LC3 on the last "
@@ -462,7 +462,7 @@ for i, (var, text, msg, pname, note) in enumerate(SETTING_TOGGLES):
     t.parameter(pname)
     hide_param(t)
     to_mapper(t, msg, 20 + i * 110, 1000)
-label(None, "Shortcuts: Track < goes to Pin A, Track > to Pin B.", varname="set_pin_hint",
+label(None, "Shift + Track <: Pin A. Shift + Track >: Pin B.", varname="set_pin_hint",
       style="slot_text", hidden=1)
 label(None, "LAUNCH CONTROL 3: WHAT EACH CONTROL DOES", varname="help_title", style=None,
       textcolor=ACCENT, fontname=FONT_BOLD, fontsize=9.0, hidden=1)

@@ -39,23 +39,23 @@
 //   - holding Shift makes the 8 bottom buttons blink red: a button then saves the preset;
 //   - the screen at rest shows LC3 MAPPER, the track, and this device's name in Live (big; as
 //     renamed there, "LC3 Mapper" by default), following renames;
-//   - Shift + Track < > hand the LC3 to the previous / next LC3 Mapper of the Set (in track
+//   - Track < > hand the LC3 to the previous / next LC3 Mapper of the Set (in track
 //     order), without changing the track selected in Live. Selecting a track in Live gives the LC3
 //     to that track's LC3 Mapper again (or releases it; with Sticky on, a track without a
 //     LC3 Mapper leaves the LC3 where it is).
-//   - Track < / > hand the LC3 to the LC3 Mapper pinned "Pin A" / "Pin B" (one each per Set,
+//   - Shift + Track < / > hand the LC3 to the LC3 Mapper pinned "Pin A" / "Pin B" (one each per Set,
 //     in its Settings).
 //   - Page Up: Lock. The LC3 stays on this LC3 Mapper whatever track is selected in Live (Track
 //     < > and Shift + Track still move it, and the Lock goes along). Page Up again: unlocked,
 //     the LC3 follows the selection again (Sticky or not). Dim green, bright when locked.
 //   - Shift + Page Up: Live shows this LC3 Mapper (its track and the device selected). Page Up
 //     turns light violet while Shift is held.
-//   - Track < >: light blue (pins); deeper blue while Shift is held (cycle).
+//   - Track < >: light blue (cycle); deeper blue while Shift is held (pins).
 //   - Page Down: edit mode. The screen shows EDIT and the knob; touching an encoder picks the
 //     knob; bottom buttons 1-4 map its slots 1-4 (then click a parameter in Live: the button
 //     blinks meanwhile; lit in the knob's colour when mapped), 5-8 clear them (red when
 //     there is something to clear). Page Down again leaves it.
-//   - at Set open, if the selected track has no LC3 Mapper, the LC3 goes to the Pin An LC3 Mapper,
+//   - at Set open, if the selected track has no LC3 Mapper, the LC3 goes to the Pin A LC3 Mapper,
 //     else the Pin B one, else the first LC3 Mapper of the Set.
 //
 // LC3 MIDI (programmer's reference guide v1.1, DAW mode):
@@ -115,7 +115,7 @@ var PRESETS = 8;
 // numbers): the numbers of Novation's other DAW-mode controllers, which work in Live.
 var TRACK_LEFT_CC = 103, TRACK_RIGHT_CC = 102;
 var NAV_DIM = [3, 12, 30];       // Track buttons: light blue, always
-var NAV_SHIFT = [0, 20, 127];    // Shift held (Shift + Track: previous / next LC3 Mapper): deeper blue
+var NAV_SHIFT = [0, 20, 127];    // Shift held (Shift + Track: Pin A / Pin B): deeper blue
 var PAGE_DIM = [20, 5, 0];       // Page Down: dim orange, always (edit mode is there)
 var PAGE_ON = [127, 40, 0];      // edit mode on
 var LOCK_DIM = [6, 26, 8];       // Page Up: dim light green, always (Lock is there)
@@ -833,8 +833,8 @@ function showPage() {
     led(PAGE_DOWN_CC, editMode ? PAGE_ON : PAGE_DIM);
 }
 
-// Track < >: two colours only, the same whatever the LC3 Mapper: light blue (Pin A / Pin B),
-// deeper blue while Shift is held (Shift + Track < >: previous / next LC3 Mapper)
+// Track < >: two colours only, the same whatever the LC3 Mapper: light blue (previous / next
+// LC3 Mapper), deeper blue while Shift is held (Shift + Track < >: Pin A / Pin B)
 function showNav() {
     var c = shiftHeld ? NAV_SHIFT : NAV_DIM;
     led(TRACK_LEFT_CC, c);
@@ -1133,7 +1133,7 @@ function auxPressed(code) {
         if (page < 0) { setEdit(!editMode); return; }
         if (!dir) return;
         // Live does not allow changes from a notification: hand over from a Task
-        if (!shiftHeld) {                // Track < / >: to the pinned LC3 Mapper (Pin A / Pin B)
+        if (shiftHeld) {                 // Shift + Track < / >: to the pinned LC3 Mapper (Pin A / Pin B)
             pinTo = dir < 0 ? 0 : 1;
             if (!pinTask) pinTask = new Task(safe(goPin), this);
             pinTask.schedule(0);
@@ -1150,9 +1150,9 @@ function navigate() {
     var ids = orderedMappers(), at = ids.indexOf(myDeviceId);
     var dir = navDir;
     navDir = 0;
-    if (ids.length < 2 || at < 0) { post("LC3 Mapper: Shift + Track: no other LC3 Mapper in the Set\n"); return; }
+    if (ids.length < 2 || at < 0) { post("LC3 Mapper: Track: no other LC3 Mapper in the Set\n"); return; }
     var next = ids[(at + dir + ids.length) % ids.length];
-    post("LC3 Mapper: Shift + Track " + (dir > 0 ? ">" : "<") + ": LC3 handed to the LC3 Mapper " + next + "\n");
+    post("LC3 Mapper: Track " + (dir > 0 ? ">" : "<") + ": LC3 handed to the LC3 Mapper " + next + "\n");
     handOver(next);
 }
 
@@ -1174,15 +1174,15 @@ function focus() {
 
 function pinText(i) { return i ? "Pin B" : "Pin A"; }
 
-// Track < / >: to the LC3 Mapper pinned there; already there, it stays
+// Shift + Track < / >: to the LC3 Mapper pinned there; already there, it stays
 function goPin() {
     var i = pinTo;
     pinTo = -1;
     if (!linked || i < 0) return;
     var target = pinId(i);
-    if (!target) { post("LC3 Mapper: Track: no LC3 Mapper is " + pinText(i) + " in this Set (LC3 Mapper Settings)\n"); return; }
-    if (target === myDeviceId) { post("LC3 Mapper: Track: already on " + pinText(i) + "\n"); return; }
-    post("LC3 Mapper: Track: LC3 handed to " + pinText(i) + " (LC3 Mapper " + target + ")\n");
+    if (!target) { post("LC3 Mapper: Shift + Track: no LC3 Mapper is " + pinText(i) + " in this Set (LC3 Mapper Settings)\n"); return; }
+    if (target === myDeviceId) { post("LC3 Mapper: Shift + Track: already on " + pinText(i) + "\n"); return; }
+    post("LC3 Mapper: Shift + Track: LC3 handed to " + pinText(i) + " (LC3 Mapper " + target + ")\n");
     handOver(target);
 }
 
@@ -1198,7 +1198,7 @@ function handOver(next) {
 }
 
 // ---------------------------------------------------------------- settings (shared)
-// Pin A and Pin B: one LC3 Mapper of the Set each, the ones Track < / > go to. Sticky is
+// Pin A and Pin B: one LC3 Mapper of the Set each, the ones Shift + Track < / > go to. Sticky is
 // the LC3's: the same for every LC3 Mapper. All in the Global (pin0, pin1, sticky); each
 // LC3 Mapper's poll tells its mapper.js what another LC3 Mapper changed (mapper.js saves it).
 
@@ -1293,7 +1293,7 @@ function sticky(v) {
 
 var startTask = null;
 
-// Nobody has the LC3 and the selected track has no LC3 Mapper: to the Pin An LC3 Mapper, else the
+// Nobody has the LC3 and the selected track has no LC3 Mapper: to the Pin A LC3 Mapper, else the
 // Pin B one, else the first LC3 Mapper of the Set
 function startup() {
     var g = sharedState();

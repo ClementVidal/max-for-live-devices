@@ -249,7 +249,7 @@ at rest and bright when active, so a glance tells what a button does and whether
 | Mode button (Page Down: edit mode) | orange `20 5 0` | `127 40 0` |
 | Lock (Page Up: stay on this device) | light green `6 26 8` | `0 127 16` |
 | Go to the device in Live (Page Up while Shift is held) | light violet `30 8 60` | |
-| Navigation (Track < >) | light blue `3 12 30`, always (pins) | deeper blue `0 20 127` while Shift is held (its Shift function: cycle) |
+| Navigation (Track < >) | light blue `3 12 30`, always (cycle) | deeper blue `0 20 127` while Shift is held (its Shift function: pins) |
 | Current item of a set (preset) | | orange `127 84 16` |
 | Filled item (preset saved) | white `24 24 28` | |
 | Assigned slot (edit mode) | | the item's colour at full brightness (grey -> white) |
@@ -359,3 +359,6 @@ This is the single source of truth for how devices look. When you build or chang
   with a transparent textedit 2 px lower inside (component "Text field").
 - 2026-12-09, **LC3 Mapper**: the reference device was renamed from Mapper (folder
   `lc3-mapper/`, `LC3 Mapper.amxd`, title `LC3 MAPPER` at 10 pt to fit left of the gear).
+- 2026-12-09, **LC3 Mapper 1.2**: Track < > cycle through the LC3 Mappers again, Shift + Track < >
+  go to Pin A / Pin B (help rows and pin hints follow); the LED colours stay (light blue, deeper
+  blue with Shift).
