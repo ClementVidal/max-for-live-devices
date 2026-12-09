@@ -48,9 +48,9 @@ var BTN_CC = 37;                 // first of the 8 buttons under the encoders
 var BTN_STATUS = 0xB0;           // Control Change, channel 1
 var PRESETS = 8;
 // LED colours, RGB 0-127
-var AMBER = [127, 82, 20];       // knob colour until mapper.js sends one
+var GREY = [85, 85, 85];         // knob colour until mapper.js sends one (default grey)
 var ORANGE = [127, 84, 16];      // current preset (the device's accent)
-var GREY = [24, 24, 28];         // preset with values saved
+var DIM_WHITE = [24, 24, 28];    // preset with values saved
 var OFF = [0, 0, 0];
 // Outgoing MIDI goes through a queue, a few messages at a time: sent in one burst, the LC3
 // dropped some (LEDs left in its default colours).
@@ -65,7 +65,7 @@ var knobCount = 8;
 var names = [];
 var values = [];
 var colors = [];
-for (var k = 0; k < MAX_KNOBS; k++) { names[k] = "Knob " + (k + 1); values[k] = 0; colors[k] = AMBER; }
+for (var k = 0; k < MAX_KNOBS; k++) { names[k] = "Knob " + (k + 1); values[k] = 0; colors[k] = GREY; }
 
 var myDeviceId = 0;
 var myTrackId = 0;
@@ -393,7 +393,7 @@ function buttonPressed(p) {
     };
 }
 
-function presetColour(st) { return st === 2 ? ORANGE : st === 1 ? GREY : OFF; }
+function presetColour(st) { return st === 2 ? ORANGE : st === 1 ? DIM_WHITE : OFF; }
 
 function showPresets() {
     for (var p = 0; p < PRESETS; p++) led(BTN_CC + p, presetColour(presetStates[p]));

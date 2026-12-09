@@ -153,7 +153,7 @@ assert.strictEqual(text(13, 1), "50 %");
 assert.strictEqual(text(22, 0), "Dlai", "knob 6 of 8 = row 2, column 2: CC 22");
 assert.strictEqual(ui.lc3_status, "LC3: linked");
 assert.ok(midi.some(function (b) { return b.join() === [0xB6, 0x48, 0x00].join(); }), "row 2 absolute");
-assert.strictEqual(leds(13)[leds(13).length - 1], "127 82 20", "linked encoder: its knob colour (default amber)");
+assert.strictEqual(leds(13)[leds(13).length - 1], "85 85 85", "linked encoder: its knob colour (default grey)");
 assert.strictEqual(leds(13).length, 2, "LEDs sent twice (after the LC3 has redrawn)");
 assert.strictEqual(leds(17).length, 0, "encoder 5 not linked with 8 knobs");
 var waitAt = midi.findIndex(function (b) { return b[0] === 0xF0; });

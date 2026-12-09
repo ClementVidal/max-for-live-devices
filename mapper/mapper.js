@@ -61,9 +61,9 @@ var THEME = {
 // build.py paints the swatches with the same list (test/mapper.test.js checks it).
 var PALETTE = [
     "FF3636", "F66C03", "FFA529", "FFF034", "BFFB00", "1AFF2F", "25FFA8", "5CFFE8",
-    "8BC5FF", "10A4EE", "5480E4", "886CE4", "D86CE4", "FF39D4", "FF94A6", "FFFFFF"
+    "8BC5FF", "10A4EE", "5480E4", "886CE4", "D86CE4", "FF39D4", "FF94A6", "AAAAAA"
 ];
-var DEFAULT_COLOR = 2;   // amber, close to the device's accent
+var DEFAULT_COLOR = 15;  // grey
 
 function paletteRGB(i) {
     var h = PALETTE[i];
@@ -271,8 +271,7 @@ function setSlotText(s, text, color) {
 function refreshEditor() {
     uiSet("edit_title", "KNOB " + (editKnob + 1));
     uiSet("knob_name", knobName(editKnob));
-    for (var i = 0; i < PALETTE.length; i++)   // the knob's colour has a light border
-        uiAttr("color_" + i, "bordercolor", i === colors[editKnob] ? THEME.text : THEME.none);
+    refreshSwatches();
     for (var s = 0; s < SLOTS; s++) {
         var t = targets[editKnob][s];
         if (t.id) setSlotText(s, t.label, THEME.text);
@@ -288,6 +287,26 @@ function refreshEditor() {
         uiAttr("slot_clear_" + s, "active", on);
     }
     refreshKnobNames();
+}
+
+// The knob's colour stands out: bigger, a light border, the others dimmed; the card title
+// takes the colour too.
+var SWATCH_DIM = 0.35;   // opacity of the colours not chosen
+
+function refreshSwatches() {
+    var L = LAYOUT, cx = cardX(knobCount);
+    for (var i = 0; i < PALETTE.length; i++) {
+        var on = i === colors[editKnob];
+        var c = paletteRGB(i);
+        if (!on) c[3] = SWATCH_DIM;
+        var x = cx + L.swatchX + i * L.swatchPitch, y = L.swatchY, w = L.swatch;
+        var o = ui("color_" + i);
+        if (o) o.setboxattr("presentation_rect", on ? [x - 1, y - 1, w + 2, w + 2] : [x, y, w, w]);
+        uiAttr("color_" + i, "bgcolor", c);
+        uiAttr("color_" + i, "activebgcolor", c);
+        uiAttr("color_" + i, "bordercolor", on ? THEME.text : THEME.none);
+    }
+    uiAttr("edit_title", "textcolor", paletteRGB(colors[editKnob]));
 }
 
 function refreshKnobColors() {

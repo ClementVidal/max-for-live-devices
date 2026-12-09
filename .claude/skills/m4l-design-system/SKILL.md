@@ -54,12 +54,12 @@ Text on an `ACCENT` background is `BG` (dark on orange), never white.
 ### Item colours (user-picked)
 
 When the user gives items their own colour (Mapper's knobs), offer exactly these 16, taken
-from Live's clip palette, in this order. Default: `FFA529` (amber, close to `ACCENT`). On a
+from Live's clip palette, in this order. Default: `AAAAAA` (grey). On a
 Launch Control 3 LED, send each channel as `round(v / 255 * 127)`.
 
 `FF3636` red, `F66C03` orange, `FFA529` amber, `FFF034` yellow, `BFFB00` lime, `1AFF2F` green,
 `25FFA8` mint, `5CFFE8` aqua, `8BC5FF` sky, `10A4EE` blue, `5480E4` cobalt, `886CE4` indigo,
-`D86CE4` violet, `FF39D4` magenta, `FF94A6` pink, `FFFFFF` white.
+`D86CE4` violet, `FF39D4` magenta, `FF94A6` pink, `AAAAAA` grey.
 
 ## Typography
 
@@ -130,8 +130,9 @@ parameter so it can be MIDI-mapped to a pad. Square 19 × 17, `SURF`, text `TEXT
 toggle it off.
 
 **Colour picker (16 × `live.text` mode 0)**: one swatch per palette colour, 10 × 10, pitch 12,
-rounded 2, all four background colours set to the swatch colour, no text. The chosen one gets
-`bordercolor TEXT` from JS, the others `NONE`. In a card it sits on the title row, right of a
+rounded 2, all four background colours set to the swatch colour, no text. The chosen one must
+stand out (set from JS): 12 × 12 (1 px bigger on each side), `bordercolor TEXT`, full opacity;
+the others 10 × 10, no border, colour at 35 % opacity. The card title takes the chosen colour. In a card it sits on the title row, right of a
 short title (Mapper: x 68..258, y 14). The item's colour then replaces `ACCENT` on its own
 control (dial arc: `dialcolor` and `activedialcolor`).
 
@@ -199,3 +200,5 @@ This is the single source of truth for how devices look. When you build or chang
   link (component "Status line").
 - 2026-12-09, **Mapper** (branch launch-control-mapping): per-knob colours from a 16-colour
   palette ("Item colours", "Colour picker"); the card title shrinks to 56 px to make room.
+- 2026-12-09, **Mapper**: white replaced by grey (`AAAAAA`), grey is the default; the chosen
+  swatch is emphasised (bigger, border, others dimmed, title in its colour). Checked in Live.

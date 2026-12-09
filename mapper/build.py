@@ -35,7 +35,7 @@ FONT, FONT_BOLD = "Ableton Sans Medium", "Ableton Sans Bold"
 
 # Knob colours (= mapper.js PALETTE): 16 colours of Live's clip palette
 PALETTE = ["FF3636", "F66C03", "FFA529", "FFF034", "BFFB00", "1AFF2F", "25FFA8", "5CFFE8",
-           "8BC5FF", "10A4EE", "5480E4", "886CE4", "D86CE4", "FF39D4", "FF94A6", "FFFFFF"]
+           "8BC5FF", "10A4EE", "5480E4", "886CE4", "D86CE4", "FF39D4", "FF94A6", "AAAAAA"]
 
 
 def hex_rgba(h):

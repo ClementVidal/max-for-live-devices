@@ -285,12 +285,18 @@ m.sel(3);
 m.pickcolor(9);
 assert.strictEqual(uiState["color_9.bordercolor"], "0.88 0.89 0.91 1", "picked swatch outlined");
 assert.strictEqual(uiState["color_2.bordercolor"], "0 0 0 0");
+var cx8 = vm.runInContext("cardX(knobCount)", sandbox);   // editor card x for the current count
+assert.deepStrictEqual(rects["color_9"], [cx8 + 68 + 9 * 12 - 1, 13, 12, 12], "picked swatch is bigger");
+assert.deepStrictEqual(rects["color_2"], [cx8 + 68 + 2 * 12, 14, 10, 10]);
+assert.ok(/ 0\.35$/.test(uiState["color_2.bgcolor"]), "other swatches dimmed");
+assert.ok(/ 1$/.test(uiState["color_9.bgcolor"]));
+assert.strictEqual(uiState["edit_title.textcolor"], uiState["knob_3.activedialcolor"], "title in the knob's colour");
 assert.strictEqual(uiState["knob_3.activedialcolor"], [0x10 / 255, 0xA4 / 255, 0xEE / 255, 1].join(" "));
 assert.deepStrictEqual(lc3.filter(function (o) { return o[0] === "knobcolor" && o[1] === 3; }).pop(),
     ["knobcolor", 3, 8, 82, 119], "colour sent to the LC3 in 0-127");
-assert.deepStrictEqual(JSON.parse(m.getvalueof()).col.slice(0, 4), [2, 2, 2, 9], "saved with the Set");
+assert.deepStrictEqual(JSON.parse(m.getvalueof()).col.slice(0, 4), [15, 15, 15, 9], "saved with the Set");
 m.sel(0);
-assert.strictEqual(uiState["color_2.bordercolor"], "0.88 0.89 0.91 1", "knob 1 keeps the default");
+assert.strictEqual(uiState["color_15.bordercolor"], "0.88 0.89 0.91 1", "knob 1 keeps the default: grey");
 var savedColors = m.getvalueof();
 vm.runInContext("ready = false; pendingState = null; colors[3] = 0;", sandbox);
 m.setvalueof(savedColors);
