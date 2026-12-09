@@ -159,7 +159,7 @@ var THEME = { dim: [0.47, 0.49, 0.54, 1], accent: [1.0, 0.66, 0.26, 1], error: [
 
 var ready = false;
 var thePatcher = null;
-var knobCount = 8;
+var knobCount = 16;               // the default (build.py DEFAULT_COUNT); the saved count follows
 var names = [];
 var values = [];
 var colors = [];

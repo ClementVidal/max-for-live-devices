@@ -112,10 +112,16 @@ function last(r, kind) {
 // what live.map sends when the user clicks an element in Live
 function click(id) { m.picked("id", id); }
 
-// ---- init: 8 knobs by default, all remotes released
+// ---- init: 16 knobs by default, all remotes released
 m.bang();
 assert.strictEqual(out.length, 64, "64 id messages at init");
 assert.ok(out.every(function (o) { return o[1] === "id" && o[2] === 0; }));
+assert.strictEqual(uiState["knob_15.hidden"], 0, "16 knobs by default");
+assert.strictEqual(widths[widths.length - 1], 108 + 8 * 60 + 6 + 270 + 6, "width for 16 knobs (8 columns)");
+assert.ok(lc3.some(function (o) { return o[0] === "knobcount" && o[1] === 16; }), "16 sent to the LC3 script");
+// the rest of these tests start from 8 knobs
+lc3 = [];
+m.count(2);
 assert.strictEqual(uiState["knob_8.hidden"], 1);
 assert.strictEqual(uiState["bar_8.hidden"], 1, "colour bars hidden with their knob");
 assert.strictEqual(uiState["bar_7.hidden"], 0);
@@ -540,7 +546,7 @@ assert.deepStrictEqual(deviceBanks.map(function (b) { return b.name; }), ["Knobs
 assert.deepStrictEqual(deviceBanks[0].params, ["Knob 1", "Knob 2", "Knob 3", "Knob 4", "-", "-", "-", "-"]);
 m.count(2);
 
-// ---- the layout in mapper.js matches the built device (8 knobs, as saved)
+// ---- the layout in mapper.js matches the built device (16 knobs, as saved)
 var amxd = fs.readFileSync(path.join(__dirname, "..", "LC3 Mapper.amxd"));
 var at = amxd.indexOf("ptch");
 var json = amxd.slice(at + 8).toString("utf8");
@@ -559,7 +565,7 @@ JSON.parse(json).patcher.boxes.forEach(function (b) {
     var want = [0, 2, 4].map(function (i) { return Math.round(parseInt(h.substr(i, 2), 16) / 255 * 1e4) / 1e4; });
     assert.deepStrictEqual(b.box.bgcolor.slice(0, 3), want, "swatch " + m2[1] + " colour");
 });
-var expected = vm.runInContext("layoutFor(8)", sandbox);
+var expected = vm.runInContext("layoutFor(16)", sandbox);
 Object.keys(expected).forEach(function (name) {
     if (/^(knob|sel|bar|hit)_(\d+)$/.test(name) && Number(name.split("_")[1]) >= 8) return;  // hidden
     assert.deepStrictEqual(built[name], Array.prototype.slice.call(expected[name]), "layout of " + name);

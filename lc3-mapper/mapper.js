@@ -194,7 +194,7 @@ var targets = [];   // targets[k][s] = {id, path, label, lo, hi}; lo/hi in 0..1
 var knobVals = [];  // 0..1
 var names = [];     // custom knob names ("" = "Knob N")
 var colors = [];    // knob colour, index in PALETTE
-var knobCount = 8;
+var knobCount = 16;               // the default (build.py DEFAULT_COUNT); the saved count follows
 var editKnob = 0;
 var listenSlot = -1;
 var ready = false;

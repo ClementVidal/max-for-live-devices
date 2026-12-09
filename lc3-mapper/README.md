@@ -2,7 +2,7 @@
 
 Par **MAIIRE**.
 
-Device Max for Live (Audio Effect) : jusqu'à **16 knobs**, chacun mappable sur **jusqu'à 4
+Device Max for Live (Audio Effect) : jusqu'à **16 knobs** (16 par défaut ; 2, 4 ou 8 au choix), chacun mappable sur **jusqu'à 4
 paramètres de Live** (n'importe quel paramètre de device, macro de rack, volume, pan, send…),
 avec une plage min/max par cible, et **8 presets** de valeurs de knobs. Pilotable depuis un
 **Novation Launch Control 3** (encodeurs, écran, LEDs, mapping sans souris ou presque) et
@@ -157,7 +157,7 @@ chargement.
 
 - **1.1** (2026-12-09) : le device s'appelle **LC3 Mapper** (avant : Mapper ; dossier
   `lc3-mapper/`, fichier `LC3 Mapper.amxd`). Champ du nom de knob centré. Bouton de couleur plus
-  étroit ; **Reset knob** sous les couleurs,
+  étroit ; 16 knobs par défaut (avant : 8) ; **Reset knob** sous les couleurs,
   **Reset all knobs** dans les Settings.
 - **1.0** (2026-12-09) : première version finale.
   - 2 à 16 knobs, 4 cibles par knob avec plage min/max, noms et couleurs, 8 presets.

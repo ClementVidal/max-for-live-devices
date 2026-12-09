@@ -20,7 +20,7 @@ os.chdir(HERE)  # maxpylang reads mapper.js from the current folder to size the 
 
 DEVICE = "LC3 Mapper.amxd"
 MAX_KNOBS, SLOTS, PRESETS = 16, 4, 8
-DEFAULT_COUNT = 8           # knob count tab starts on "8"
+DEFAULT_COUNT = 16          # knob count tab starts on "16"
 
 # ---------------------------------------------------------------- theme
 BG = [0.082, 0.086, 0.098, 1.0]      # device background
@@ -314,7 +314,7 @@ label([10, 34, 84, 12], "KNOBS")
 count = ui("live.tab", [10, 48, 84, 17], varname="knob_count", style="tab",
            raw=dict(annotation="Number of knobs: 2, 4, 8 or 16. The device resizes to fit. Hidden "
                                "knobs release their targets and keep their mapping."))
-count.parameter("Knob Count", options=["2", "4", "8", "16"], initial=2)
+count.parameter("Knob Count", options=["2", "4", "8", "16"], initial=3)   # 16
 hide_param(count, 1)
 to_mapper(count, "count", 20, 300)
 
