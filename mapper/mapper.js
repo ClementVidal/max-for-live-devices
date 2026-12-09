@@ -79,7 +79,7 @@ var LAYOUT = {
     cellW: 60, cellH: 78,      // one knob: dial + name button
     dial: [8, 0, 44, 46],      // in a cell
     name: [2, 55, 56, 16],     // in a cell
-    bar: [12, 49, 36, 3],      // in a cell: the knob's colour, between dial and name (as on Push)
+    bar: [20, 47, 20, 3],       // in a cell: the knob's colour, between dial and name (as on Push)
     cardGap: 6, cardW: 270, margin: 6,
     // editor card objects, x relative to the card's left edge
     editor: {
