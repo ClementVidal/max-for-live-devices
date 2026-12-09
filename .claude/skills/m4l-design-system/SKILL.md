@@ -331,3 +331,7 @@ This is the single source of truth for how devices look. When you build or chang
 - 2026-12-09, **Mapper**: Page Up turns light violet while Shift is held (Shift + Page Up: show
   the Mapper in Live). Rule: a button whose Shift function differs takes that function's own
   hue while Shift is held (Track < > deeper blue, Page Up violet).
+- 2026-12-09, **Mapper**: device description (rule for every device): the patcher's
+  `description` says in 2-3 sentences what the device does and credits the author, **MAIIRE**
+  (all caps); the title label carries the same text as its `annotation`. Set in `build.py`
+  (`DESCRIPTION`). Not yet checked in Live which of the two the title bar hover shows.

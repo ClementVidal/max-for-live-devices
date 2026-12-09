@@ -134,6 +134,12 @@ def layout_for(n):
     return rects
 
 
+DESCRIPTION = ("Mapper, by MAIIRE. Maps up to 16 knobs to any parameters anywhere in the Live Set "
+               "(up to 4 targets per knob, each with its own range), with 8 presets. Binds itself "
+               "automatically to a Novation Launch Control 3: its encoders, screen and LEDs follow"
+               " the Mapper of the selected track, and mapping, locking and moving between Mappers"
+               " can be done from the controller.")
+
 RECTS = layout_for(DEFAULT_COUNT)
 DEVICE_WIDTH = card_x(DEFAULT_COUNT) + CARD_W + MARGIN
 
@@ -283,7 +289,8 @@ panel(None, CARD, varname="settings_card", rounded=6.0, hidden=1)
 panel(None, CARD, varname="help_card", rounded=6.0, hidden=1)
 
 # ---------------------------------------------------------------- sidebar: title, knob count, presets
-label([10, 8, 64, 18], "MAPPER", style=None, textcolor=ACCENT, fontname=FONT_BOLD, fontsize=12.0)
+label([10, 8, 64, 18], "MAPPER", style=None, textcolor=ACCENT, fontname=FONT_BOLD, fontsize=12.0,
+      annotation=DESCRIPTION)
 gear = ui("live.text", [76, 8, 18, 18], varname="gear", style="icon",
           raw=dict(mode=1, text="\u2699", texton="\u2699",
                    annotation="Settings: the Launch Control 3's options (Pin A, Pin B, Sticky) and what each of its "
@@ -465,7 +472,8 @@ patch.save(DEVICE, device_type="audio_effect")
 #   inlets and outlets) becomes [v8 @embed 1] holding the code, as Max 9 saves it. The .amxd
 #   is then a single file: no .js next to it, no Freeze needed.
 data = load_amxd(DEVICE)
-data["patcher"].update(openinpresentation=1, devicewidth=float(DEVICE_WIDTH))
+# The device's description: Live's Info View shows it when the device's title bar is hovered
+data["patcher"].update(openinpresentation=1, devicewidth=float(DEVICE_WIDTH), description=DESCRIPTION)
 # Max draws the first box of the file in front (seen in Live: the background panel hid the
 # sidebar and card placed after it). Boxes are placed above from back to front: reverse them.
 data["patcher"]["boxes"].reverse()
