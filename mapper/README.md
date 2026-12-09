@@ -54,7 +54,7 @@ Quand la piste sélectionnée contient ce Mapper, les encodeurs du LC3 pilotent 
 l'écran du LC3 affiche, pour le knob tourné, son nom et sa valeur. Les knobs sont à la même place que
 sur le device (2 rangées) : avec 16 knobs, les 16 encodeurs ; avec 8, les 4 de gauche de chaque
 rangée. Quand on sélectionne une autre piste, le LC3 est relâché et revient en mode normal
-(standalone). La ligne `LC3:` en bas à gauche indique l'état (`linked`, `idle`, ou
+(standalone) après 1,5 s si aucun autre Mapper ne le prend. La ligne `LC3:` en bas à gauche indique l'état (`linked`, `idle`, ou
 `set MaxForLive` si le réglage ci-dessous manque).
 
 Réglage, une fois, dans Live > Settings > Link, Tempo & MIDI :

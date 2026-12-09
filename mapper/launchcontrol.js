@@ -98,6 +98,7 @@ var RECEIVER = "mapper_lc3_handover";
 var POLL_MS = 100;               // each Mapper also looks for a hand-over in the Global
 var GIVE_BACK_MS = 1000;         // nobody took the LC3 by then: the Mapper that gave it takes it back
 var START_MS = 600;              // after load, the other Mappers of the Set have registered
+var DAW_CHECK_MS = 1500;         // let go and taken by nobody: back to standalone after this
 var HAND_DAW_MS = 3000;          // DAW mode left on by a hand-over is trusted this long
 // Track < >: the same CCs taken on channel 1 and on channel 16 (Novation's DAW-mode
 // controllers put them there, with the encoders; nothing came on channel 1 in Live).
@@ -314,7 +315,7 @@ function encoderControl(e) {
 
 function link() {
     var g = sharedState();
-    if (linked) { unlink(true); g.handAt = Date.now(); }  // relink (knob count): no redraw
+    if (linked) unlink();                                 // relink (knob count): no redraw
     surface = findSurface();
     if (!surface) { status("LC3: set MaxForLive", THEME.error); return; }
     // left on by the Mapper handing over just now (otherwise sent again: the flag may be
@@ -332,7 +333,10 @@ function link() {
     send([FEATURE, ROW_RELATIVE[1], 0x00]);
     send([FEATURE, TOUCH_EVENTS, 0x7F]);                 // tell us when an encoder is touched
     g.owner = myDeviceId;
-    if (!dawWasOn) wait(FIRST_MS);                       // the LC3 redraws its surface
+    if (!dawWasOn) {
+        wait(FIRST_MS);                                  // the LC3 redraws its surface
+        send([FEATURE, MODE_CC, DAW_CONTROL]);           // again, in case it was not taken then
+    }
     var ccs = [];
     for (var k = 0; k < knobCount; k++) {
         var e = encoderFor(k, knobCount);
@@ -382,26 +386,29 @@ function paint() {
     led(TRACK_RIGHT_CC, nav);
 }
 
-// handover: another Mapper takes the LC3 right after: stay in DAW mode (no redraw) and
-// leave the LEDs as they are (it paints over them; a switch to off and back was seen)
-function unlink(handover) {
+// The LC3 is let go without a word: its LEDs and DAW mode stay as they are, the next Mapper
+// paints over them. Sending DAW off here raced with the next Mapper's DAW on (each Mapper
+// has its own MIDI queue): seen in Live, the LC3 ended in its standalone (Custom) mode.
+// If no Mapper takes it, dawCheck puts it back to standalone a bit later. With now (the
+// device deleted), back to standalone at once.
+function unlink(now) {
     if (!linked) return;
-    releaseControls(!handover);
+    releaseControls(!!now);
     var g = sharedState();
-    if (handover) {
-        g.handAt = Date.now();
-        if (!dawCheckTask) dawCheckTask = new Task(safe(dawCheck), this);
-        dawCheckTask.schedule(GIVE_BACK_MS + 500);   // after the give-back
-    } else {
+    linked = false;
+    if (g.owner === myDeviceId) g.owner = 0;
+    if (now) {
         send([FEATURE, TOUCH_EVENTS, 0x00]);
         send(DAW_NOTE.concat([0x00]));           // back to standalone: the LC3 works as usual
         g.daw = false;
+        // Another Mapper may link now: it waits until this release has been sent
+        g.busyUntil = Date.now() + queueMs() + RETRY_MS;
+        g.busyBy = myDeviceId;       // our own queue keeps its order: we need not wait for it
+    } else {
+        g.handAt = Date.now();
+        if (!dawCheckTask) dawCheckTask = new Task(safe(dawCheck), this);
+        dawCheckTask.schedule(DAW_CHECK_MS);
     }
-    linked = false;
-    // Another Mapper may link now: it waits until this release has been sent
-    if (g.owner === myDeviceId) g.owner = 0;
-    g.busyUntil = Date.now() + queueMs() + RETRY_MS;
-    g.busyBy = myDeviceId;           // our own queue keeps its order: we need not wait for it
     status("LC3: idle", THEME.dim);
 }
 
@@ -419,6 +426,8 @@ function dawCheck() {
     send([FEATURE, TOUCH_EVENTS, 0x00]);
     send(DAW_NOTE.concat([0x00]));
     g.daw = false;
+    g.busyUntil = Date.now() + queueMs() + RETRY_MS;
+    g.busyBy = myDeviceId;
 }
 
 // Another Mapper has linked: let go without a word to the LC3 (it paints it now)
@@ -689,10 +698,16 @@ function modeChanged(args) {
     modeTask.schedule(0);
 }
 
+// Out of DAW Control (a Custom mode is the LC3 out of DAW mode): DAW mode on again too
 function restoreMode() {
     if (!linked) return;
+    send(DAW_NOTE.concat([0x7F]));
     send([FEATURE, MODE_CC, DAW_CONTROL]);
     wait(FIRST_MS);
+    send([FEATURE, MODE_CC, DAW_CONTROL]);
+    send([FEATURE, ROW_RELATIVE[0], 0x00]);
+    send([FEATURE, ROW_RELATIVE[1], 0x00]);
+    send([FEATURE, TOUCH_EVENTS, 0x7F]);
     paint();
 }
 
@@ -755,9 +770,8 @@ function evaluate() {
     if (!ready) return;
     if (!unlinkTask) unlinkTask = new Task(safe(function () {
         if (!linked || isMine() || wanted) return;
-        var toMapper = selectedHasMapper();
-        if (stickyOn && !toMapper) return;           // Sticky: kept
-        unlink(toMapper);                            // to that track's Mapper: no redraw
+        if (stickyOn && !selectedHasMapper()) return;   // Sticky: kept
+        unlink();                                    // the LC3 waits for the next Mapper
     }), this);
     if (!linkTask) linkTask = new Task(safe(tryLink), this);
     unlinkTask.schedule(0);
@@ -982,9 +996,8 @@ function goMain() {
 
 function handOver(next) {
     wanted = false;
-    unlink(true);
+    unlink();                                // the LC3 stays in DAW mode for it
     var g = sharedState();
-    g.handAt = Date.now();                   // the LC3 stays in DAW mode for it
     g.handTo = next;                         // read by its poll if the message does not arrive
     messnamed(RECEIVER, "takeover", next);
     handedTo = next;
@@ -1187,7 +1200,7 @@ function notifydeleted() {
     var g = sharedState();
     if (g.main === myDeviceId) g.main = 0;
     unregisterMapper();
-    unlink();
+    unlink(true);
     flush();
     sharedState().busyUntil = 0;   // sent: nothing to wait for
 }

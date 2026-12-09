@@ -156,6 +156,7 @@ m.presetstate(0, 1); m.presetstate(2, 2);
 m.bang();
 assert.strictEqual(Object.keys(registered).filter(isEncoder).length, 0, "link runs from a Task, not from the notification");
 runTasks();
+runTasks(1000);                  // the Set-open check (600 ms): the track's own Mapper has it
 var shared = globals["mapper_launchcontrol3"];
 assert.strictEqual(shared.owner, 30, "the LC3's owner is shared with the other Mappers");
 
@@ -334,6 +335,9 @@ observers[0].notify();
 assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 16, "nothing changes inside the notification");
 runTasks();
 assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 0, "released");
+assert.ok(!midi.some(function (b) { return b.join() === [0x9F, 0x0C, 0x00].join(); }),
+    "no DAW off at once: it raced with the next Mapper's DAW on (LC3 left in a Custom mode)");
+runTasks(2000);                  // no Mapper took it: back to standalone
 assert.strictEqual(sysexes(0x01).filter(function (b) { return b[7] === 0x53 && b[9] === 0 && b[10] === 0 && b[11] === 0; }).length, 26,
     "LEDs off: 16 encoders, 8 buttons, 2 Track buttons");
 assert.ok(!grabbed["Mapper_Button_1"], "buttons released");
@@ -372,9 +376,9 @@ selected = 10; shared.owner = 999; shared.busyUntil = 0; shared.busyBy = 999;
 observers[0].notify();
 for (var t = 0; t < 30; t++) runTasks();
 assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 16, "taken over after a few tries");
-// its own release does not delay it: its MIDI queue keeps the order
+// let go without a word to the LC3: nothing to wait for when coming back
 selected = 11; observers[0].notify(); runTasks();
-assert.ok(shared.busyUntil > Date.now() && shared.busyBy === 30);
+assert.ok(!(shared.busyUntil > Date.now() && shared.busyBy !== 30));
 selected = 10; observers[0].notify(); runTasks();
 assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 16, "back at once after its own release");
 
