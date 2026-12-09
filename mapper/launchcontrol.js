@@ -57,7 +57,9 @@ var CFG_IDLE = 0x02;             // stationary display: title, name, value (3 li
 var SHOW = 0x7F;                 // configure value that brings a display up
 var CFG_DEFAULT = 0x64;          // same triggers, arrangement 4 (name + numeric value)
 var STATIONARY = 0x35;
-var LINK_DELAY = 150;
+// Linking waits only for another Mapper that still holds the LC3 or is still sending its
+// release (shared state, see "follow the selection"): a few tries, then it goes ahead.
+var RETRY_MS = 15, MAX_TRIES = 20, MAX_BUSY_MS = 400;
 var FEATURE = 0xB6;              // Control Change, channel 7
 var ROW_RELATIVE = [0x45, 0x48];
 var BTN_CC = 37;                 // first of the 8 buttons under the encoders
@@ -78,7 +80,9 @@ var BLINK_MS = 250;
 // Outgoing MIDI goes through a queue, a few messages at a time: sent in one burst, the LC3
 // dropped some (LEDs left in its default colours).
 var PUMP_MS = 10, PER_TICK = 12;
-var SETTLE_MS = 250;             // after DAW mode on, the LC3 redraws its surface: wait
+var FIRST_MS = 60;               // after DAW mode on, the LC3 redraws its surface: first
+                                 // paint after this,
+var SETTLE_MS = 250;             // and a second one after this, in case the redraw went over it
 
 var THEME = { dim: [0.47, 0.49, 0.54, 1], accent: [1.0, 0.66, 0.26, 1], error: [1.0, 0.43, 0.39, 1] };
 
@@ -272,7 +276,8 @@ function link() {
     send([FEATURE, ROW_RELATIVE[0], 0x00]);              // both rows absolute
     send([FEATURE, ROW_RELATIVE[1], 0x00]);
     send([FEATURE, TOUCH_EVENTS, 0x7F]);                 // tell us when an encoder is touched
-    wait(SETTLE_MS);                                     // the LC3 redraws its surface
+    sharedState().owner = myDeviceId;
+    wait(FIRST_MS);                                      // the LC3 redraws its surface
     var ccs = [];
     for (var k = 0; k < knobCount; k++) {
         var e = encoderFor(k, knobCount);
@@ -289,22 +294,23 @@ function link() {
     linkShift();
     post("Mapper LC3: linked " + links.length + " knobs to encoder CCs " + ccs.join(" ") +
          " (channel 16), presets to button CCs 37-44 (channel 1)\n");
-    // What shows first: LEDs and positions, then the screens
-    var i;
-    for (i = 0; i < links.length; i++) {
-        led(ENC_CC + links[i].enc, ledColour(links[i].k));
-        setPosition(links[i], Math.round(values[links[i].k] * 1.27));
-    }
-    showPresets();
-    for (i = 0; i < links.length; i++) showName(links[i]);
     trackName = String(new LiveAPI("id " + myTrackId).get("name"));
-    showIdle();
-    // the LEDs once more, in case the LC3 redrew its own colours over them
+    paint();
+    // everything once more, in case the LC3's own redraw went over the first paint
     wait(SETTLE_MS);
-    for (i = 0; i < links.length; i++) led(ENC_CC + links[i].enc, ledColour(links[i].k));
-    showPresets();
+    paint();
     linked = true;
     status("LC3: linked", THEME.accent);
+}
+
+// LEDs first (what is seen), then encoder positions, then the screens
+function paint() {
+    var i;
+    for (i = 0; i < links.length; i++) led(ENC_CC + links[i].enc, ledColour(links[i].k));
+    showPresets();
+    for (i = 0; i < links.length; i++) setPosition(links[i], Math.round(values[links[i].k] * 1.27));
+    for (i = 0; i < links.length; i++) showName(links[i]);
+    showIdle();
 }
 
 function unlink() {
@@ -330,6 +336,11 @@ function unlink() {
     send([FEATURE, TOUCH_EVENTS, 0x00]);
     send(DAW_NOTE.concat([0x00]));               // back to standalone: the LC3 works as usual
     linked = false;
+    // Another Mapper may link now: it waits until this release has been sent
+    var g = sharedState();
+    if (g.owner === myDeviceId) g.owner = 0;
+    g.busyUntil = Date.now() + queueMs() + RETRY_MS;
+    g.busyBy = myDeviceId;           // our own queue keeps its order: we need not wait for it
     status("LC3: idle", THEME.dim);
 }
 
@@ -434,6 +445,9 @@ function encoderMoved(e, control) {
         var cc = Number(a[1]);
         if (cc === l.sent) { l.sent = -1; return; }
         l.sent = -1;
+        // the knob is already there (e.g. the echo of a position sent twice at link): turning
+        // it to cc / 1.27 would only round its value
+        if (cc === Math.round(values[l.k] * 1.27)) return;
         if (!l.seen) {   // diagnostics: one line per encoder, in the Max window
             l.seen = true;
             post("Mapper LC3: encoder " + (l.enc + 1) + " (CC " + (ENC_CC + l.enc) + ") -> knob " + (l.k + 1) + "\n");
@@ -573,18 +587,53 @@ function showPresets() {
 // ---------------------------------------------------------------- follow the selection
 
 // Called from Live notifications (selection changed): Live does not allow changes from
-// there, so the work runs from a Task. Unlink right away, link a bit later than any other
-// Mapper's unlink.
+// there, so the work runs from Tasks, right away. Every Mapper unlinks if the track is not
+// its own. The one whose track it is links at once, unless another Mapper still holds the
+// LC3 or is still sending its release: their MIDI would mix (its "DAW off" after our "DAW
+// on"). The Mappers share that state through a Global (same Max, all devices).
+var linkTries = 0;
+
 function evaluate() {
     if (!ready) return;
     if (!unlinkTask) unlinkTask = new Task(function () {
         if (!isMine()) unlink();
     }, this);
-    if (!linkTask) linkTask = new Task(function () {
-        if (isMine() && !linked) link();
-    }, this);
+    if (!linkTask) linkTask = new Task(tryLink, this);
     unlinkTask.schedule(0);
-    linkTask.schedule(LINK_DELAY);
+    linkTries = 0;
+    linkTask.schedule(0);
+}
+
+function tryLink() {
+    if (linked || !isMine()) return;
+    var g = sharedState(), delay = 0;
+    if (linkTries < MAX_TRIES) {
+        if (g.owner && g.owner !== myDeviceId) delay = RETRY_MS;      // not released yet
+        else if (g.busyBy !== myDeviceId && g.busyUntil > Date.now()) delay = Math.min(MAX_BUSY_MS, g.busyUntil - Date.now());
+    }
+    if (delay > 0) {
+        linkTries++;
+        linkTask.schedule(delay);
+        return;
+    }
+    link();
+}
+
+var shared = null;
+
+function sharedState() {
+    if (!shared) shared = new Global("mapper_launchcontrol3");
+    return shared;
+}
+
+// How long the MIDI queued now takes to go out
+function queueMs() {
+    var msgs = 0, ticks = 0;
+    for (var i = 0; i < outQueue.length; i++) {
+        if (outQueue[i].ticks !== undefined) ticks += outQueue[i].ticks;
+        else msgs++;
+    }
+    return (ticks + Math.ceil(msgs / PER_TICK)) * PUMP_MS;
 }
 
 function isMine() {
@@ -670,4 +719,5 @@ function presetstate(p, st) {
 function notifydeleted() {
     unlink();
     flush();
+    sharedState().busyUntil = 0;   // sent: nothing to wait for
 }

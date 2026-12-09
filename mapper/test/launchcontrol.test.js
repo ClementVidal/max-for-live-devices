@@ -89,10 +89,13 @@ Task.prototype.repeat = function () {
 Task.prototype.cancel = function () { this.running = false; };
 function runTasks() { tasks.forEach(function (t) { if (t.due) { t.due = false; t.fn.call(t.obj); } }); }
 
+var globals = {};               // Max's Global: shared by name between all JS instances
+function Global(name) { return globals[name] || (globals[name] = {}); }
+
 var ui = {};
 var toMapper = [];
 var sandbox = {
-    LiveAPI: LiveAPI, Task: Task, JSON: JSON, Math: Math, Number: Number, String: String,
+    LiveAPI: LiveAPI, Task: Task, Global: Global, JSON: JSON, Math: Math, Number: Number, String: String,
     outlet: function (n) { toMapper.push(Array.prototype.slice.call(arguments, 1)); },
     arrayfromargs: function (a) { return Array.prototype.slice.call(a); },
     post: function (t) { posts.push(t); }
@@ -145,8 +148,10 @@ m.knobvalue(0, 50);
 m.knobinfo(0, "Echo", "\u203a", "Feedback", "+1");
 m.presetstate(0, 1); m.presetstate(2, 2);
 m.bang();
-assert.strictEqual(Object.keys(registered).filter(isEncoder).length, 0, "link waits a moment (another Mapper may release)");
+assert.strictEqual(Object.keys(registered).filter(isEncoder).length, 0, "link runs from a Task, not from the notification");
 runTasks();
+var shared = globals["mapper_launchcontrol3"];
+assert.strictEqual(shared.owner, 30, "the LC3's owner is shared with the other Mappers");
 
 // DAW mode on, 8 encoders registered: CC 13-16 and 21-24 on channel 16 (2 rows of 4)
 assert.deepStrictEqual(midi[0], [0x9F, 0x0C, 0x7F], "DAW mode on");
@@ -318,12 +323,35 @@ var before = toMapper.length;
 moveEncoder(0, 10);
 assert.strictEqual(toMapper.length, before, "released encoders don't drive the knobs");
 
-// ---- back on the track: linked again, controls reused (not registered twice)
+assert.strictEqual(shared.owner, 0, "released for the other Mappers");
+assert.ok(shared.busyUntil > Date.now(), "they wait until the release has been sent");
+
+// ---- back on the track: another Mapper still holds the LC3: wait for it, then link
 selected = 10;
+shared.owner = 999; shared.busyUntil = 0; shared.busyBy = 999;
 observers[0].notify();
 runTasks();
-assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 16);
+assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 0, "waits while another Mapper holds the LC3");
+shared.owner = 0;
+shared.busyUntil = Date.now() + 1000;
+runTasks();
+assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 0, "waits while its release is being sent");
+shared.busyUntil = 0;
+runTasks();
+assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 16, "then links (controls reused)");
 assert.strictEqual(Object.keys(registered).filter(isEncoder).length, 16);
+
+// ---- a Mapper that never releases (crashed): taken over after a few tries
+selected = 11; observers[0].notify(); runTasks();
+selected = 10; shared.owner = 999; shared.busyUntil = 0; shared.busyBy = 999;
+observers[0].notify();
+for (var t = 0; t < 30; t++) runTasks();
+assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 16, "taken over after a few tries");
+// its own release does not delay it: its MIDI queue keeps the order
+selected = 11; observers[0].notify(); runTasks();
+assert.ok(shared.busyUntil > Date.now() && shared.busyBy === 30);
+selected = 10; observers[0].notify(); runTasks();
+assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 16, "back at once after its own release");
 
 // ---- a second Mapper earlier on the same track takes over
 live[31] = { type: "MaxDevice", name: "Mapper", parent: 10 };
