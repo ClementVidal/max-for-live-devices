@@ -314,6 +314,33 @@ function encoderControl(e) {
     return id;
 }
 
+// ---------------------------------------------------------------- grabs (shared)
+// Grabbing or releasing a control makes Live rebuild its MIDI map, and the surface may send
+// controls' values back to the LC3 then (feedback). Seen in Live: at every change of Mapper
+// (each released its controls, the next grabbed them) the LC3 went to a Custom mode. The
+// controls are now grabbed once, kept from one Mapper to the next (only the owner acts on
+// them), and released only when the LC3 goes back to standalone. The names grabbed are in
+// the Global, for all the Mappers.
+
+function grabbedNames() {
+    var s = String(sharedState().grabbed || "");
+    return s ? s.split(" ") : [];
+}
+
+function grab(name) {
+    var names = grabbedNames();
+    if (names.indexOf(name) >= 0) return;
+    surface.call("grab_control", name);       // by name, as MxDCore accepts it
+    names.push(name);
+    sharedState().grabbed = names.join(" ");
+}
+
+function releaseAll() {
+    var api = surface || findSurface(), names = grabbedNames();
+    if (api) for (var i = 0; i < names.length; i++) api.call("release_control", names[i]);
+    sharedState().grabbed = "";
+}
+
 // ---------------------------------------------------------------- link / unlink
 
 function link() {
@@ -345,7 +372,7 @@ function link() {
         var e = encoderFor(k, knobCount);
         var control = encoderControl(e);
         if (!control) { post("Mapper LC3: could not register encoder " + (e + 1) + "\n"); continue; }
-        surface.call("grab_control", controlName(e));   // by name, as MxDCore accepts it
+        grab(controlName(e));
         var l = { k: k, enc: e, control: control, pending: [], sent: -1, seen: false };
         links.push(l);
         observe(e, control);
@@ -400,6 +427,7 @@ function unlink(now) {
     linked = false;
     if (g.owner === myDeviceId) g.owner = 0;
     if (now) {
+        if (!g.owner) releaseAll();              // (another Mapper linked: its grabs stay)
         send([FEATURE, TOUCH_EVENTS, 0x00]);
         send(DAW_NOTE.concat([0x00]));           // back to standalone: the LC3 works as usual
         g.daw = false;
@@ -421,6 +449,7 @@ function dawCheck() {
     var g = sharedState();
     if (linked || g.owner || !g.daw) return;
     post("Mapper LC3: no Mapper took the LC3: back to standalone\n");
+    releaseAll();
     for (var e = 0; e < MAX_KNOBS; e++) { configure(ENC_CC + e, CFG_DEFAULT); led(ENC_CC + e, OFF); }
     for (var p = 0; p < PRESETS; p++) led(BTN_CC + p, OFF);
     led(TRACK_LEFT_CC, OFF);
@@ -457,19 +486,15 @@ function releaseControls(sendMidi) {
     dirtyLeds = {};
     for (var i = 0; i < links.length; i++) {
         var l = links[i];
-        surface.call("release_control", controlName(l.enc));
-        surface.call("release_control", touchName(l.enc));
         if (!sendMidi) continue;
         configure(ENC_CC + l.enc, CFG_DEFAULT);
         led(ENC_CC + l.enc, OFF);
     }
     links = [];
     for (i = 0; i < grabbedButtons.length; i++) {
-        surface.call("release_control", buttonName(grabbedButtons[i]));
         if (sendMidi) led(BTN_CC + grabbedButtons[i], OFF);
     }
     grabbedButtons = [];
-    if (shiftGrabbed) surface.call("release_control", SHIFT_NAME);
     shiftGrabbed = false;
     releaseAux();
     if (!sendMidi) return;
@@ -601,7 +626,7 @@ function linkTouch(e) {
     var control = idFrom(surface.call("get_control", name));
     if (!control) control = idFrom(surface.call("register_midi_control", name, TOUCH_STATUS, ENC_CC + e));
     if (!control) { post("Mapper LC3: could not register touch " + (e + 1) + "\n"); return; }
-    surface.call("grab_control", name);
+    grab(name);
     if (touchObservers[control]) return;
     var api = new LiveAPI(touched(e), "id " + control);
     api.property = "value";
@@ -635,7 +660,7 @@ function linkShift() {
     var control = idFrom(surface.call("get_control", SHIFT_NAME));
     if (!control) control = idFrom(surface.call("register_midi_control", SHIFT_NAME, FEATURE, SHIFT_CC));
     if (!control) { post("Mapper LC3: could not register Shift\n"); return; }
-    surface.call("grab_control", SHIFT_NAME);
+    grab(SHIFT_NAME);
     shiftGrabbed = true;
     if (shiftObserver) return;
     shiftObserver = new LiveAPI(shiftChanged, "id " + control);
@@ -686,7 +711,7 @@ function linkButtons() {
     for (var p = 0; p < PRESETS; p++) {
         var control = buttonControl(p);
         if (!control) { post("Mapper LC3: could not register button " + (p + 1) + "\n"); continue; }
-        surface.call("grab_control", buttonName(p));
+        grab(buttonName(p));
         grabbedButtons.push(p);
         if (!btnObservers[control]) {
             var api = new LiveAPI(buttonPressed(p), "id " + control);
@@ -897,14 +922,13 @@ function linkAux() {
     for (var cc = 104; cc <= 107; cc++) codes.push(15 * 128 + cc);   // Page? reported only
     for (var i = 0; i < codes.length; i++) {
         if (!auxControl(codes[i])) continue;
-        surface.call("grab_control", auxName(codes[i]));
+        grab(auxName(codes[i]));
         auxGrabbed.push(auxName(codes[i]));
     }
 }
 
 
 function releaseAux() {
-    for (var i = 0; i < auxGrabbed.length; i++) surface.call("release_control", auxGrabbed[i]);
     auxGrabbed = [];
 }
 
@@ -1057,9 +1081,24 @@ function giveBack() {
 
 var pollTask = null;
 
+var regrabSeen = 0;
+
+// The controls this Mapper uses while linked
+function ownedNames() {
+    var out = [], i;
+    for (i = 0; i < links.length; i++) out.push(controlName(links[i].enc), touchName(links[i].enc));
+    for (i = 0; i < grabbedButtons.length; i++) out.push(buttonName(grabbedButtons[i]));
+    if (shiftGrabbed) out.push(SHIFT_NAME);
+    return out.concat(auxGrabbed);
+}
+
 function poll() {
     pollTask.schedule(POLL_MS);              // first: an error below must not stop the poll
     var g = sharedState();
+    if ((g.regrab || 0) !== regrabSeen) {
+        regrabSeen = g.regrab || 0;
+        if (linked) { var own = ownedNames(); for (var i = 0; i < own.length; i++) grab(own[i]); }
+    }
     if (g.handTo === myDeviceId && !linked) takeover(myDeviceId);
     else if (linked && g.owner && g.owner !== myDeviceId) yieldLC3();
     syncSettings(g);
@@ -1157,6 +1196,12 @@ function notifydeleted() {
     if (g.main === myDeviceId) g.main = 0;
     unregisterMapper();
     unlink(true);
+    if (!mapperIds().length) releaseAll();
+    else if (grabbedNames().length) {
+        // Live may drop this device's grabs with it: the owner grabs its controls again
+        g.grabbed = "";
+        g.regrab = (g.regrab || 0) + 1;
+    }
     flush();
     sharedState().busyUntil = 0;   // sent: nothing to wait for
 }
