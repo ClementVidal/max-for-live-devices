@@ -1,0 +1,550 @@
+// Arpeggiation — an MPE arpeggiator. Embedded in Arpeggiation.amxd by build.py
+// ([v8 @embed 1]); keep it ES5-compatible.
+//
+// The device is an MPE MIDI effect (patcher "is_mpe": 1): each held note arrives on its own
+// MIDI channel, with its own pitch bend, slide (CC74) and pressure (channel pressure).
+//
+// Modulations: Gate, Velocity, Ratchet and Probability. Each has a knob (a Live parameter,
+// MIDI-mappable) and can be driven by one MPE dimension (Pitch, Slide or Pressure):
+//   value = Min + (Max - Min) * knob * mpe
+// where knob is 0..1 and mpe is 0..1 (1 when no MPE source is attached: the knob alone sets the
+// value). Each MPE dimension drives at most one modulation. Expressions are read at the start of
+// each step, from the note that step plays.
+//
+// Inlet messages (all from the patch):
+//   bang                  live.thisdevice: Live API ready
+//   int                   a MIDI byte from [midiin]
+//   tick                  synced clock (tempo-relative [metro], runs while Live plays)
+//   ftick                 free clock ([metro] in ms, while Live is stopped)
+//   mode i / oct i / hold v / retrig v / rate i / swing v / prange v
+//   knob m v              modulation m's knob, v in 0..100
+//   src m i / min m v / max m v
+//   rstep v / rtime i / vplay v
+//   sel m v               modulation m's name clicked: show it in the panel
+//
+// Outlets:
+//   0: MIDI bytes -> [midiout]
+//   1: synced clock: "interval 16n", 1 / 0 -> [metro @quantize]
+//   2: free clock:   "interval <ms>", 1 / 0 -> [metro]
+
+autowatch = 0;
+inlets = 1;
+outlets = 3;
+
+// ---------------------------------------------------------------- constants
+
+var MODES = ["Up", "Down", "Up-Down", "Down-Up", "Played", "Random"];
+var RATES = [                      // [label, Max note value, length in quarter notes]
+    ["1/4", "4n", 1], ["1/8D", "8nd", 0.75], ["1/8", "8n", 0.5], ["1/8T", "8nt", 1 / 3],
+    ["1/16D", "16nd", 0.375], ["1/16", "16n", 0.25], ["1/16T", "16nt", 1 / 6],
+    ["1/32", "32n", 0.125], ["1/32T", "32nt", 1 / 12], ["1/64", "64n", 0.0625]
+];
+var RATCHET_TIMES = [              // [label, length in quarter notes; 0 = fit in the step]
+    ["Fit", 0], ["1/16", 0.25], ["1/32", 0.125], ["1/64", 0.0625], ["1/16T", 1 / 6], ["1/32T", 1 / 12]
+];
+var SOURCES = ["None", "Pitch", "Slide", "Pressure"];
+var MPE_BEND_RANGE = 48;           // semitones of a full MPE pitch bend (MPE default)
+var MAX_RATCHET = 8;
+
+// Modulations: index, Live names, default range. Same order as build.py MODS.
+var MODS = [
+    { key: "gate", title: "GATE", unit: "%", lo: 10, hi: 100, knob: 72 },
+    { key: "vel", title: "VELOCITY", unit: "", lo: 0, hi: 127, knob: 100 },
+    { key: "ratchet", title: "RATCHET", unit: "notes", lo: 0, hi: 3, knob: 0 },
+    { key: "prob", title: "PROBABILITY", unit: "%", lo: 0, hi: 100, knob: 100 }
+];
+var GATE = 0, VEL = 1, RATCHET = 2, PROB = 3;
+
+var THEME = {
+    text: [0.88, 0.89, 0.91, 1],
+    dim: [0.47, 0.49, 0.54, 1],
+    accent: [1.0, 0.66, 0.26, 1]
+};
+
+// ---------------------------------------------------------------- settings (from the UI)
+
+var settings = {
+    mode: 0, octaves: 1, hold: false, retrig: false, rate: 5, swing: 0, pitchRange: 12,
+    ratchetStep: 0, ratchetTime: 0, velPlayed: true
+};
+var mods = [];
+for (var i = 0; i < MODS.length; i++)
+    mods.push({ knob: MODS[i].knob / 100, src: 0, lo: MODS[i].lo, hi: MODS[i].hi });
+var selected = 0;
+
+// ---------------------------------------------------------------- MIDI state
+
+// Expression of each channel (1..16), as last received. Pitch: 14-bit bend, centre 8192.
+var chans = [];
+for (var c = 0; c <= 16; c++) chans.push({ bend: 8192, slide: 0, press: 0 });
+
+// Held notes, in the order they were played: {pitch, ch, vel, order, down, expr}
+// `expr` is a frozen copy of the channel's expression once the key is up (Hold).
+var notes = [];
+var orderCounter = 0;
+var lastTouched = null;            // note shown on the meters
+
+var sounding = [];                 // notes this device has on: {ch, pitch}
+var stepIndex = 0;                 // position in the sequence
+var stepCount = 0;                 // steps since the arp started (swing: odd steps)
+
+// Transport
+var playing = false;
+var tempo = 120;
+var freeRunning = false;
+var syncRunning = false;
+var ready = false;
+
+// ---------------------------------------------------------------- scheduling
+// Notes after the step start (swing, ratchets) and note offs. Uses Max's Task; tests replace
+// `later` to run the queue by hand.
+
+var pendingTasks = [];
+function later(ms, fn) {
+    if (ms <= 0) { fn(); return; }
+    var t = new Task(function () {
+        var k = pendingTasks.indexOf(t);
+        if (k >= 0) pendingTasks.splice(k, 1);
+        fn();
+    }, this);
+    pendingTasks.push(t);
+    t.schedule(ms);
+}
+
+function cancelPending() {
+    for (var k = 0; k < pendingTasks.length; k++) pendingTasks[k].cancel();
+    pendingTasks = [];
+}
+
+// ---------------------------------------------------------------- math
+
+function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+function quarterMs() { return 60000 / (tempo > 0 ? tempo : 120); }
+function stepMs() { return RATES[settings.rate][2] * quarterMs(); }
+
+// An MPE dimension of a note, normalized to 0..1. Pitch is the bend away from the note,
+// in either direction, reaching 1 at `pitchRange` semitones.
+function expressionOf(note) {
+    if (note.down || !note.expr) return chans[note.ch];
+    return note.expr;
+}
+
+function mpeValue(note, src) {
+    var e = expressionOf(note);
+    if (src === 1) {
+        var semis = Math.abs(e.bend - 8192) / 8192 * MPE_BEND_RANGE;
+        return clamp(semis / Math.max(1, settings.pitchRange), 0, 1);
+    }
+    if (src === 2) return clamp(e.slide / 127, 0, 1);
+    if (src === 3) return clamp(e.press / 127, 0, 1);
+    return 1;
+}
+
+// The value of modulation m for a note: Min + (Max - Min) * knob * mpe
+function modValue(m, note) {
+    var md = mods[m];
+    var t = md.knob * (md.src ? mpeValue(note, md.src) : 1);
+    return md.lo + (md.hi - md.lo) * t;
+}
+
+// ---------------------------------------------------------------- MIDI output
+
+function send(a, b, c) {
+    outlet(0, a);
+    if (b !== undefined) outlet(0, b);
+    if (c !== undefined) outlet(0, c);
+}
+
+function sendExpression(ch, e) {
+    var s = ch - 1;
+    send(0xE0 | s, e.bend & 0x7F, (e.bend >> 7) & 0x7F);
+    send(0xB0 | s, 74, e.slide);
+    send(0xD0 | s, e.press);
+}
+
+function findSounding(ch, pitch) {
+    for (var k = 0; k < sounding.length; k++)
+        if (sounding[k].ch === ch && sounding[k].pitch === pitch) return k;
+    return -1;
+}
+
+function noteOn(ch, pitch, vel) {
+    var k = findSounding(ch, pitch);
+    if (k >= 0) { send(0x80 | (ch - 1), pitch, 0); sounding.splice(k, 1); }
+    var n = { ch: ch, pitch: pitch };
+    sounding.push(n);
+    send(0x90 | (ch - 1), pitch, vel);
+    return n;
+}
+
+function noteOff(n) {
+    var k = sounding.indexOf(n);
+    if (k < 0) return;             // already cut by a retrigger or a stop
+    sounding.splice(k, 1);
+    send(0x80 | (n.ch - 1), n.pitch, 0);
+}
+
+function allNotesOff() {
+    cancelPending();
+    while (sounding.length) {
+        var n = sounding.pop();
+        send(0x80 | (n.ch - 1), n.pitch, 0);
+    }
+}
+
+// ---------------------------------------------------------------- sequence
+
+// The notes of one pass of the arpeggio: [{note, pitch}]
+function sequence() {
+    var base = notes.slice();
+    if (settings.mode === 4) base.sort(function (a, b) { return a.order - b.order; });
+    else base.sort(function (a, b) { return a.pitch - b.pitch || a.order - b.order; });
+    var up = [];
+    for (var o = 0; o < settings.octaves; o++)
+        for (var k = 0; k < base.length; k++) {
+            var p = base[k].pitch + 12 * o;
+            if (p <= 127) up.push({ note: base[k], pitch: p });
+        }
+    var mode = settings.mode;
+    if (mode === 1) return up.reverse();
+    if (mode === 2 || mode === 3) {
+        var seq = mode === 2 ? up : up.slice().reverse();
+        var back = seq.slice(1, seq.length - 1).reverse();
+        return seq.concat(back);
+    }
+    return up;                     // Up, Played, Random (picked at random from it)
+}
+
+// ---------------------------------------------------------------- the step
+
+function step() {
+    var seq = sequence();
+    if (!seq.length) return;
+    var item;
+    if (settings.mode === 5) item = seq[Math.floor(Math.random() * seq.length)];
+    else { item = seq[stepIndex % seq.length]; stepIndex = (stepIndex + 1) % seq.length; }
+
+    var stepLen = stepMs();
+    var offset = (stepCount % 2 === 1) ? settings.swing / 100 * stepLen / 2 : 0;
+    stepCount++;
+    var note = item.note;
+
+    if (Math.random() * 100 >= modValue(PROB, note)) return;   // step skipped
+
+    var gate = modValue(GATE, note) / 100;
+    var vel = modValue(VEL, note);
+    if (settings.velPlayed) vel = vel * note.vel / 127;
+    vel = clamp(Math.round(vel), 1, 127);
+    var repeats = clamp(Math.round(modValue(RATCHET, note)), 0, MAX_RATCHET);
+
+    var t = RATCHET_TIMES[settings.ratchetTime][1];
+    var sub = t ? t * quarterMs() : stepLen / (repeats + 1);
+    if (!repeats) sub = stepLen;
+    var len = Math.max(1, gate * sub);
+    var refresh = note.down;       // resend the key's expression before the first note
+
+    for (var r = 0; r <= repeats; r++) {
+        var at = r * sub;
+        if (r > 0 && at >= stepLen - 0.5) break;      // repeats that don't fit are cut
+        var pitch = item.pitch + r * settings.ratchetStep;
+        if (pitch < 0 || pitch > 127) continue;
+        playAt(offset + at, note.ch, pitch, vel, len, r === 0 && refresh);
+    }
+}
+
+function playAt(ms, ch, pitch, vel, len, refresh) {
+    later(ms, function () {
+        if (refresh) sendExpression(ch, chans[ch]);
+        var n = noteOn(ch, pitch, vel);
+        later(len, function () { noteOff(n); });
+    });
+}
+
+function tick() { if (playing) step(); }
+function ftick() { if (!playing) step(); }
+
+// ---------------------------------------------------------------- clock
+
+function updateClocks() {
+    if (!ready) return;
+    outlet(1, "interval", RATES[settings.rate][1]);
+    outlet(1, "quantize", RATES[settings.rate][1]);   // steps land on the grid of their value
+    outlet(2, "interval", stepMs());
+    var wantSync = playing;
+    var wantFree = !playing && notes.length > 0;
+    if (wantSync !== syncRunning) { syncRunning = wantSync; outlet(1, wantSync ? 1 : 0); }
+    if (wantFree !== freeRunning) {
+        freeRunning = wantFree;
+        if (wantFree) { stepCount = 0; }
+        outlet(2, wantFree ? 1 : 0);   // starting a metro bangs at once: the first step
+    }
+}
+
+function setPlaying(p) {
+    p = !!p;
+    if (p === playing) return;
+    playing = p;
+    stepCount = 0;
+    if (!settings.retrig) stepIndex = 0;
+    if (p) {                       // the free clock stops; notes wait for the grid
+        freeRunning = false;
+        outlet(2, 0);
+    }
+    updateClocks();
+}
+
+function setTempo(t) {
+    if (t > 0) tempo = t;
+    if (ready) outlet(2, "interval", stepMs());
+}
+
+// ---------------------------------------------------------------- MIDI input
+
+var midiBuf = [];
+var runningStatus = 0;
+var inSysex = false;
+
+function msg_int(b) {
+    b = b & 0xFF;
+    if (b >= 0xF8) { outlet(0, b); return; }                 // realtime: through
+    if (b === 0xF0) { inSysex = true; outlet(0, b); return; }
+    if (inSysex) { outlet(0, b); if (b === 0xF7) inSysex = false; return; }
+    if (b >= 0xF0) { outlet(0, b); runningStatus = 0; return; } // other system: through
+    if (b & 0x80) { runningStatus = b; midiBuf = []; return; }
+    if (!runningStatus) return;
+    midiBuf.push(b);
+    var type = runningStatus & 0xF0;
+    var need = (type === 0xC0 || type === 0xD0) ? 1 : 2;
+    if (midiBuf.length < need) return;
+    var d = midiBuf;
+    midiBuf = [];
+    midiMessage(type, (runningStatus & 0x0F) + 1, d[0], d[1]);
+}
+
+function midiMessage(type, ch, a, b) {
+    var st = chans[ch];
+    if (type === 0x90 && b > 0) return keyDown(ch, a, b);
+    if (type === 0x80 || type === 0x90) return keyUp(ch, a);
+    if (type === 0xE0) { st.bend = a | (b << 7); send(0xE0 | (ch - 1), a, b); }
+    else if (type === 0xB0 && a === 74) { st.slide = b; send(0xB0 | (ch - 1), a, b); }
+    else if (type === 0xD0) { st.press = a; send(0xD0 | (ch - 1), a); }
+    else if (type === 0xC0) send(0xC0 | (ch - 1), a);
+    else send(type | (ch - 1), a, b);                        // other CCs, poly pressure
+    meterDirty = true;
+}
+
+function anyDown() {
+    for (var k = 0; k < notes.length; k++) if (notes[k].down) return true;
+    return false;
+}
+
+function findNote(ch, pitch) {
+    for (var k = 0; k < notes.length; k++)
+        if (notes[k].ch === ch && notes[k].pitch === pitch) return k;
+    return -1;
+}
+
+function keyDown(ch, pitch, vel) {
+    // Hold: a new chord (no key down) replaces the held one
+    if (settings.hold && !anyDown()) notes = [];
+    var k = findNote(ch, pitch);
+    if (k >= 0) notes.splice(k, 1);
+    var n = { pitch: pitch, ch: ch, vel: vel, order: orderCounter++, down: true, expr: null };
+    notes.push(n);
+    lastTouched = n;
+    if (settings.retrig) { stepIndex = 0; stepCount = 0; }
+    meterDirty = true;
+    updateClocks();
+}
+
+function keyUp(ch, pitch) {
+    var k = findNote(ch, pitch);
+    if (k < 0) return;
+    var n = notes[k];
+    if (settings.hold) {
+        var e = chans[ch];
+        n.down = false;
+        n.expr = { bend: e.bend, slide: e.slide, press: e.press };
+    } else {
+        notes.splice(k, 1);
+        if (lastTouched === n) lastTouched = null;
+    }
+    if (!notes.length) { stepIndex = 0; allNotesOff(); }
+    updateClocks();
+}
+
+// ---------------------------------------------------------------- UI
+
+// The patcher, taken from `this` in bang() (see mapper.js).
+var thePatcher = null;
+function ui(name) { return thePatcher ? thePatcher.getnamed(name) : null; }
+function uiShow(name, show) { var o = ui(name); if (o) o.hidden = show ? 0 : 1; }
+function uiSet(name, v) { var o = ui(name); if (o) o.message("set", v); }
+function uiText(name, text, color) {
+    var o = ui(name);
+    if (!o) return;
+    o.message("set", text);
+    if (color) o.setattr("textcolor", color);
+}
+
+// Controls of the panel that belong to one modulation (varname prefix + index)
+var PER_MOD = ["src_", "min_", "max_"];
+var EXTRAS = {                     // controls only shown for one modulation
+    1: ["vplay", "vplay_lbl"],
+    2: ["rstep", "rstep_lbl", "rstep_hint", "rtime", "rtime_lbl"]
+};
+
+function hintFor(m) {
+    var src = mods[m].src;
+    if (!src) return "Knob sets the value from Min to Max";
+    return "Knob scales " + SOURCES[src] + ": 0 % = Min, 100 % = full range";
+}
+
+function refreshPanel() {
+    for (var m = 0; m < MODS.length; m++) {
+        var show = m === selected;
+        for (var k = 0; k < PER_MOD.length; k++) uiShow(PER_MOD[k] + m, show);
+        uiSet("sel_" + m, show ? 1 : 0);
+        uiShow("meter_" + m, mods[m].src > 0);
+    }
+    for (var e in EXTRAS)
+        for (var j = 0; j < EXTRAS[e].length; j++) uiShow(EXTRAS[e][j], Number(e) === selected);
+    uiText("mod_title", MODS[selected].title);
+    uiText("mod_hint", hintFor(selected));
+    uiShow("card_meter", mods[selected].src > 0);
+    meterDirty = true;
+}
+
+// Meters: the MPE value of each attached source, for the last key touched.
+var meterDirty = false;
+var meterTask = null;
+function updateMeters() {
+    if (!meterDirty) return;
+    meterDirty = false;
+    var note = lastTouched;
+    for (var m = 0; m < MODS.length; m++) {
+        if (!mods[m].src) continue;
+        var v = note ? mpeValue(note, mods[m].src) : 0;
+        uiSet("meter_" + m, v);
+        if (m === selected) uiSet("card_meter", v);
+    }
+}
+
+// ---------------------------------------------------------------- inlet messages
+
+function bang() {
+    if (this && this.patcher) thePatcher = this.patcher;
+    readSettings();
+    ready = true;
+    observeLive();
+    if (!meterTask) {
+        meterTask = new Task(updateMeters, this);
+        meterTask.interval = 40;
+        meterTask.repeat();
+    }
+    syncRunning = false;
+    freeRunning = false;
+    outlet(1, 0);
+    outlet(2, 0);
+    refreshPanel();
+    updateClocks();
+}
+
+// Values of the Live parameters when the device loads (they don't all send their value).
+function readSettings() {
+    function val(name, dflt) {
+        var o = ui(name);
+        if (!o) return dflt;
+        var v = Number(o.getvalueof());
+        return isNaN(v) ? dflt : v;
+    }
+    settings.mode = val("mode", settings.mode);
+    settings.octaves = val("octaves", settings.octaves - 1) + 1;
+    settings.hold = !!val("hold", settings.hold ? 1 : 0);
+    settings.retrig = !!val("retrig", settings.retrig ? 1 : 0);
+    settings.rate = val("rate", settings.rate);
+    settings.swing = val("swing", settings.swing);
+    settings.pitchRange = val("prange", settings.pitchRange);
+    settings.ratchetStep = val("rstep", settings.ratchetStep);
+    settings.ratchetTime = val("rtime", settings.ratchetTime);
+    settings.velPlayed = !!val("vplay", settings.velPlayed ? 1 : 0);
+    for (var m = 0; m < MODS.length; m++) {
+        mods[m].knob = val("knob_" + m, mods[m].knob * 100) / 100;
+        mods[m].src = val("src_" + m, mods[m].src);
+        mods[m].lo = val("min_" + m, mods[m].lo);
+        mods[m].hi = val("max_" + m, mods[m].hi);
+    }
+}
+
+function observeLive() {
+    if (typeof LiveAPI === "undefined") return;
+    var t = new LiveAPI(function (args) {
+        if (args[0] === "tempo") setTempo(Number(args[1]));
+    }, "live_set");
+    t.property = "tempo";
+    var p = new LiveAPI(function (args) {
+        if (args[0] === "is_playing") setPlaying(Number(args[1]) === 1);
+    }, "live_set");
+    p.property = "is_playing";
+    observers = [t, p];            // keep them alive
+}
+var observers = [];
+
+function mode(i) { settings.mode = clamp(i | 0, 0, MODES.length - 1); }
+function oct(i) { settings.octaves = clamp((i | 0) + 1, 1, 4); }
+function hold(v) {
+    settings.hold = !!v;
+    if (!settings.hold) {          // drop the notes whose key is up
+        var kept = [];
+        for (var k = 0; k < notes.length; k++) if (notes[k].down) kept.push(notes[k]);
+        notes = kept;
+        if (!notes.length) { stepIndex = 0; allNotesOff(); }
+        updateClocks();
+    }
+}
+function retrig(v) { settings.retrig = !!v; }
+function rate(i) {
+    settings.rate = clamp(i | 0, 0, RATES.length - 1);
+    updateClocks();
+}
+function swing(v) { settings.swing = clamp(Number(v), 0, 100); }
+function prange(v) { settings.pitchRange = clamp(Number(v), 1, 48); meterDirty = true; }
+function rstep(v) { settings.ratchetStep = clamp(Number(v) | 0, -24, 24); }
+function rtime(i) { settings.ratchetTime = clamp(i | 0, 0, RATCHET_TIMES.length - 1); }
+function vplay(v) { settings.velPlayed = !!v; }
+
+function knob(m, v) { if (mods[m]) mods[m].knob = clamp(Number(v), 0, 100) / 100; }
+function min(m, v) { if (mods[m]) mods[m].lo = Number(v); }
+function max(m, v) { if (mods[m]) mods[m].hi = Number(v); }
+
+// Each MPE dimension drives one modulation: taking it releases it elsewhere.
+function src(m, i) {
+    if (!mods[m]) return;
+    i = clamp(i | 0, 0, SOURCES.length - 1);
+    mods[m].src = i;
+    if (i) {
+        for (var o = 0; o < MODS.length; o++) {
+            if (o === m || mods[o].src !== i) continue;
+            mods[o].src = 0;
+            var menu = ui("src_" + o);
+            if (menu) menu.message("set", 0);
+        }
+    }
+    refreshPanel();
+}
+
+function sel(m, v) {
+    if (!mods[m]) return;
+    if (v || m === selected) selected = m;   // one is always selected
+    refreshPanel();
+}
+
+// ---------------------------------------------------------------- for tests
+function _state() {
+    return {
+        notes: notes, sounding: sounding, settings: settings, mods: mods, chans: chans,
+        playing: playing, tempo: tempo, selected: selected, freeRunning: freeRunning,
+        syncRunning: syncRunning
+    };
+}

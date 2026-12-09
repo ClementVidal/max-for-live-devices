@@ -79,6 +79,12 @@ All numbers are presentation pixels. Live's device height is fixed: keep everyth
   every 22 px (controls h 18).
 - **Small controls**: button/tab height 17 (sidebar) or 18 (rows); square buttons 19 × 17 with
   2 px gaps (21 px pitch); numbox 30 × 18 in rows; remove button 14 × 14.
+- **Wider sidebar**: when the title doesn't fit in 84 px at 12 pt, widen the sidebar
+  (Arpeggiation: 114, content width 94) and start the main area 8 px after it.
+- **Item panel**: when each item (knob, modulation) has its own settings, the card shows the
+  selected item's controls. Give each item its own controls (real Live parameters), placed at
+  the same rect, all but the selected one saved `hidden 1`, and show/hide them from JS. Card
+  title = the item's name in caps; a one-line `DIM` hint explains the current behaviour.
 - **Device width** = last element's right edge + 6. Set `devicewidth` in the patcher for the
   default state, and when content changes size, move objects with
   `setboxattr("presentation_rect", …)` from JS and send `setwidth W` to `live.thisdevice`
@@ -135,6 +141,22 @@ other cells `TEXT`; rounded 3.
 `nosymquotes 1`. Its output starts with the word `text`: drop it (`prepend` + JS).
 Max 24 characters; empty resets to the default.
 
+**Menu (`live.menu`)**: like a button: `SURF` background, `TEXT`, triangle `DIM` / `ACCENT`
+active, no border, `focusbordercolor ACCENT`; open menu `SURF` with the hovered item `ACCENT`
+(`highlightcolor`, `menubghighlightcolor`). Height 17 (sidebar) or 18 (panel). Use it instead
+of a tab when the choices don't fit side by side or are more than 4 (Arpeggiation Mode,
+MPE Source, Ratchet Time).
+
+**Value meter (`multislider`)**: a 3 px horizontal bar showing a live input (an MPE
+expression), `setstyle 1`, `orientation 0`, `ignoreclick 1`, `setminmax 0 1`, `bgcolor SURF`,
+`slidercolor ACCENT`. Set from JS with `set`, throttled (~40 ms). Under a dial: 36 × 3 at
+(12, 47) in its cell, name moved to (2, 53). Hidden when nothing drives it.
+
+**Static dial label**: a dial whose name never changes or gets clicked takes a centered
+`live.comment` in `DIM`, 9 pt, at the name's place (Arpeggiation Rate, Swing).
+
+**Group separator**: a 1 px `SURF` panel, y 12..152, between two groups of dials.
+
 **Section label / list text (`live.comment`)**: see Typography. List text that reflects state
 (a target name, a prompt) is set from JS with `set` and its `textcolor`.
 
@@ -175,3 +197,5 @@ This is the single source of truth for how devices look. When you build or chang
 - 2026-12-09, **Mapper**: preset buttons became momentary, mappable recall buttons (component
   "Recall button"); a separate number parameter for the current preset was judged useless and
   removed.
+- 2026-12-09, **Arpeggiation**: components Menu, Value meter, Static dial label, Group
+  separator; layout rules Wider sidebar and Item panel. Not yet checked in Live.

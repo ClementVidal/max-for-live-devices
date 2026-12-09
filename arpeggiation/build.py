@@ -1,0 +1,306 @@
+"""Build "Arpeggiation.amxd": an MPE arpeggiator (MIDI effect).
+
+Run from anywhere:  ../.venv/bin/python build.py
+The logic lives in arpeggiation.js, embedded in the device at the end of this script.
+test/arpeggiation.test.js checks that every object the JS names exists in the built device.
+"""
+import os
+from pathlib import Path
+
+import maxpylang as mp
+from maxpylang import load_amxd, save_amxd
+
+HERE = Path(__file__).resolve().parent
+os.chdir(HERE)  # maxpylang reads arpeggiation.js from the current folder to size the js object
+
+DEVICE = "Arpeggiation.amxd"
+
+# ---------------------------------------------------------------- theme (design system tokens)
+BG = [0.082, 0.086, 0.098, 1.0]
+SIDE = [0.114, 0.118, 0.137, 1.0]
+CARD = [0.129, 0.133, 0.153, 1.0]
+SURF = [0.188, 0.196, 0.22, 1.0]
+TEXT = [0.88, 0.89, 0.91, 1.0]       # THEME.text in arpeggiation.js
+DIM = [0.47, 0.49, 0.54, 1.0]        # THEME.dim
+FAINT = [0.47, 0.49, 0.54, 0.35]
+ACCENT = [1.0, 0.66, 0.26, 1.0]      # THEME.accent
+ACCENT_BG = [0.33, 0.23, 0.11, 1.0]
+NONE = [0.0, 0.0, 0.0, 0.0]
+FONT, FONT_BOLD = "Ableton Sans Medium", "Ableton Sans Bold"
+
+# ---------------------------------------------------------------- content (= arpeggiation.js)
+MODES = ["Up", "Down", "Up-Down", "Down-Up", "Played", "Random"]
+RATES = ["1/4", "1/8D", "1/8", "1/8T", "1/16D", "1/16", "1/16T", "1/32", "1/32T", "1/64"]
+RATCHET_TIMES = ["Fit", "1/16", "1/32", "1/64", "1/16T", "1/32T"]
+SOURCES = ["None", "Pitch", "Slide", "Pressure"]
+# name, knob default (%), min/max range, defaults, unit, integer
+MODS = [
+    dict(name="Gate", knob=72, lo=1, hi=200, dlo=10, dhi=100, unit="percent", integer=False,
+         help="Gate: note length, in % of the step (over 100 % notes overlap)."),
+    dict(name="Velocity", knob=100, lo=0, hi=127, dlo=0, dhi=127, unit="int", integer=True,
+         help="Velocity of the notes. With × Played on, scaled by the velocity you played."),
+    dict(name="Ratchet", knob=0, lo=0, hi=8, dlo=0, dhi=3, unit="int", integer=True,
+         help="Ratchet: notes added inside each step."),
+    dict(name="Probability", knob=100, lo=0, hi=100, dlo=0, dhi=100, unit="percent", integer=False,
+         help="Probability that a step plays."),
+]
+
+# ---------------------------------------------------------------- layout
+SIDE_W = 114
+ARP_X, MOD_X, GRID_Y, CELL_W, CELL_H = 122, 194, 8, 60, 78
+DIAL, METER, NAME = [8, 0, 44, 46], [12, 47, 36, 3], [2, 53, 56, 16]
+CARD_X, CARD_W, MARGIN = 320, 238, 6
+DEVICE_WIDTH = CARD_X + CARD_W + MARGIN
+
+
+def cell(x0, i):
+    """Top-left of cell i in a 2-row grid starting at x0 (column-major: 0 top, 1 bottom)."""
+    return x0 + (i // 2) * CELL_W, GRID_Y + (i % 2) * CELL_H
+
+
+def in_cell(x0, i, r):
+    x, y = cell(x0, i)
+    return [x + r[0], y + r[1], r[2], r[3]]
+
+
+def card(x, y, w, h):
+    return [CARD_X + x, y, w, h]
+
+
+# ---------------------------------------------------------------- styles (see mapper/build.py)
+STYLE = {
+    "label": dict(textcolor=DIM, fontname=FONT_BOLD, fontsize=8.0),
+    "dial": dict(showname=0, shownumber=1, fontname=FONT, fontsize=9.0, textcolor=TEXT,
+                 activedialcolor=ACCENT, dialcolor=ACCENT, activefgdialcolor=SURF, fgdialcolor=SURF,
+                 activeneedlecolor=TEXT, needlecolor=TEXT, bordercolor=NONE, focusbordercolor=ACCENT),
+    "name": dict(fontname=FONT, fontsize=9.0, rounded=3.0,
+                 bgcolor=NONE, activebgcolor=NONE, bgoncolor=ACCENT_BG, activebgoncolor=ACCENT_BG,
+                 textcolor=TEXT, activetextcolor=TEXT, textoffcolor=TEXT, activetextoncolor=ACCENT,
+                 bordercolor=NONE, focusbordercolor=NONE),
+    "button": dict(fontname=FONT, fontsize=9.0, rounded=3.0,
+                   bgcolor=SURF, activebgcolor=SURF, bgoncolor=ACCENT, activebgoncolor=ACCENT,
+                   textcolor=FAINT, activetextcolor=TEXT, textoffcolor=FAINT, activetextoncolor=BG,
+                   bordercolor=NONE, focusbordercolor=ACCENT),
+    "tab": dict(fontname=FONT, fontsize=9.0, rounded=3.0,
+                bgcolor=SURF, activebgcolor=SURF, bgoncolor=ACCENT, activebgoncolor=ACCENT,
+                textcolor=TEXT, textoncolor=BG, inactivetextoffcolor=DIM, inactivetextoncolor=BG,
+                bordercolor=NONE, focusbordercolor=ACCENT),
+    "menu": dict(fontname=FONT, fontsize=9.0, rounded=3.0,
+                 bgcolor=SURF, activebgcolor=SURF, textcolor=TEXT, activetextcolor=TEXT,
+                 tricolor=DIM, activetricolor=ACCENT, bordercolor=NONE, focusbordercolor=ACCENT,
+                 menubgcolor=SURF, activemenubgcolor=SURF, menutextcolor=TEXT,
+                 highlightcolor=ACCENT, menubghighlightcolor=ACCENT),
+    "numbox": dict(fontname=FONT, fontsize=9.0, appearance=0,
+                   activebgcolor=SURF, textcolor=TEXT, activeslidercolor=ACCENT_BG,
+                   bordercolor=NONE, focusbordercolor=ACCENT, tricolor=DIM, activetricolor=ACCENT),
+    "meter": dict(setstyle=1, orientation=0, ignoreclick=1, size=1, setminmax=[0.0, 1.0],
+                  bgcolor=SURF, slidercolor=ACCENT, candicane2=ACCENT, drawpeaks=0),
+}
+
+patch = mp.MaxPatch()
+connections = []
+
+
+def place(box, x, y, raw=None, **attribs):
+    obj = mp.MaxObject(box, **attribs)
+    if raw:
+        obj._dict["box"].update(raw)
+    return patch.place(obj, starting_pos=[x, y])[0]
+
+
+def hide_param(obj, visibility=2):
+    """0 = automated and stored, 1 = stored only, 2 = hidden (not stored, not automatable)."""
+    block = obj._dict["box"].setdefault("saved_attribute_attributes", {}).setdefault("valueof", {})
+    block["parameter_invisible"] = visibility
+
+
+def ui(box, rect, varname=None, style=None, raw=None, background=0, hidden=0):
+    full = dict(STYLE.get(style, {}))
+    full.update(raw or {})
+    full.update(presentation=1, presentation_rect=list(rect), background=background)
+    if hidden:
+        full["hidden"] = 1
+    if varname:
+        full["varname"] = varname
+    return place(box, rect[0] + 1000, rect[1] + 20, raw=full)
+
+
+def panel(rect, color, rounded=0.0):
+    return ui("panel", rect, background=1, raw=dict(
+        bgcolor=color, bgfillcolor={"type": "color", "color": color},
+        border=0, bordercolor=NONE, rounded=rounded))
+
+
+def label(rect, text, varname=None, style="label", hidden=0, **raw):
+    return ui("live.comment", rect, varname=varname, style=style, hidden=hidden, raw=dict(text=text, **raw))
+
+
+route_x = [20]
+
+
+def to_js(src, prefix):
+    pre = place(f"prepend {prefix}", route_x[0], 260)
+    route_x[0] += 110
+    connections.extend([(src.outs[0], pre.ins[0]), (pre.outs[0], arp.ins[0])])
+
+
+# ---------------------------------------------------------------- MIDI and clocks
+arp = place("js arpeggiation.js", 20, 400, varname="arp")
+midi_in = place("midiin", 20, 330)
+midi_out = place("midiout", 20, 520)
+this_device = place("live.thisdevice", 200, 330)
+# Synced clock: tempo-relative, quantized to its own value, follows Live's transport.
+sync_clock = place("metro 16n @quantize 16n", 340, 460)
+sync_msg = place("prepend tick", 340, 490)
+# Free clock: in ms, while Live is stopped (the interval follows the tempo, set by the JS).
+free_clock = place("metro 125.", 500, 460)
+free_tick = place("prepend ftick", 500, 490)
+connections += [
+    (midi_in.outs[0], arp.ins[0]), (arp.outs[0], midi_out.ins[0]),
+    (this_device.outs[0], arp.ins[0]),
+    (arp.outs[1], sync_clock.ins[0]), (sync_clock.outs[0], sync_msg.ins[0]), (sync_msg.outs[0], arp.ins[0]),
+    (arp.outs[2], free_clock.ins[0]), (free_clock.outs[0], free_tick.ins[0]), (free_tick.outs[0], arp.ins[0]),
+]
+
+# ---------------------------------------------------------------- backgrounds
+panel([0, 0, 1400, 172], BG)
+panel([0, 0, SIDE_W, 172], SIDE)
+panel(card(0, 6, CARD_W, 156), CARD, rounded=6.0)
+panel([ARP_X + CELL_W + 6, 12, 1, 140], SURF)          # between the arp and the modulations
+
+# ---------------------------------------------------------------- sidebar
+label([10, 8, 100, 18], "ARPEGGIATION", style=None, textcolor=ACCENT, fontname=FONT_BOLD, fontsize=12.0)
+
+label([10, 34, 94, 12], "MODE")
+mode = ui("live.menu", [10, 48, 94, 17], varname="mode", style="menu",
+          raw=dict(annotation="Mode: the order the held notes are played in. Played = the order you "
+                              "pressed them."))
+mode.parameter("Mode", options=MODES, initial=0)
+to_js(mode, "mode")
+
+label([10, 74, 94, 12], "OCTAVES")
+octaves = ui("live.tab", [10, 88, 94, 17], varname="octaves", style="tab",
+             raw=dict(annotation="Octaves: how many octaves the arpeggio climbs."))
+octaves.parameter("Octaves", options=["1", "2", "3", "4"], initial=0)
+to_js(octaves, "oct")
+
+label([10, 114, 94, 12], "PLAY")
+hold = ui("live.text", [10, 128, 46, 17], varname="hold", style="button",
+          raw=dict(mode=1, text="Hold", texton="Hold",
+                   annotation="Hold: notes keep playing after you release the keys. A new chord replaces them."))
+hold.parameter("Hold")
+to_js(hold, "hold")
+retrig = ui("live.text", [58, 128, 46, 17], varname="retrig", style="button",
+            raw=dict(mode=1, text="Retrig", texton="Retrig",
+                     annotation="Retrig: each new note restarts the arpeggio from its first step."))
+retrig.parameter("Retrig")
+to_js(retrig, "retrig")
+
+# ---------------------------------------------------------------- arp dials
+rate = ui("live.dial", in_cell(ARP_X, 0, DIAL), varname="rate", style="dial",
+          raw=dict(annotation="Rate: length of a step, synced to Live's tempo (D dotted, T triplet)."))
+rate.parameter("Rate", options=RATES, initial=RATES.index("1/16"))
+to_js(rate, "rate")
+label(in_cell(ARP_X, 0, NAME), "Rate", style=None, textcolor=DIM, fontname=FONT, fontsize=9.0, textjustification=1)
+
+swing = ui("live.dial", in_cell(ARP_X, 1, DIAL), varname="swing", style="dial",
+           raw=dict(annotation="Swing: delays every other step. 100 % = by half a step."))
+swing.parameter("Swing", 0, 100, initial=0, unit="percent")
+to_js(swing, "swing")
+label(in_cell(ARP_X, 1, NAME), "Swing", style=None, textcolor=DIM, fontname=FONT, fontsize=9.0, textjustification=1)
+
+# ---------------------------------------------------------------- modulation knobs
+for m, md in enumerate(MODS):
+    d = ui("live.dial", in_cell(MOD_X, m, DIAL), varname=f"knob_{m}", style="dial",
+           raw=dict(annotation=md["help"] + " Without MPE the knob sets it from Min to Max; with an MPE "
+                               "source it scales the source (0 % none, 100 % full). Click the name to edit."))
+    d.parameter(md["name"], 0, 100, initial=md["knob"], unit="percent")
+    to_js(d, f"knob {m}")
+
+    meter = ui("multislider", in_cell(MOD_X, m, METER), varname=f"meter_{m}", style="meter",
+               hidden=1, raw=dict(annotation="MPE input driving this knob."))
+    name = ui("live.text", in_cell(MOD_X, m, NAME), varname=f"sel_{m}", style="name",
+              raw=dict(mode=1, text=md["name"], texton=md["name"],
+                       annotation=f"Click to edit {md['name']}: its MPE source and range, in the panel on the right."))
+    name.parameter(f"Edit {md['name']}")
+    hide_param(name)
+    to_js(name, f"sel {m}")
+
+# ---------------------------------------------------------------- panel (selected modulation)
+label(card(10, 12, 150, 14), "GATE", varname="mod_title", style=None,
+      textcolor=ACCENT, fontname=FONT_BOLD, fontsize=9.0)
+label(card(10, 34, 96, 12), "MPE SOURCE")
+label(card(124, 34, 48, 12), "MIN")
+label(card(180, 34, 48, 12), "MAX")
+ui("multislider", card(10, 70, 96, 3), varname="card_meter", style="meter", hidden=1,
+   raw=dict(annotation="MPE input of the last key played."))
+
+for m, md in enumerate(MODS):
+    hidden = 0 if m == 0 else 1
+    s = ui("live.menu", card(10, 48, 96, 18), varname=f"src_{m}", style="menu", hidden=hidden,
+           raw=dict(annotation=f"MPE dimension driving {md['name']}. Each one drives a single "
+                               "modulation: choosing it here releases it elsewhere."))
+    s.parameter(f"{md['name']} Source", options=SOURCES, initial=0)
+    hide_param(s, 1)
+    to_js(s, f"src {m}")
+
+    for key, x, dflt, word in (("min", 124, md["dlo"], "Min"), ("max", 180, md["dhi"], "Max")):
+        nb = ui("live.numbox", card(x, 48, 48, 18), varname=f"{key}_{m}", style="numbox", hidden=hidden,
+                raw=dict(annotation=f"{md['name']} {word}: the value at knob {'0' if key == 'min' else '100'} %"
+                                    " (with an MPE source: at full expression). Min above Max reverses it."))
+        nb.parameter(f"{md['name']} {word}", md["lo"], md["hi"], initial=dflt, unit=md["unit"],
+                     integer=md["integer"])
+        to_js(nb, f"{key} {m}")
+
+# Velocity: scale by the played velocity
+label(card(10, 84, 110, 12), "PLAYED VELOCITY", varname="vplay_lbl", hidden=1)
+vplay = ui("live.text", card(10, 98, 96, 18), varname="vplay", style="button", hidden=1,
+           raw=dict(mode=1, text="× Played", texton="× Played",
+                    annotation="× Played: the velocity is scaled by the one you played (Min 0, Max 127, "
+                               "knob 100 % = as played). Off: the velocity is exactly Min to Max."))
+vplay.parameter("Velocity × Played", initial=1)
+to_js(vplay, "vplay")
+
+# Ratchet: pitch step and time between repeats
+label(card(10, 84, 96, 12), "PITCH STEP", varname="rstep_lbl", hidden=1)
+rstep = ui("live.numbox", card(10, 98, 48, 18), varname="rstep", style="numbox", hidden=1,
+           raw=dict(annotation="Pitch step: each repeat is transposed by this many semitones from the last."))
+rstep.parameter("Ratchet Pitch", -24, 24, initial=0, unit="semitones", integer=True)
+to_js(rstep, "rstep")
+label(card(62, 101, 56, 14), "per repeat", varname="rstep_hint", style=None, hidden=1,
+      textcolor=DIM, fontname=FONT, fontsize=9.0)
+label(card(124, 84, 104, 12), "TIME", varname="rtime_lbl", hidden=1)
+rtime = ui("live.menu", card(124, 98, 104, 18), varname="rtime", style="menu", hidden=1,
+           raw=dict(annotation="Time between repeats. Fit spreads them evenly over the step; repeats "
+                               "that don't fit in the step are cut."))
+rtime.parameter("Ratchet Time", options=RATCHET_TIMES, initial=0)
+to_js(rtime, "rtime")
+
+label(card(10, 124, 220, 14), "Knob sets the value from Min to Max", varname="mod_hint", style=None,
+      textcolor=DIM, fontname=FONT, fontsize=9.0)
+
+label(card(10, 145, 110, 12), "PITCH RANGE")
+prange = ui("live.numbox", card(180, 141, 48, 18), varname="prange", style="numbox",
+            raw=dict(annotation="Pitch range: how far a note must bend (in semitones, either way) for "
+                                "the Pitch source to reach its maximum."))
+prange.parameter("Pitch Range", 1, 48, initial=12, unit="semitones", integer=True)
+to_js(prange, "prange")
+
+patch.connect(*connections)
+patch.save(DEVICE, device_type="midi_effect")
+
+# Post-process: open in presentation, width, MPE on, and embed arpeggiation.js as [v8 @embed 1].
+data = load_amxd(DEVICE)
+data["patcher"].update(openinpresentation=1, devicewidth=float(DEVICE_WIDTH), is_mpe=1)
+code = (HERE / "arpeggiation.js").read_text()
+for entry in data["patcher"]["boxes"]:
+    box = entry["box"]
+    if str(box.get("text", "")).startswith("js ") and box["text"].endswith("arpeggiation.js"):
+        box.update(text="v8 @embed 1", filename="none",
+                   saved_object_attributes={"embed": 1, "parameter_enable": 0},
+                   textfile={"text": code, "filename": "none", "flags": 1, "embed": 1, "autowatch": 1})
+        break
+else:
+    raise RuntimeError("js arpeggiation.js box not found")
+save_amxd(data, DEVICE, device_type="midi_effect")
+print("built", HERE / DEVICE)

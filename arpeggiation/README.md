@@ -1,0 +1,74 @@
+# Arpeggiation
+
+Device Max for Live (MIDI Effect) : un **arpégiateur MPE**. Les notes tenues sont jouées
+une à une, au tempo de Live. Quatre **modulations**, Gate, Velocity, Ratchet et
+Probability, ont chacune un knob mappable en MIDI. Chacune peut aussi être pilotée par une
+expression MPE de la note jouée : Pitch (bend), Slide (CC74) ou Pressure.
+
+À placer avant un instrument MPE, sur une piste MIDI. Le device est déclaré MPE
+(`is_mpe`) : chaque note arpégée sort sur le canal MPE de sa touche, avec son expression.
+
+**Un seul fichier** : `Arpeggiation.amxd` contient tout (le code JS y est embarqué).
+
+## Utilisation
+
+En survolant n'importe quel contrôle, l'Info View de Live (en bas à gauche) explique son rôle.
+
+**Colonne de gauche**
+- **Mode** : ordre des notes. Up, Down, Up-Down, Down-Up, Played (ordre où on les a
+  jouées) ou Random.
+- **Octaves 1 à 4** : nombre d'octaves parcourues.
+- **Hold** : les notes continuent après qu'on a relâché les touches. Un nouvel accord
+  (joué une fois toutes les touches relâchées) remplace le précédent.
+- **Retrig** : chaque nouvelle note fait repartir l'arpège de son premier pas.
+
+**Rate et Swing**
+- **Rate** : durée d'un pas, de 1/4 à 1/64 (D pointé, T triolet). Quand Live joue, les pas
+  tombent sur la grille de Live. Quand Live est à l'arrêt, l'arpège joue quand même, au
+  tempo de Live.
+- **Swing** : retarde un pas sur deux, jusqu'à un demi-pas à 100 %.
+
+**Modulations** : un knob par modulation (`Gate`, `Velocity`, `Ratchet`, `Probability`
+dans Live), automatisable et mappable en MIDI.
+- **Sans source MPE**, le knob règle la valeur de Min (0 %) à Max (100 %).
+- **Avec une source MPE**, le knob dose l'expression :
+  `valeur = Min + (Max − Min) × knob × expression`. À 0 %, pas de modulation (Min) ; à
+  100 %, l'expression parcourt toute la plage ; à 50 %, la moitié.
+- Une barre orange sous le knob montre l'expression MPE reçue (dernière touche jouée).
+- L'expression est lue au début de chaque pas, sur la note que joue ce pas.
+
+Cliquer le nom d'une modulation l'affiche dans le **panneau de droite** :
+- **MPE Source** : None, Pitch, Slide ou Pressure. Chaque expression ne pilote qu'une
+  modulation : la choisir ici la retire de celle qui l'avait.
+- **Min / Max** : plage de la modulation. Min > Max inverse le sens.
+  - **Gate** : durée de la note en % du pas (au-delà de 100 %, les notes se chevauchent).
+  - **Velocity** : 0 à 127. **× Played** (activé par défaut) multiplie par la vélocité jouée :
+    avec 0 à 127 et le knob à 100 %, on garde la vélocité jouée. Désactivé, la vélocité vaut
+    exactement Min à Max.
+  - **Ratchet** : nombre de notes ajoutées dans le pas (0 à 8, arrondi).
+    **Pitch step** transpose chaque répétition (par ex. +12 : do, do+1 oct., do+2 oct.).
+    **Time** : écart entre les répétitions. Fit les répartit sur le pas ; avec une durée
+    fixe, celles qui dépassent la fin du pas sont coupées.
+  - **Probability** : chance, en %, que le pas joue.
+- **Pitch Range** : combien de demi-tons de bend (vers le haut ou le bas) donnent
+  l'expression Pitch maximale. Le bend MPE est supposé à ±48 demi-tons (standard MPE).
+
+Le reste du MIDI (CC, pitch bend, pressure…) traverse le device. Les expressions continuent
+d'arriver à l'instrument sur le canal de chaque touche.
+
+## Limites connues
+
+- La logique tourne en JavaScript, dans le fil basse priorité de Max : le timing des notes
+  peut trembler de quelques millisecondes quand l'interface de Live est chargée.
+- À vérifier dans Live : que `midiin` reçoit bien chaque note sur son canal MPE avec
+  `is_mpe` activé, et que le menu et les barres (`multislider`) s'affichent comme prévu.
+
+## Fichiers
+
+- `Arpeggiation.amxd` : le device, généré. Ne pas l'éditer à la main.
+- `build.py` : génère le device avec MaxPyLang (`../.venv/bin/python build.py`) et y
+  embarque `arpeggiation.js`.
+- `arpeggiation.js` : la logique (séquence, horloges, MPE, modulations, panneau).
+- `test/arpeggiation.test.js` : tests hors de Max, avec Node
+  (`node test/arpeggiation.test.js`). Ils vérifient aussi que le `.amxd` contient le JS à
+  jour : reconstruire avant de les lancer.
