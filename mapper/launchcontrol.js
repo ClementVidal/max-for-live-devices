@@ -191,10 +191,9 @@ function link() {
         var control = encoderControl(e);
         if (!control) { post("Mapper LC3: could not register encoder " + (e + 1) + "\n"); continue; }
         surface.call("grab_control", controlName(e));   // by name, as MxDCore accepts it
-        var l = { k: k, enc: e, control: control, lastIn: -1, sent: -1, seen: false, observer: null };
-        l.observer = new LiveAPI(encoderMoved(l), "id " + control);
-        l.observer.property = "value";
+        var l = { k: k, enc: e, control: control, lastIn: -1, sent: -1, seen: false };
         links.push(l);
+        observe(e, control);
         showKnob(l);
         ccs.push(ENC_CC + e);
     }
@@ -213,7 +212,6 @@ function unlink() {
     if (!linked) return;
     for (var i = 0; i < links.length; i++) {
         var l = links[i];
-        if (l.observer) l.observer.property = "";
         surface.call("release_control", controlName(l.enc));
         configure(ENC_CC + l.enc, CFG_DEFAULT);
         led(l.enc, OFF);
@@ -239,12 +237,32 @@ function setPosition(l, cc) {
     l.sent = cc;
 }
 
-function encoderMoved(l) {
+// One observer per encoder control, made once and kept: it asks which knob the encoder
+// drives now. (Observers made for an earlier link, e.g. with another knob count, must not
+// keep driving the knobs they drove then.)
+var encObservers = {};   // control id -> LiveAPI
+
+function observe(e, control) {
+    if (encObservers[control]) return;
+    var api = new LiveAPI(encoderMoved(e, control), "id " + control);
+    api.property = "value";
+    encObservers[control] = api;
+}
+
+function linkForEncoder(e, control) {
+    for (var i = 0; i < links.length; i++)
+        if (links[i].enc === e && links[i].control === control) return links[i];
+    return null;
+}
+
+function encoderMoved(e, control) {
     return function (args) {
         var a = args;   // ["value", v]
         if (a[0] !== "value") return;
         // Values while linking (the value at observe time, the position echo) are not moves
         if (!linked) return;
+        var l = linkForEncoder(e, control);
+        if (!l) return;   // this encoder drives no knob now
         var cc = Number(a[1]);
         if (cc === l.sent) { l.sent = -1; return; }
         l.sent = -1;

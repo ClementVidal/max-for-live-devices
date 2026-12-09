@@ -172,6 +172,11 @@ m.knobcount(16);
 assert.strictEqual(Object.keys(grabbed).length, 16);
 moveEncoder(8, 127);
 assert.deepStrictEqual(toMapper[toMapper.length - 1], ["ctl", 8, 100], "16 knobs: encoder 9 = knob 9");
+assert.strictEqual(toMapper.filter(function (o) { return o[1] === 4; }).length, 1,
+    "encoder 9 no longer drives knob 5 (its knob with 8 knobs)");
+var n0 = toMapper.length;
+moveEncoder(8, 30);
+assert.strictEqual(toMapper.length, n0 + 1, "one knob per encoder move");
 
 // ---- another track selected: released, DAW mode off
 midi = [];
