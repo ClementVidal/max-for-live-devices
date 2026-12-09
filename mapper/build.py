@@ -44,7 +44,7 @@ def hex_rgba(h):
 # ---------------------------------------------------------------- layout (= mapper.js LAYOUT)
 GRID_X, GRID_Y, CELL_W, CELL_H = 108, 8, 60, 78
 DIAL, NAME = [8, 0, 44, 46], [2, 55, 56, 16]
-BAR = [20, 47, 20, 3]          # the knob's colour, between the dial and its name (as on Push)
+BAR = [23, 45, 14, 3]          # the knob's colour, between the dial and its name (as on Push)
 CARD_GAP, CARD_W, MARGIN = 6, 270, 6
 EDITOR = {
     "editor_card": [0, 6, 270, 156],

@@ -165,12 +165,12 @@ assert.strictEqual(text(22, 0), "Dlai", "knob 6 of 8 = row 2, column 2: CC 22");
 assert.strictEqual(ui.lc3_status, "LC3: linked");
 assert.ok(midi.some(function (b) { return b.join() === [0xB6, 0x48, 0x00].join(); }), "row 2 absolute");
 assert.ok(midi.some(function (b) { return b.join() === [0xB6, 0x47, 0x7F].join(); }), "touch events on");
-// the screen at rest: track, current preset, the 8 names of the top row
-assert.ok(sysexes(0x04).some(function (b) { return b[7] === 0x35 && b[8] === 0x03; }), "title + 8 names");
-assert.strictEqual(text(0x35, 0), "Bass - P3", "track and current preset");
-assert.strictEqual(text(0x35, 1), "Filter Sweep", "row 1, first name");
-assert.strictEqual(text(0x35, 4), "Knob 4");
-assert.strictEqual(text(0x35, 5), " ", "encoder 5 drives nothing with 8 knobs");
+// the screen at rest: MAPPER, the track, the current preset (3 lines)
+assert.ok(sysexes(0x04).some(function (b) { return b[7] === 0x35 && b[8] === 0x02; }), "3 lines");
+assert.strictEqual(text(0x35, 0), "MAPPER");
+assert.strictEqual(text(0x35, 1), "Bass", "track");
+assert.strictEqual(text(0x35, 2), "Preset 3", "current preset");
+assert.strictEqual(text(0x35, 3), null, "no knob names");
 assert.strictEqual(leds(13)[leds(13).length - 1], "48 48 48", "linked encoder: its knob colour (default grey), at 50 %");
 assert.strictEqual(leds(14)[leds(14).length - 1], "10 10 10", "at 0 %: dim");
 assert.strictEqual(leds(13).length, 2, "LEDs sent twice (after the LC3 has redrawn)");
@@ -239,16 +239,15 @@ assert.strictEqual(text(13, 0), "Cutoff");
 m.knobinfo(0, "Auto", "Filter", "\u203a", "Frequency");
 assert.strictEqual(text(13, 1), "Auto Filter > Frequency");
 
-// ---- the screen at rest follows the row turned, the presets and the names
-moveEncoder(9, 127);             // knob 6 (row 2): the screen at rest shows row 2
-assert.strictEqual(text(0x35, 2), "Dlai");
-assert.strictEqual(text(0x35, 1), "Knob 5");
+// ---- the screen at rest follows the current preset
 m.presetstate(4, 1); m.presetstate(1, 2);
-assert.strictEqual(text(0x35, 0), "Bass - P2", "title follows the current preset");
+assert.strictEqual(text(0x35, 2), "Preset 2", "follows the current preset");
 m.presetstate(1, 1);
-assert.strictEqual(text(0x35, 0), "Bass", "no current preset");
-m.knobname(5, "Delay");
-assert.strictEqual(text(0x35, 2), "Delay", "renaming a knob of the row shown updates it");
+assert.strictEqual(text(0x35, 2), "No preset");
+var nRest = sysexes(0x06).filter(function (b) { return b[7] === 0x35; }).length;
+m.knobname(5, "Delay"); moveEncoder(9, 127);
+assert.strictEqual(sysexes(0x06).filter(function (b) { return b[7] === 0x35; }).length, nRest,
+    "names and moves leave the screen at rest alone");
 
 // ---- touching an encoder: its screen comes up, the knob is selected in the device
 assert.strictEqual(registered["Mapper_Touch_1"].status, 0xBE, "touch: CC on channel 15");
@@ -258,7 +257,6 @@ midi = []; toMapper = [];
 notifyControl("Mapper_Touch_2", 127);
 assert.deepStrictEqual(toMapper.pop(), ["sel", 1], "touch selects knob 2");
 assert.ok(sysexes(0x04).some(function (b) { return b[7] === 14 && b[8] === 0x7F; }), "its screen comes up");
-assert.strictEqual(text(0x35, 1), "Cutoff", "screen at rest back on row 1");
 notifyControl("Mapper_Touch_2", 0);
 assert.strictEqual(toMapper.length, 0, "release does nothing");
 assert.ok(!registered["Mapper_Touch_5"], "encoder 5 drives nothing with 8 knobs: no touch");

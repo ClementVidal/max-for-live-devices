@@ -82,7 +82,7 @@ All numbers are presentation pixels. Live's device height is fixed: keep everyth
   (y 8, h 18), then sections, each a label (h 12) with its controls 14 px below and 12 px of
   space before the next label.
 - **Main area** starts at x 108 (sidebar + 8).
-- **Control grid** (knobs): cell 60 × 78; dial 44 × 46 at (8, 0) in the cell, colour bar 20 × 3 at (20, 47),
+- **Control grid** (knobs): cell 60 × 78; dial 44 × 46 at (8, 0) in the cell, colour bar 14 × 3 at (23, 45),
   name 56 × 16 at (2, 55). Always **2 rows**; columns = count / 2.
 - **Card**: 6 px after the grid, width 270, y 6..162, `CARD`, rounded 6. Card title at (10, 12),
   then a full-width field at (10, 28, 250 × 20), column headers at y 54, rows from y 70, one row
@@ -123,7 +123,7 @@ needle `TEXT`, `bordercolor NONE`, `focusbordercolor ACCENT`. The name is a sepa
 below (not `showname`), so it can be renamed and clicked.
 
 **Colour bar (`panel`, under a dial)**: the item's colour as a small bar between the dial and
-its name, as on Push: 20 × 3 at (20, 47) in a 60 × 78 cell (centred, right under the dial, 5 px above the name; about the ratio of the LC3 screen) (dial at (8, 0) 44 × 46, name moved
+its name, as on Push: 14 × 3 at (23, 45) in a 60 × 78 cell (centred, against the bottom of the dial box, placed after the dial so it draws in front, 7 px above the name; the user wanted it narrow) (dial at (8, 0) 44 × 46, name moved
 to (2, 55) 56 × 16), rounded 1.5, `border 0`, `background 0`, nothing behind or over it.
 `bgcolor` and `bgfillcolor` set from JS with the item's colour; hidden with its dial.
 

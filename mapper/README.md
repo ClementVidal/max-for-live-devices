@@ -73,8 +73,8 @@ le contrôleur. Pendant le lien :
   la valeur des knobs d'un coup d'œil ;
 - **toucher** un encodeur (sans le tourner) affiche son écran et sélectionne son knob dans la
   carte du device ;
-- l'**écran au repos** affiche la piste, le preset courant (`Bass - P3`) et les 8 noms de la
-  rangée d'encodeurs touchée ou tournée en dernier.
+- l'**écran au repos** affiche `MAPPER`, le nom de la piste et le preset courant
+  (`Preset 3`, ou `No preset`).
 
 Les 8 boutons sous les encodeurs rappellent les presets 1 à 8 (avec Store activé, ils
 enregistrent). Leur LED suit le device : orange = preset courant, gris = preset enregistré,

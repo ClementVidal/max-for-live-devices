@@ -26,8 +26,7 @@
 //     the encoder brings that screen up and selects the knob in the device;
 //   - each encoder's LED has its knob's colour, dim at 0 %, full at 100 %;
 //   - holding Shift makes the 8 bottom buttons blink red: a button then saves the preset;
-//   - the screen at rest shows the track, the current preset and the 8 knob names of the
-//     row last touched or turned.
+//   - the screen at rest shows MAPPER, the track and the current preset.
 //
 // LC3 MIDI (programmer's reference guide v1.1, DAW mode):
 //   DAW mode on/off: note 12 on channel 16 (9Fh 0Ch 7Fh / 00h)
@@ -42,7 +41,7 @@
 //   (7Fh on), 3Fh = Shift (the LC3 sends 7Fh pressed, 00h released).
 //   touch events: CC on channel 15, 127 touched / 0 released. The guide does not give their
 //   CC numbers: taken as the encoders' (13-28).
-//   display arrangements: 2 = title, name, value (encoders); 3 = title + 8 names (at rest).
+//   display arrangement 2 = 3 lines: title, name, value (encoders and the screen at rest).
 
 autowatch = 0;
 inlets = 1;
@@ -54,7 +53,7 @@ var ENC_STATUS = 0xBF;           // Control Change, channel 16
 var DAW_NOTE = [0x9F, 0x0C];     // + 7Fh on / 00h off
 var SYSEX = [0xF0, 0x00, 0x20, 0x29, 0x02, 0x16];
 var CFG_ENCODER = 0x62;          // show on change (bit 6) and touch (bit 5), arrangement 2
-var CFG_IDLE = 0x03;             // stationary display: title + 8 names
+var CFG_IDLE = 0x02;             // stationary display: title, name, value (3 lines)
 var SHOW = 0x7F;                 // configure value that brings a display up
 var CFG_DEFAULT = 0x64;          // same triggers, arrangement 4 (name + numeric value)
 var STATIONARY = 0x35;
@@ -299,7 +298,6 @@ function link() {
     showPresets();
     for (i = 0; i < links.length; i++) showName(links[i]);
     trackName = String(new LiveAPI("id " + myTrackId).get("name"));
-    idleRow = 0;
     showIdle();
     // the LEDs once more, in case the LC3 redrew its own colours over them
     wait(SETTLE_MS);
@@ -346,12 +344,11 @@ function showName(l) {
 // ---------------------------------------------------------------- the screen at rest
 
 var trackName = "";
-var idleRow = 0;                  // 0: top row of encoders, 1: bottom row
 
-function idleTitle() {
-    var cur = -1;
-    for (var p = 0; p < PRESETS; p++) if (presetStates[p] === 2) cur = p;
-    return ascii(trackName, 16) + (cur >= 0 ? " - P" + (cur + 1) : "");
+// Line 3 of the screen at rest: the current preset
+function presetLine() {
+    for (var p = 0; p < PRESETS; p++) if (presetStates[p] === 2) return "Preset " + (p + 1);
+    return "No preset";
 }
 
 // Knob on encoder e (-1: none)
@@ -360,24 +357,13 @@ function knobOnEncoder(e) {
     return -1;
 }
 
-function idleName(col) {
-    var k = knobOnEncoder(idleRow * 8 + col);
-    return k >= 0 ? ascii(names[k], 12) : " ";
-}
-
+// 3 lines: MAPPER, the track, the current preset
 function showIdle() {
     configure(STATIONARY, CFG_IDLE);
-    setText(STATIONARY, 0, idleTitle());
-    for (var c = 0; c < 8; c++) setText(STATIONARY, 1 + c, idleName(c));
+    setText(STATIONARY, 0, "MAPPER");
+    setText(STATIONARY, 1, ascii(trackName, 24));
+    setText(STATIONARY, 2, presetLine());
     configure(STATIONARY, SHOW);
-}
-
-// The screen at rest shows the row last touched or turned
-function setIdleRow(e) {
-    var row = e < 8 ? 0 : 1;
-    if (row === idleRow) return;
-    idleRow = row;
-    for (var c = 0; c < 8; c++) setText(STATIONARY, 1 + c, idleName(c));
 }
 
 // ---------------------------------------------------------------- LEDs follow the values
@@ -453,7 +439,6 @@ function encoderMoved(e, control) {
             post("Mapper LC3: encoder " + (l.enc + 1) + " (CC " + (ENC_CC + l.enc) + ") -> knob " + (l.k + 1) + "\n");
         }
         l.lastIn = cc;
-        setIdleRow(l.enc);
         outlet(0, "ctl", l.k, cc / 1.27);
     };
 }
@@ -493,7 +478,6 @@ function touched(e) {
             post("Mapper LC3: touch on encoder " + (e + 1) + " (CC " + (ENC_CC + e) + ", channel 15) -> knob " + (k + 1) + "\n");
         }
         configure(ENC_CC + e, SHOW);   // bring up its screen: name, targets, value
-        setIdleRow(e);
         outlet(0, "sel", k);
     };
 }
@@ -641,7 +625,6 @@ function knobname(k) {
     var l = linked ? linkFor(k) : null;
     if (!l) return;
     setText(ENC_CC + l.enc, 0, ascii(text, 24));
-    if ((l.enc < 8 ? 0 : 1) === idleRow) setText(STATIONARY, 1 + l.enc % 8, idleName(l.enc % 8));
 }
 
 function knobinfo(k) {
@@ -681,7 +664,7 @@ function presetstate(p, st) {
     presetStates[p] = st;
     if (!linked) return;
     if (!blinkOn) led(BTN_CC + p, presetColour(st));
-    setText(STATIONARY, 0, idleTitle());
+    setText(STATIONARY, 2, presetLine());
 }
 
 function notifydeleted() {
