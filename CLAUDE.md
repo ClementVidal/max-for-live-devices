@@ -16,5 +16,8 @@ Target: Ableton Live 12.4, Max 9.1.4, macOS.
   (see `mapper/test/`): `node <device>/test/*.test.js`.
 - The Cycling '74 reference (docs.cycling74.com) is reachable from this environment: check
   objects and APIs there rather than from memory.
+- **UI follows the design system** in `.claude/skills/m4l-design-system/SKILL.md` (dark theme,
+  tokens, layout, component styles). Read it before building or changing a device's UI, and
+  extend it whenever a device adds a component, a state or a rule, so all devices look alike.
 - MaxPyLang comes from GitHub, not PyPI (the PyPI release is older than its docs): see
   `requirements.txt`.
