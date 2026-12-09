@@ -275,3 +275,8 @@ This is the single source of truth for how devices look. When you build or chang
   5-8 = clear (red when there is something to clear, off otherwise); the screen at rest shows
   `EDIT <knob>` and what to do / what happened. Push banks: knobs 8 a bank, then presets.
   Not yet checked in Live.
+- 2026-12-09, **Mapper**: LC3 button LEDs get one hue per role, dim at rest and bright when
+  active: Page Up orange (20 5 0 / 127 40 0: edit mode), Track < > light blue (3 12 30 /
+  24 70 127: pressed, or Shift held toward a pinned Mapper). Edit-mode slots: mapped = the
+  knob's colour at full brightness (grey -> white), empty = a glow (2 2 3): the user could not
+  tell mapped (grey) from empty (dim white).

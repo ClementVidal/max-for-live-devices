@@ -337,8 +337,8 @@ assert.strictEqual(linkedCount(), 0, "released");
 assert.ok(!midi.some(function (b) { return b.join() === [0x9F, 0x0C, 0x00].join(); }),
     "no DAW off at once: it raced with the next Mapper's DAW on (LC3 left in a Custom mode)");
 runTasks(2000);                  // no Mapper took it: back to standalone
-assert.strictEqual(sysexes(0x01).filter(function (b) { return b[7] === 0x53 && b[9] === 0 && b[10] === 0 && b[11] === 0; }).length, 26,
-    "LEDs off: 16 encoders, 8 buttons, 2 Track buttons");
+assert.strictEqual(sysexes(0x01).filter(function (b) { return b[7] === 0x53 && b[9] === 0 && b[10] === 0 && b[11] === 0; }).length, 28,
+    "LEDs off: 16 encoders, 8 buttons, 2 Track buttons, Page Up (CC 104 and 106: not known yet)");
 assert.ok(!grabbed["Mapper_Button_1"], "buttons released");
 nb = toMapper.length;
 pressButton(0, 127);
@@ -419,7 +419,9 @@ m.takeover(30);
 runTasks();
 assert.strictEqual(linkedCount(), 16, "takes the LC3 when handed it");
 assert.ok(!midi.some(function (b) { return b.join() === [0x9F, 0x0C, 0x7F].join(); }), "already in DAW mode");
-assert.strictEqual(leds(102).pop(), "40 40 44", "Track buttons lit: there are other Mappers");
+assert.strictEqual(leds(102).pop(), "3 12 30", "Track buttons lit dim light blue: there are other Mappers");
+assert.strictEqual(leds(106).pop(), "20 5 0", "Page Up (not known yet: 104 and 106) dim orange, always");
+assert.strictEqual(leds(104).pop(), "20 5 0");
 // nobody takes it within a second: this Mapper takes it back (the LC3 is not left dark)
 sent = [];
 pressCC(102, 127); runTasks();
@@ -500,13 +502,16 @@ toMapper = []; midi = [];
 notifyControl("Mapper_Ch16_CC106", 127); flushMidi();
 assert.ok(posts.some(function (t) { return /button CC 106 \(channel 16\) = Page Up/.test(t); }));
 assert.ok(said("lcedit 1"), "edit mode on: mapper.js told");
-assert.strictEqual(leds(106).pop(), "127 84 16", "Page Up lit");
+assert.strictEqual(leds(106).pop(), "127 40 0", "Page Up bright in edit mode");
+assert.strictEqual(leds(104).pop(), "0 0 0", "Page Up is CC 106: CC 104 off");
+assert.strictEqual(shared.pageUp, 106, "learned for the Set");
 notifyControl("Mapper_Ch16_CC106", 0);
 m.editstate(0, -1, 1, 0, 0, 0, "1-4", "map,", "5-8", "clear"); flushMidi();
 assert.strictEqual(text(0x35, 0), "EDIT " + vm.runInContext("names[0]", sandbox), "screen: EDIT and the knob");
 assert.strictEqual(text(0x35, 1), "1-4 map, 5-8 clear");
-assert.strictEqual(leds(37).pop(), vm.runInContext("colors[0].join(' ')", sandbox), "slot 1 mapped: knob colour");
-assert.strictEqual(leds(38).pop(), "24 24 28", "slot 2 empty: dim");
+assert.strictEqual(leds(37).pop(), vm.runInContext("slotColour().join(' ')", sandbox), "slot 1 mapped: knob colour");
+assert.strictEqual(Math.max.apply(null, vm.runInContext("slotColour()", sandbox)), 127, "at full brightness");
+assert.strictEqual(leds(38).pop(), "2 2 3", "slot 2 empty: a glow, far from a mapped slot");
 assert.strictEqual(leds(41).pop(), "127 0 0", "clear 1: red, something to clear");
 assert.strictEqual(leds(42).pop(), "0 0 0", "clear 2: nothing to clear");
 toMapper = [];
@@ -526,7 +531,7 @@ toMapper = []; midi = [];
 notifyControl("Mapper_Ch16_CC107", 127); flushMidi();
 notifyControl("Mapper_Ch16_CC107", 0);
 assert.ok(said("lcedit 0"));
-assert.strictEqual(leds(106).pop(), "0 0 0");
+assert.strictEqual(leds(106).pop(), "20 5 0", "edit mode off: Page Up dim again");
 assert.strictEqual(text(0x35, 0), "MAPPER", "the screen at rest again");
 pressButton(1, 127); pressButton(1, 0);
 assert.ok(said("pbtn 1"), "presets again");
@@ -548,6 +553,23 @@ assert.deepStrictEqual(sent, [["mapper_lc3_handover", "takeover", 60]], "Track >
 notifyControl("Mapper_Ch16_CC102", 0);
 shared.owner = 0; shared.handTo = 0; m.takeover(30); runTasks();
 assert.ok(linkedNow());
+// Track LEDs: Shift held, bright where a pinned Mapper (not this one) is to go to
+shared.pin1 = 60; runTasks();
+midi = [];
+notifyControl("Mapper_Shift", 127); flushMidi();
+assert.strictEqual(leds(102).pop(), "24 70 127", "Shift: Track > bright, Pin B is Mapper 60");
+assert.strictEqual(leds(103).pop(), "3 12 30", "Track < dim: Pin A is this Mapper");
+notifyControl("Mapper_Shift", 0); flushMidi();
+assert.strictEqual(leds(102).pop(), "3 12 30", "Shift released: dim again");
+shared.pin1 = 0; runTasks();
+// a Track press lights it, its release dims it
+midi = [];
+vm.runInContext("navTask = { schedule: function () {} }", sandbox);   // (no hand-over here)
+pressCC(103, 127); flushMidi();
+assert.strictEqual(leds(103).pop(), "24 70 127", "pressed: bright");
+pressCC(103, 0); flushMidi();
+assert.strictEqual(leds(103).pop(), "3 12 30", "released: dim");
+vm.runInContext("navTask = null", sandbox);
 // Shift + Track < on the Pin A Mapper: stays
 sent = [];
 notifyControl("Mapper_Shift", 127);

@@ -103,7 +103,11 @@ var PRESETS = 8;
 // Track < > buttons: not in Novation's guide (the controls map is a picture without these
 // numbers): the numbers of Novation's other DAW-mode controllers, to be checked.
 var TRACK_LEFT_CC = 103, TRACK_RIGHT_CC = 102;
-var NAV_LED = [40, 40, 44];      // Track buttons: dim white when there is another Mapper
+var NAV_DIM = [3, 12, 30];       // Track buttons: dim light blue when there is another Mapper
+var NAV_ON = [24, 70, 127];      // pressed, or Shift held and a pinned Mapper to go to
+var PAGE_DIM = [20, 5, 0];       // Page Up: dim orange, always (edit mode is there)
+var PAGE_ON = [127, 40, 0];      // edit mode on
+var SLOT_EMPTY = [2, 2, 3];      // edit mode: a slot not mapped (mapped: the knob's colour, full)
 // Not the Global's name: a named Global receives the messages sent to its name.
 var RECEIVER = "mapper_lc3_handover";
 var POLL_MS = 100;               // each Mapper also looks for a hand-over in the Global
@@ -424,9 +428,8 @@ function paint() {
     for (i = 0; i < links.length; i++) setPosition(links[i], Math.round(values[links[i].k] * 1.27));
     for (i = 0; i < links.length; i++) showName(links[i]);
     if (editMode) showEdit(); else showIdle();
-    var nav = mapperIds().length > 1 ? NAV_LED : OFF;
-    led(TRACK_LEFT_CC, nav);
-    led(TRACK_RIGHT_CC, nav);
+    showNav();
+    showPage();
 }
 
 // The LC3 is let go without a word: its LEDs and DAW mode stay as they are, the next Mapper
@@ -469,6 +472,7 @@ function dawCheck() {
     for (var p = 0; p < PRESETS; p++) led(BTN_CC + p, OFF);
     led(TRACK_LEFT_CC, OFF);
     led(TRACK_RIGHT_CC, OFF);
+    for (var pg = 0; pg < PAGE_UP_CCS.length; pg++) led(PAGE_UP_CCS[pg], OFF);
     send([FEATURE, TOUCH_EVENTS, 0x00]);
     send(DAW_NOTE.concat([0x00]));
     g.daw = false;
@@ -515,6 +519,7 @@ function releaseControls(sendMidi) {
     if (!sendMidi) return;
     led(TRACK_LEFT_CC, OFF);
     led(TRACK_RIGHT_CC, OFF);
+    for (var pg = 0; pg < PAGE_UP_CCS.length; pg++) led(PAGE_UP_CCS[pg], OFF);
 }
 
 // An encoder's screen: knob name, value
@@ -689,6 +694,7 @@ function shiftChanged(args) {
     shiftHeld = held;
     if (held) { blinkOn = false; blink(); }
     else { stopBlink(); showButtons(); }
+    showNav();
 }
 
 var blinkTask = null;
@@ -759,18 +765,48 @@ function showPresets() {
 
 var SLOTS = 4;
 var editMode = false;
-var editPageCC = 0;               // the Page button that turned it on: its LED is lit
 var editKnob = -1, editListen = -1, editMapped = [0, 0, 0, 0], editText = "";
 var editBlinkTask = null;
 var editBlinkOn = false;
 var editBlinking = false;
 
-function setEdit(on, cc) {
+// Page Up's LED: which of the possible CCs it is, learned at its first press (shared by the
+// Mappers of the Set); until then all of them are lit
+function pageUpCCs() {
+    var cc = sharedState().pageUp;
+    return cc ? [cc] : PAGE_UP_CCS;
+}
+
+function learnPageUp(cc) {
+    var g = sharedState();
+    if (g.pageUp === cc) return;
+    g.pageUp = cc;
+    for (var i = 0; i < PAGE_UP_CCS.length; i++) if (PAGE_UP_CCS[i] !== cc) led(PAGE_UP_CCS[i], OFF);
+}
+
+function showPage() {
+    var ccs = pageUpCCs();
+    for (var i = 0; i < ccs.length; i++) led(ccs[i], editMode ? PAGE_ON : PAGE_DIM);
+}
+
+// Track < >: dim light blue when there is another Mapper to go to; Shift held: bright where a
+// pinned Mapper (not this one) is to go to (Shift + Track < / >)
+function showNav() {
+    var nav = mapperIds().length > 1 ? NAV_DIM : OFF;
+    var left = nav, right = nav;
+    if (shiftHeld) {
+        if (pinId(0) && pinId(0) !== myDeviceId) left = NAV_ON;
+        if (pinId(1) && pinId(1) !== myDeviceId) right = NAV_ON;
+    }
+    led(TRACK_LEFT_CC, left);
+    led(TRACK_RIGHT_CC, right);
+}
+
+function setEdit(on) {
     if (!linked || on === editMode) return;
-    if (!on) { leaveEdit(); showButtons(); showIdle(); return; }
+    if (!on) { leaveEdit(); showPage(); showButtons(); showIdle(); return; }
     editMode = true;
-    editPageCC = cc || 0;
-    if (editPageCC) led(editPageCC, ORANGE);
+    showPage();
     outlet(0, "lcedit", 1);          // mapper.js answers with editstate
     showEdit();
     showButtons();
@@ -781,8 +817,6 @@ function leaveEdit() {
     editMode = false;
     editListen = -1;
     stopEditBlink();
-    if (editPageCC) led(editPageCC, OFF);
-    editPageCC = 0;
     outlet(0, "lcedit", 0);
 }
 
@@ -809,19 +843,28 @@ function showEdit() {
 // The 8 bottom buttons: presets, or the slots in edit mode
 function showButtons() {
     if (!editMode) { showPresets(); return; }
-    var c = editKnob >= 0 && colors[editKnob] ? colors[editKnob] : GREY;
+    var c = slotColour();
     for (var s = 0; s < SLOTS; s++) {
-        led(BTN_CC + s, editMapped[s] ? c : DIM_WHITE);
+        led(BTN_CC + s, editMapped[s] ? c : SLOT_EMPTY);
         led(BTN_CC + SLOTS + s, editMapped[s] ? RED : OFF);
     }
     if (editListen >= 0) startEditBlink(); else stopEditBlink();
+}
+
+// A mapped slot: the knob's colour at full brightness (its brightest channel at 127), far
+// from an empty slot's glow; the default grey becomes white
+function slotColour() {
+    var c = editKnob >= 0 && colors[editKnob] ? colors[editKnob] : GREY;
+    var m = Math.max(c[0], c[1], c[2]);
+    if (!m) return [127, 127, 127];
+    return [Math.round(c[0] * 127 / m), Math.round(c[1] * 127 / m), Math.round(c[2] * 127 / m)];
 }
 
 // The slot waiting for a click in Live blinks in the knob's colour
 function editBlink() {
     if (!editMode || editListen < 0 || !linked) { editBlinking = false; return; }
     editBlinkOn = !editBlinkOn;
-    var c = editKnob >= 0 && colors[editKnob] ? colors[editKnob] : GREY;
+    var c = slotColour();
     if (!shiftHeld) led(BTN_CC + editListen, editBlinkOn ? c : OFF);
     editBlinkTask.schedule(BLINK_MS);
 }
@@ -1039,15 +1082,18 @@ function releaseAux() {
 
 function auxPressed(code) {
     return function (args) {
-        if (args[0] !== "value" || !linked || auxArming || Number(args[1]) <= 0) return;
-        // Live does not allow changes from a notification: act from a Task
+        if (args[0] !== "value" || !linked || auxArming) return;
         var cc = code & 0x7F;
+        var isTrack = TRACK_CHANNELS.indexOf(code >> 7) >= 0 && (cc === TRACK_LEFT_CC || cc === TRACK_RIGHT_CC);
+        if (Number(args[1]) <= 0) { if (isTrack) showNav(); return; }   // released
+        if (isTrack) led(cc, NAV_ON);
+        // Live does not allow changes from a notification: act from a Task
         var onTrackCh = TRACK_CHANNELS.indexOf(code >> 7) >= 0;
         var dir = !onTrackCh ? 0 : cc === TRACK_RIGHT_CC ? 1 : cc === TRACK_LEFT_CC ? -1 : 0;
         var page = !onTrackCh ? 0 : PAGE_UP_CCS.indexOf(cc) >= 0 ? 1 : PAGE_DOWN_CCS.indexOf(cc) >= 0 ? -1 : 0;
         post("Mapper LC3: button " + codeText(code) +
              (dir ? " = Track " + (dir > 0 ? ">" : "<") : page ? " = Page " + (page > 0 ? "Up" : "Down") : ", not used") + "\n");
-        if (page > 0) { setEdit(!editMode, cc); return; }
+        if (page > 0) { learnPageUp(cc); setEdit(!editMode); return; }
         if (page < 0) { if (editMode) setEdit(false); return; }
         if (!dir) return;
         if (shiftHeld) {                 // Shift + Track < / >: to the pinned Mapper

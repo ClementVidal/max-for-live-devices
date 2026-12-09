@@ -77,7 +77,8 @@ le contrôleur. Pendant le lien :
 - l'**écran au repos** affiche `MAPPER`, et en dessous, en grand, le nom de la piste.
 - les boutons **Track < >** passent le LC3 au Mapper précédent / suivant du Set (dans l'ordre
   des pistes, puis des retours et du master), sans changer la piste sélectionnée dans Live.
-  Leurs LEDs s'allument quand il y a un autre Mapper. Sélectionner une piste dans Live rend
+  Leurs LEDs sont bleu clair, faibles quand il y a un autre Mapper, fortes à l'appui ; Shift
+  maintenu, fortes du côté où un Mapper épinglé (Pin A / Pin B) attend. Sélectionner une piste dans Live rend
   le LC3 au Mapper de cette piste (ou le relâche s'il n'y en a pas). Les numéros de CC de ces
   boutons ne sont pas dans le guide Novation : ceux utilisés (102 / 103, canaux 1 et
   16) sont à vérifier ; la fenêtre Max indique chaque appui reçu.
@@ -101,14 +102,15 @@ enregistrent). Leur LED suit le device : orange = preset courant, gris = preset 
 les knobs dans son preset.
 
 **Mode édition (Page Up)** : mapper depuis le LC3.
-- **Page Up** entre en mode édition (le bouton s'allume en orange, l'écran affiche `EDIT` et
-  le knob édité). **Page Up** à nouveau ou **Page Down** en sort ; changer de Mapper aussi.
+- **Page Up** entre en mode édition (son LED, orange faible en temps normal, devient orange
+  vif ; l'écran affiche `EDIT` et le knob édité). **Page Up** à nouveau ou **Page Down** en sort ; changer de Mapper aussi.
 - **Toucher un encodeur** choisit le knob à éditer.
 - **Boutons 1 à 4** : mapper le slot 1 à 4 du knob. Le bouton clignote dans la couleur du
   knob : cliquer alors le paramètre dans Live. L'écran affiche le paramètre mappé, ou le
   refus (`Already on Knob N`…). Réappuyer annule.
 - **Boutons 5 à 8** : effacer le slot 1 à 4 (rouges quand il y a quelque chose à effacer).
-- Couleurs des boutons 1 à 4 : couleur du knob = slot mappé, gris = vide.
+- Couleurs des boutons 1 à 4 : couleur du knob à pleine intensité (blanc pour le gris par
+  défaut) = slot mappé, à peine allumé = vide.
 - Les encodeurs continuent de piloter leurs cibles, pour vérifier un mapping tout de suite.
 - Les numéros de CC de Page ne sont pas dans le guide Novation : CC 104 / 106 pour Up,
   105 / 107 pour Down (canaux 1 et 16) ; la fenêtre Max indique lequel est reçu.
