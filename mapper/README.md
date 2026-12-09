@@ -106,7 +106,8 @@ réglage pour tout le Set.
   rouge, et un bouton enregistre les knobs dans son preset.
 - **Track < >** : bleu clair (Pin A / Pin B) ; bleu plus profond tant que Shift est maintenu
   (Mapper précédent / suivant). Toujours les mêmes, quel que soit le Mapper.
-- **Page Up** : Lock. Vert faible, vert vif quand verrouillé.
+- **Page Up** : Lock. Vert faible, vert vif quand verrouillé ; violet léger tant que Shift est
+  maintenu (Shift + Page Up : montrer le Mapper dans Live).
 - **Page Down** : mode édition. Orange faible, vif en mode édition.
 - **Mode** et **Function** ne sont pas utilisés : le LC3 s'en sert lui-même (Mode + Function
   change son mode, ce qui casse le lien). Mode n'a pas de CC : sa LED est gérée par le LC3.

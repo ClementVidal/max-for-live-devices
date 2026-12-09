@@ -47,7 +47,8 @@
 //   - Page Up: Lock. The LC3 stays on this Mapper whatever track is selected in Live (Track
 //     < > and Shift + Track still move it, and the Lock goes along). Page Up again: unlocked,
 //     the LC3 follows the selection again (Sticky or not). Dim green, bright when locked.
-//   - Shift + Page Up: Live shows this Mapper (its track and the device selected).
+//   - Shift + Page Up: Live shows this Mapper (its track and the device selected). Page Up
+//     turns light violet while Shift is held.
 //   - Track < >: light blue (pins); deeper blue while Shift is held (cycle).
 //   - Page Down: edit mode. The screen shows EDIT and the knob; touching an encoder picks the
 //     knob; bottom buttons 1-4 map its slots 1-4 (then click a parameter in Live: the button
@@ -117,6 +118,7 @@ var PAGE_DIM = [20, 5, 0];       // Page Down: dim orange, always (edit mode is 
 var PAGE_ON = [127, 40, 0];      // edit mode on
 var LOCK_DIM = [6, 26, 8];       // Page Up: dim light green, always (Lock is there)
 var LOCK_ON = [0, 127, 16];      // locked
+var FOCUS = [30, 8, 60];         // Page Up while Shift is held (Shift + Page Up: show in Live): light violet
 var SLOT_EMPTY = [2, 2, 3];      // edit mode: a slot not mapped (mapped: the knob's colour, full)
 // Not the Global's name: a named Global receives the messages sent to its name.
 var RECEIVER = "mapper_lc3_handover";
@@ -712,6 +714,7 @@ function shiftChanged(args) {
     if (held) { blinkOn = false; blink(); }
     else { stopBlink(); showButtons(); }
     showNav();
+    showPage();
 }
 
 var blinkTask = null;
@@ -791,9 +794,10 @@ var editBlinkTask = null;
 var editBlinkOn = false;
 var editBlinking = false;
 
-// Page Up: Lock, dim green, bright when locked. Page Down: edit mode, dim orange, bright on.
+// Page Up: Lock, dim green, bright when locked; light violet while Shift is held (its Shift
+// function). Page Down: edit mode, dim orange, bright on.
 function showPage() {
-    led(PAGE_UP_CC, lockOn ? LOCK_ON : LOCK_DIM);
+    led(PAGE_UP_CC, shiftHeld ? FOCUS : lockOn ? LOCK_ON : LOCK_DIM);
     led(PAGE_DOWN_CC, editMode ? PAGE_ON : PAGE_DIM);
 }
 

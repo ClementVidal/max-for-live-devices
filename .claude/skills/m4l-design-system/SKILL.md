@@ -237,6 +237,7 @@ at rest and bright when active, so a glance tells what a button does and whether
 | Item colour (encoder) | its colour at 12 % (value 0 %) | full at 100 % |
 | Mode button (Page Down: edit mode) | orange `20 5 0` | `127 40 0` |
 | Lock (Page Up: stay on this device) | light green `6 26 8` | `0 127 16` |
+| Go to the device in Live (Page Up while Shift is held) | light violet `30 8 60` | |
 | Navigation (Track < >) | light blue `3 12 30`, always (pins) | deeper blue `0 20 127` while Shift is held (its Shift function: cycle) |
 | Current item of a set (preset) | | orange `127 84 16` |
 | Filled item (preset saved) | white `24 24 28` | |
@@ -327,3 +328,6 @@ This is the single source of truth for how devices look. When you build or chang
   in the device.
 - 2026-12-09, **Mapper**: help card in the Settings view (component "Help card"): every LC3
   control and what it does; the Settings view widens the device to 720.
+- 2026-12-09, **Mapper**: Page Up turns light violet while Shift is held (Shift + Page Up: show
+  the Mapper in Live). Rule: a button whose Shift function differs takes that function's own
+  hue while Shift is held (Track < > deeper blue, Page Up violet).

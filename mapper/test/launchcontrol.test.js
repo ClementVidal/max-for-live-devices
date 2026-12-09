@@ -600,9 +600,11 @@ midi = [];
 notifyControl("Mapper_Shift", 127); flushMidi();
 assert.strictEqual(leds(102).pop(), "0 20 127", "Shift: Track > deeper blue");
 assert.strictEqual(leds(103).pop(), "0 20 127", "Shift: Track < the same (Pin A is this Mapper)");
+assert.strictEqual(leds(106).pop(), "30 8 60", "Shift: Page Up light violet (Shift + Page Up: show in Live)");
 notifyControl("Mapper_Shift", 0); flushMidi();
 assert.strictEqual(leds(102).pop(), "3 12 30", "Shift released: light blue again");
 assert.strictEqual(leds(103).pop(), "3 12 30");
+assert.strictEqual(leds(106).pop(), "6 26 8", "Shift released: Page Up green again");
 shared.pin1 = 0; runTasks();
 // a Track press changes no colour
 midi = [];
