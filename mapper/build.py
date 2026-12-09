@@ -96,7 +96,6 @@ HELP = [
     ("Shift + Page Up", "Show this Mapper in Live"),
     ("Page Down", "Edit mode (orange). Touch a knob, then"),
     ("", "1-4 map a slot (click in Live), 5-8 clear"),
-    ("Select a track", "Its Mapper takes the LC3 (or Sticky)"),
 ]
 HELP_Y, HELP_PITCH = 30, 13
 for _i in range(len(HELP)):
