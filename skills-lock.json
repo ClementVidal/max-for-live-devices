@@ -1,0 +1,13 @@
+{
+  "skills": {
+    "ableton-lom": {
+      "commit": "7c7d18953b758c5431d6fe57db694e9eb62757d6",
+      "computedHash": "32bed65e72eef969c7a52e6230d0c99c5e3a3b7557ccdb5df140a8b97d8d55a8",
+      "installMode": "copy",
+      "skillPath": "SKILL.md",
+      "source": "mikecfisher/ableton-lom-skill",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

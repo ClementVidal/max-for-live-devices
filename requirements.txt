@@ -1,0 +1,3 @@
+# MaxPyLang from GitHub: the PyPI release (0.1.1) predates the documented API
+# (maxpylang.objects, the CLI, .amxd support).
+maxpylang @ git+https://github.com/Barnard-PL-Labs/MaxPyLang@31b6a19b87a04fcd0472a0176dbecdbe86337ea1
