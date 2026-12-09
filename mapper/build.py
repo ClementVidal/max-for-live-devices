@@ -73,11 +73,9 @@ SETTINGS = {
     "settings_card": [0, 6, 270, 156],
     "set_title": [10, 12, 250, 14],
     "set_main": [10, 30, 110, 18],
-    "set_main_hint": [10, 51, 250, 12],
-    "set_sticky": [10, 70, 110, 18],
-    "set_sticky_hint": [10, 91, 250, 12],
-    "set_learn": [10, 112, 110, 18],
-    "set_fn_status": [126, 115, 138, 12],
+    "set_main_hint": [10, 50, 250, 12],     # right under its toggle, far from the next one
+    "set_sticky": [10, 82, 110, 18],
+    "set_sticky_hint": [10, 102, 250, 12],
 }
 
 
@@ -394,9 +392,6 @@ SETTING_TOGGLES = [
     ("set_sticky", "Sticky", "stickymode", "Sticky",
      "Sticky: selecting a track without a Mapper leaves the LC3 on the last Mapper. Off: the "
      "LC3 is released. The same for every Mapper of the Set."),
-    ("set_learn", "Learn Function", "learn", "Learn Function",
-     "Learn Function: turn on, then press Function on the Launch Control 3 (needs the LC3 "
-     "linked to this Mapper)."),
 ]
 for i, (var, text, msg, pname, note) in enumerate(SETTING_TOGGLES):
     t = ui("live.text", None, varname=var, style="button",
@@ -408,7 +403,6 @@ label(None, "Function on the LC3 brings the LC3 here. One per Set.", varname="se
       style="slot_text", hidden=1)
 label(None, "Tracks without a Mapper leave the LC3 where it is.", varname="set_sticky_hint",
       style="slot_text", hidden=1)
-label(None, "Function: CC 31 ch 7", varname="set_fn_status", style="slot_text", hidden=1)
 
 # ---------------------------------------------------------------- 64 live.remote~ (one per knob x slot)
 n = MAX_KNOBS * SLOTS

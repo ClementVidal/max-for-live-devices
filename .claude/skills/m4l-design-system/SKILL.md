@@ -100,8 +100,10 @@ All numbers are presentation pixels. Live's device height is fixed: keep everyth
   grid's place, width 270, y 6..162): the knobs, the editor card and its palette are hidden
   from JS, and the device is narrowed to it (108 + 270 + 6 = 384). The gear again brings the
   knobs back. Inside the card: title at (10, 12) in `ACCENT` bold 9 pt (`LAUNCH CONTROL 3`),
-  then a setting every 40-42 px: a toggle 110 × 18 at x 10 (y 30, 70, 112) and its one-line
-  hint 12 px high under it (`slot_text`, `DIM`, at y + 21), or a status right of it (x 126).
+  then a setting every 52 px: a toggle 110 × 18 at x 10 (y 30, 82) and its one-line hint
+  12 px high right under it (`slot_text`, `DIM`, at y + 20). Keep the hint much closer to its
+  own toggle than to the next one (2 px under it, 20 px before the next): with even gaps the
+  user read each hint as the description of the toggle below it.
 - Objects shown later (more knobs) are saved with `hidden 1` and shown from JS, so nothing
   overlaps before the JS runs.
 
@@ -171,10 +173,9 @@ Sans may lack it (then Max falls back on another font).
 
 **Setting toggle (`live.text` mode 1, in the Settings card)**: the Button / toggle style,
 110 × 18, with a one-line hint under it in `slot_text`. A setting shared by every device of
-the Set is saved in each device and kept in step from JS. A "learn" toggle (e.g. Learn
-Function) shows its state on a status line right of it: `ACCENT` prompt while waiting
-("Press Function on the LC3…"), `TEXT` once learned ("Function: CC 64"), `DIM` when not set,
-`ERROR` when it can't start ("Select this track first").
+the Set is saved in each device and kept in step from JS. No "learn" toggles for a fixed
+hardware control: find its number once and hard-code it (the user found Learn Function
+pointless and asked to remove it).
 
 **Destructive mode (`live.text`, e.g. Store)**: like a button but `ARMED` when on, `TEXT` on it.
 
@@ -257,3 +258,5 @@ This is the single source of truth for how devices look. When you build or chang
 - 2026-12-09, **Mapper**: Settings view (gear right of the title, a Settings card in place of
   the knobs, device narrowed to 384): Main Mapper, Sticky, Learn Function (components "Icon
   button", "Setting toggle"). Not yet checked in Live.
+- 2026-12-09, **Mapper**: Learn Function removed (Function is CC 31 on channel 7, hard-coded);
+  each hint moved right under its toggle (the user read them as the next toggle's).

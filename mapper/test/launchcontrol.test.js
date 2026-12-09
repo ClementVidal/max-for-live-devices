@@ -455,10 +455,9 @@ selected = 10; observers[0].notify(); runTasks();
 assert.ok(linkedNow());
 shared.mappers = "30";
 toMapper = [];
-m.settings(1, 0, -1);             // loads alone: its settings are the LC3's
+m.settings(1, 0);                 // loads alone: its Sticky is the LC3's
 assert.strictEqual(shared.main, 30, "Main");
 assert.strictEqual(shared.sticky, 0);
-assert.strictEqual(shared.fn, -1);
 assert.strictEqual(toMapper.length, 0, "nothing to tell mapper.js");
 shared.mappers = "30 60";         // Mapper 60 (track 3) is in the Set too
 shared.main = 60;                 // ... and is made Main there
@@ -467,52 +466,48 @@ assert.ok(said("setmain 0"), "one Main per Set: this one shows it is not any mor
 m.main(1);
 assert.strictEqual(shared.main, 30, "made Main here: taken from the other one");
 
-// Learn Function: every button of channels 1 and 7 is listened to, the first press is Function
-m.learn(1);
-assert.ok(grabbed["Mapper_Ch7_CC64"] && grabbed["Mapper_Button_CC50"], "channels 7 and 1 listened to");
+// Function: CC 31 on channel 7, grabbed; the other buttons of channels 1 and 7 reported
+assert.strictEqual(registered["Mapper_Ch7_CC31"].status, 0xB6);
+assert.ok(grabbed["Mapper_Ch7_CC31"], "Function grabbed");
+assert.ok(registered["Mapper_Ch7_CC29"] && !grabbed["Mapper_Ch7_CC29"], "others listened to, not grabbed");
 assert.ok(!registered["Mapper_Ch7_CC63"], "not Shift (3Fh): it has its own control");
-assert.strictEqual(registered["Mapper_Ch7_CC64"].status, 0xB6);
-assert.ok(grabbed["Mapper_Button_CC102"], "Track buttons still work");
-toMapper = [];
-notifyControl("Mapper_Ch7_CC64", 127);
-assert.ok(said("setfn 832") && said("setlearn 0"), "Function = CC 64 on channel 7 (6 * 128 + 64)");
-assert.strictEqual(shared.fn, 832, "shared: the LC3's Function for every Mapper");
-runTasks();
-assert.ok(!grabbed["Mapper_Button_CC50"], "learning done: the other buttons let go");
-assert.ok(grabbed["Mapper_Ch7_CC64"], "Function listened to");
-var nPosts = posts.length;
-notifyControl("Mapper_Button_CC50", 127);
-assert.strictEqual(posts.length, nPosts, "a button let go after learning: ignored, not reported");
+notifyControl("Mapper_Ch7_CC29", 127);
+assert.ok(posts.some(function (t) { return /button CC 29 \(channel 7\), not used/.test(t); }),
+    "a press shows its number in the Max window");
+notifyControl("Mapper_Ch7_CC29", 0);
 // Function on the Main Mapper: stays
 sent = [];
-notifyControl("Mapper_Ch7_CC64", 0); notifyControl("Mapper_Ch7_CC64", 127); runTasks();
+notifyControl("Mapper_Ch7_CC31", 0); notifyControl("Mapper_Ch7_CC31", 127); runTasks();
 assert.strictEqual(sent.length, 0);
 assert.ok(linkedNow(), "already on the Main Mapper: stays");
 // Main is another Mapper: Function hands the LC3 to it
 shared.main = 60; runTasks();
-notifyControl("Mapper_Ch7_CC64", 0); notifyControl("Mapper_Ch7_CC64", 127); runTasks();
+notifyControl("Mapper_Ch7_CC31", 0); notifyControl("Mapper_Ch7_CC31", 127); runTasks();
 assert.deepStrictEqual(sent, [["mapper_lc3_handover", "takeover", 60]], "Function: to the Main Mapper");
 assert.ok(!linkedNow());
+assert.ok(shared.handAt > 0, "hand-over time: the next Mapper trusts DAW mode is on");
 shared.owner = 60; shared.handTo = 0; runTasks();
-// learning needs the LC3 here
-toMapper = [];
-m.learn(1);
-assert.ok(said("learnfail") && said("setlearn 0"), "not linked here: refused");
-// Function changed elsewhere: adopted
-shared.fn = 5; runTasks();
-assert.ok(said("setfn 5"));
 
-// another Mapper took the LC3 (no hand-over): this one lets go, without a word to the LC3
+// another Mapper took the LC3 (no hand-over): this one lets go, without a word to the LC3,
+// and without releasing the controls: the other Mapper has grabbed the same names
 shared.owner = 0; m.takeover(30); runTasks();
 assert.ok(linkedNow());
 midi = [];
+var grabsBefore = Object.keys(grabbed).length;
 shared.owner = 60; runTasks();
-assert.ok(!linkedNow(), "released");
 assert.strictEqual(midi.length, 0, "the other Mapper paints the LC3: no LEDs off");
+assert.strictEqual(Object.keys(grabbed).length, grabsBefore, "its grabs kept");
+assert.strictEqual(vm.runInContext("linked", sandbox), false, "released");
+grabbed = {};                     // (the other Mapper's grabs, in this fake)
 shared.owner = 0;
 
-// Sticky: a track without a Mapper keeps the LC3 where it is
+// DAW mode: trusted only right after a hand-over, sent again otherwise (a stale flag)
+shared.daw = true; shared.handAt = 0;
+midi = [];
 m.takeover(30); runTasks();
+assert.ok(midi.some(function (b) { return b.join() === [0x9F, 0x0C, 0x7F].join(); }), "stale DAW flag: DAW on sent");
+
+// Sticky: a track without a Mapper keeps the LC3 where it is
 m.sticky(1);
 assert.strictEqual(shared.sticky, 1);
 live[12] = { type: "Track", name: "Keys", devices: [], parent: 0 };
@@ -528,11 +523,11 @@ selected = 11; observers[0].notify(); runTasks();
 assert.ok(!linkedNow(), "Sticky, but this track has a Mapper: released for it");
 m.sticky(0);
 
-// a copy loads with Main on: the first Main keeps it; LC3 settings come from the Global
+// a copy loads with Main on: the first Main keeps it; Sticky comes from the Global
 toMapper = [];
-m.settings(1, 1, 7);
+m.settings(1, 1);
 assert.strictEqual(shared.main, 60);
-assert.ok(said("setmain 0") && said("setsticky 0") && said("setfn 5"), "the Set's settings win");
+assert.ok(said("setmain 0") && said("setsticky 0"), "the Set's settings win");
 
 // at Set open, a track without a Mapper selected: the LC3 goes to the Main Mapper...
 selected = 12;
@@ -545,6 +540,17 @@ vm.runInContext("startTask = null", sandbox);
 m.bang(); runTasks(); runTasks(1000); runTasks();
 assert.ok(linkedNow(), "first Mapper of the Set");
 assert.ok(posts.some(function (t) { return /goes to the first Mapper of the Set/.test(t); }));
+
+// an error in a Task is reported, and the poll goes on
+posts = [];
+vm.runInContext("var realSync = syncSettings; syncSettings = function () { throw new Error('boom'); }", sandbox);
+runTasks(); runTasks();
+assert.ok(posts.some(function (t) { return /error in .*boom/.test(t); }), "reported in the Max window");
+vm.runInContext("syncSettings = realSync", sandbox);
+shared.handTo = 30; shared.owner = 0;
+vm.runInContext("linked = false", sandbox);
+runTasks(); runTasks();
+assert.ok(posts.some(function (t) { return /taking the LC3/.test(t); }), "the poll still runs");
 
 // deleted while Main: no Main left
 shared.main = 30;

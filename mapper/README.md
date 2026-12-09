@@ -79,10 +79,10 @@ le contrôleur. Pendant le lien :
   Leurs LEDs s'allument quand il y a un autre Mapper. Sélectionner une piste dans Live rend
   le LC3 au Mapper de cette piste (ou le relâche s'il n'y en a pas). Les numéros de CC de ces
   boutons ne sont pas dans le guide Novation : ceux utilisés (102 / 103, canal 1) sont à
-  vérifier ; la fenêtre Max indique le CC de chaque bouton pressé.
+  vérifier ; la fenêtre Max indique le CC (et le canal) de chaque bouton pressé des canaux
+  1 et 7.
 - le bouton **Function** passe le LC3 au **Mapper Main** (rien s'il y est déjà). Son CC
-  n'est pas dans le guide : CC 31 canal 7, trouvé avec `Learn Function` (Settings), qui
-  permet d'en choisir un autre.
+  n'est pas dans le guide : CC 31 canal 7, trouvé dans Live.
 
 **Settings (⚙ à droite de `MAPPER`)** : remplace les knobs et la carte par les réglages ; le
 même bouton revient aux knobs.
@@ -90,10 +90,6 @@ même bouton revient aux knobs.
   désactive sur l'autre.
 - **Sticky** : activé, sélectionner une piste sans Mapper laisse le LC3 sur le dernier Mapper ;
   désactivé, le LC3 est relâché. Réglage du LC3 : le même pour tous les Mapper du Set.
-- **Learn Function** : l'activer (le LC3 doit être lié à ce Mapper : sélectionner sa piste),
-  puis appuyer sur un bouton du LC3. La ligne à droite affiche le CC appris (par défaut
-  `CC 31 ch 7`, le bouton Function). Commun à tous
-  les Mapper du Set.
 - Tout est sauvé avec le Set. À l'ouverture d'un Set, si la piste sélectionnée n'a pas de
   Mapper, le LC3 va au Mapper Main, sinon au premier Mapper du Set.
 

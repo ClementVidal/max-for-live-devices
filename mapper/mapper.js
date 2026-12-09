@@ -21,10 +21,7 @@
 //   (sel k also comes from launchcontrol.js: an encoder touched)
 //   gear v               ⚙ button: open / close the Settings (in place of the knobs and the card)
 //   main v / stickymode v  Settings toggles: Main Mapper, Sticky (Launch Control 3)
-//   learn v              Settings "Learn Function": the next LC3 button pressed is Function
-//   setmain v, setsticky v, setfn code, setlearn v, learnfail
-//                        launchcontrol.js: settings changed by another Mapper, Function learned,
-//                        learning refused (the LC3 is not linked to this Mapper)
+//   setmain v, setsticky v launchcontrol.js: settings changed by another Mapper
 //
 // Outlets:
 //   0: "r value"     r = remote index (k*4+s), value 0..1  -> live.remote~ left inlet (@normalized 1)
@@ -32,7 +29,7 @@
 //   2: 1 / 0         -> live.map: start / stop listening for a click in Live
 //   3: "setwidth W"  -> live.thisdevice: device width follows the knob count
 //   4: knobcount / knobname / knobvalue / knobcolor / presetstate / settings / main /
-//      sticky / learn -> launchcontrol.js
+//      sticky -> launchcontrol.js
 //
 // Presets: 8 snapshots of the 16 knob values. Recalling one sets the knobs, which
 // drives their targets. The 8 preset buttons are momentary Live parameters, so each can be
@@ -116,11 +113,9 @@ var LAYOUT = {
         settings_card: [0, 6, 270, 156],
         set_title: [10, 12, 250, 14],
         set_main: [10, 30, 110, 18],
-        set_main_hint: [10, 51, 250, 12],
-        set_sticky: [10, 70, 110, 18],
-        set_sticky_hint: [10, 91, 250, 12],
-        set_learn: [10, 112, 110, 18],
-        set_fn_status: [126, 115, 138, 12]
+        set_main_hint: [10, 50, 250, 12],     // right under its toggle, far from the next one
+        set_sticky: [10, 82, 110, 18],
+        set_sticky_hint: [10, 102, 250, 12]
     }
 };
 
@@ -182,18 +177,11 @@ var currentPreset = -1;
 var storeMode = false;
 for (var p = 0; p < PRESETS; p++) presets[p] = null;
 
-// Settings (Launch Control 3). Main is this Mapper's; Sticky and the Function button are the
-// LC3's, shared by all the Mappers of the Set (launchcontrol.js keeps them in step). All
-// three are saved with the Set.
+// Settings (Launch Control 3). Main is this Mapper's; Sticky is the LC3's, shared by all the
+// Mappers of the Set (launchcontrol.js keeps them in step). Both are saved with the Set.
 var settingsOpen = false;
 var isMain = false;
 var sticky = false;
-// Function button: channel (0-15) * 128 + CC. Default: CC 31 on channel 7, the LC3's Function
-// (found with Learn in Live); Learn changes it.
-var DEFAULT_FN = 6 * 128 + 31;
-var fnCode = DEFAULT_FN;
-var learning = false;
-var learnFailed = false;
 
 function emptySlot() {
     return { id: 0, path: "", label: "", lo: 0, hi: 1 };
@@ -430,25 +418,14 @@ function refreshPresets() {
     }
 }
 
-function fnText() {
-    if (fnCode < 0) return "Function: not learned";
-    var ch = (fnCode >> 7) + 1;
-    return "Function: CC " + (fnCode & 127) + (ch === 1 ? "" : " ch " + ch);
-}
 
 function refreshSettings() {
     uiSet("set_main", isMain ? 1 : 0);
     uiSet("set_sticky", sticky ? 1 : 0);
-    uiSet("set_learn", learning ? 1 : 0);
-    var text = fnText(), color = fnCode < 0 ? THEME.dim : THEME.text;
-    if (learning) { text = "Press Function on the LC3…"; color = THEME.accent; }
-    else if (learnFailed) { text = "Select this track first"; color = THEME.error; }
-    uiSet("set_fn_status", text);
-    uiAttr("set_fn_status", "textcolor", color);
 }
 
 function sendSettings() {
-    outlet(4, "settings", isMain ? 1 : 0, sticky ? 1 : 0, fnCode);
+    outlet(4, "settings", isMain ? 1 : 0, sticky ? 1 : 0);
 }
 
 // ---------------------------------------------------------------- inlet
@@ -521,8 +498,6 @@ function gear(v) {
     settingsOpen = !!v;
     popOpen = false;
     setListening(-1);
-    if (!settingsOpen && learning) learn(0);
-    learnFailed = false;
     applyLayout();
     refreshEditor();
     refreshSettings();
@@ -543,12 +518,6 @@ function stickymode(v) {
     notifyclients();
 }
 
-function learn(v) {
-    learning = !!v;
-    learnFailed = false;
-    refreshSettings();
-    outlet(4, "learn", learning ? 1 : 0);
-}
 
 function setmain(v) {
     if (isMain === !!v) return;
@@ -564,24 +533,8 @@ function setsticky(v) {
     notifyclients();
 }
 
-function setfn(code) {
-    code = Math.floor(code);
-    if (code === fnCode) return;
-    fnCode = code;
-    refreshSettings();
-    notifyclients();
-}
 
-function setlearn(v) {
-    learning = !!v;
-    refreshSettings();
-}
 
-function learnfail() {
-    learning = false;
-    learnFailed = true;
-    refreshSettings();
-}
 
 function sel(k) {
     if (k < 0 || k >= knobCount) return;
@@ -765,7 +718,7 @@ function getvalueof() {
                 out.push([k, s, t.path, t.lo, t.hi]);
         }
     return JSON.stringify({ t: out, p: presets, n: names, c: currentPreset, col: colors,
-                            m: isMain ? 1 : 0, st: sticky ? 1 : 0, fn: fnCode });
+                            m: isMain ? 1 : 0, st: sticky ? 1 : 0 });
 }
 
 function setvalueof() {
@@ -803,7 +756,6 @@ function applyState(str) {
     }
     isMain = data.m === 1;
     sticky = data.st === 1;
-    fnCode = (typeof data.fn === "number" && data.fn >= 0 && data.fn < 2048) ? Math.floor(data.fn) : DEFAULT_FN;
     data = data.t || [];
     for (k = 0; k < MAX_KNOBS; k++)
         for (var s = 0; s < SLOTS; s++) targets[k][s] = emptySlot();
