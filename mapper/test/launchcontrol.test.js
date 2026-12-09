@@ -337,8 +337,8 @@ assert.strictEqual(linkedCount(), 0, "released");
 assert.ok(!midi.some(function (b) { return b.join() === [0x9F, 0x0C, 0x00].join(); }),
     "no DAW off at once: it raced with the next Mapper's DAW on (LC3 left in a Custom mode)");
 runTasks(2000);                  // no Mapper took it: back to standalone
-assert.strictEqual(sysexes(0x01).filter(function (b) { return b[7] === 0x53 && b[9] === 0 && b[10] === 0 && b[11] === 0; }).length, 28,
-    "LEDs off: 16 encoders, 8 buttons, 2 Track buttons, Page Up (CC 104 and 106: not known yet)");
+assert.strictEqual(sysexes(0x01).filter(function (b) { return b[7] === 0x53 && b[9] === 0 && b[10] === 0 && b[11] === 0; }).length, 27,
+    "LEDs off: 16 encoders, 8 buttons, 2 Track buttons, Page Up");
 assert.ok(!grabbed["Mapper_Button_1"], "buttons released");
 nb = toMapper.length;
 pressButton(0, 127);
@@ -420,8 +420,8 @@ runTasks();
 assert.strictEqual(linkedCount(), 16, "takes the LC3 when handed it");
 assert.ok(!midi.some(function (b) { return b.join() === [0x9F, 0x0C, 0x7F].join(); }), "already in DAW mode");
 assert.strictEqual(leds(102).pop(), "3 12 30", "Track buttons lit dim light blue: there are other Mappers");
-assert.strictEqual(leds(106).pop(), "20 5 0", "Page Up (not known yet: 104 and 106) dim orange, always");
-assert.strictEqual(leds(104).pop(), "20 5 0");
+assert.strictEqual(leds(106).pop(), "20 5 0", "Page Up (CC 106) dim orange, always");
+assert.strictEqual(leds(104).length, 0, "nothing else lit as Page");
 // nobody takes it within a second: this Mapper takes it back (the LC3 is not left dark)
 sent = [];
 pressCC(102, 127); runTasks();
@@ -494,17 +494,14 @@ assert.strictEqual(Object.keys(registered).filter(function (n) { return /^Mapper
 assert.ok(grabbed["Mapper_Ch16_CC102"] && grabbed["Mapper_Ch16_CC103"], "Track < > also on channel 16");
 assert.ok(!registered["Mapper_Ch16_CC13"], "not the encoders");
 
-// ---- edit mode: Page Up (CC 104 or 106, channel 1 or 16)
+// ---- edit mode: Page Up (CC 106, channel 1 or 16), Page Down (CC 107)
 function flushMidi() { for (var i = 0; i < 20; i++) runTasks(); }
 assert.ok(grabbed["Mapper_Button_CC106"] && grabbed["Mapper_Ch16_CC106"] && grabbed["Mapper_Ch16_CC107"],
     "Page Up / Down on channels 1 and 16");
 toMapper = []; midi = [];
 notifyControl("Mapper_Ch16_CC106", 127); flushMidi();
-assert.ok(posts.some(function (t) { return /button CC 106 \(channel 16\) = Page Up/.test(t); }));
 assert.ok(said("lcedit 1"), "edit mode on: mapper.js told");
 assert.strictEqual(leds(106).pop(), "127 40 0", "Page Up bright in edit mode");
-assert.strictEqual(leds(104).pop(), "0 0 0", "Page Up is CC 106: CC 104 off");
-assert.strictEqual(shared.pageUp, 106, "learned for the Set");
 notifyControl("Mapper_Ch16_CC106", 0);
 m.editstate(0, -1, 1, 0, 0, 0, "1-4", "map,", "5-8", "clear"); flushMidi();
 assert.strictEqual(text(0x35, 0), "EDIT " + vm.runInContext("names[0]", sandbox), "screen: EDIT and the knob");
@@ -537,8 +534,9 @@ pressButton(1, 127); pressButton(1, 0);
 assert.ok(said("pbtn 1"), "presets again");
 // Page Up twice: on, off
 toMapper = [];
-pressCC(104, 127); pressCC(104, 0); pressCC(104, 127); pressCC(104, 0);
-assert.ok(said("lcedit 1") && said("lcedit 0"), "Page Up (CC 104, channel 1) toggles");
+pressCC(106, 127); pressCC(106, 0); pressCC(106, 127); pressCC(106, 0);
+assert.ok(said("lcedit 1") && said("lcedit 0"), "Page Up (CC 106, channel 1) toggles");
+assert.ok(!registered["Mapper_Button_CC104"] && !registered["Mapper_Ch16_CC105"], "no guessed numbers registered");
 // unlinked in edit mode: mapper.js told
 notifyControl("Mapper_Ch16_CC106", 127); notifyControl("Mapper_Ch16_CC106", 0);
 toMapper = [];

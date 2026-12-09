@@ -56,8 +56,8 @@
 //   encoders: CC 13-28 on channel 16, absolute; row 1 = 13-20, row 2 = 21-28. Sending the
 //   same CC back sets the encoder's position (no jump when it is turned next).
 //   the 8 buttons under the encoders: CC 37-44 on channel 1 (127 pressed, 0 released).
-//   Track < / >: CC 103 / 102, Page Up / Down: CC 104 or 106 / 105 or 107 (not in the
-//   guide: see TRACK_LEFT_CC, PAGE_UP_CCS), taken on channels 1 and 16. Mode and Function are
+//   Track < / >: CC 103 / 102, Page Up / Down: CC 106 / 107 (not in the guide, found in
+//   Live), taken on channels 1 and 16. Mode and Function are
 //   the LC3's own (Mode + Function changes its mode): not used.
 //   screen: SysEx F0 00 20 29 02 16, then 04 <target> <config> (configure a display) and
 //   06 <target> <field> <text> (set a text field). Encoder displays use target = their CC.
@@ -123,11 +123,9 @@ var HAND_DAW_MS = 3000;          // DAW mode left on by a hand-over is trusted t
 // Registering every button of a channel to find numbers broke the link in Live (channel 7
 // holds the LC3's settings): only these few controls are registered.
 var TRACK_CHANNELS = [0, 15];
-// Page Up / Down: not in Novation's guide either (its picture gives no number). Taken on
-// the same channels as Track; 104-107 are the numbers left around Track's (Novation's other
-// DAW-mode controllers): even = Up, odd = Down. The Max window says which one came.
-var PAGE_UP_CCS = [104, 106], PAGE_DOWN_CCS = [105, 107];
-var PAGE_CCS = PAGE_UP_CCS.concat(PAGE_DOWN_CCS);
+// Page Up / Down: not in Novation's guide either (its picture gives no number); found in
+// Live. Taken on the same channels as Track.
+var PAGE_UP_CC = 106, PAGE_DOWN_CC = 107;
 // LED colours, RGB 0-127
 var GREY = [85, 85, 85];         // knob colour until mapper.js sends one (default grey)
 var ORANGE = [127, 84, 16];      // current preset (the device's accent)
@@ -475,7 +473,7 @@ function dawCheck() {
     for (var p = 0; p < PRESETS; p++) led(BTN_CC + p, OFF);
     led(TRACK_LEFT_CC, OFF);
     led(TRACK_RIGHT_CC, OFF);
-    for (var pg = 0; pg < PAGE_UP_CCS.length; pg++) led(PAGE_UP_CCS[pg], OFF);
+    led(PAGE_UP_CC, OFF);
     send([FEATURE, TOUCH_EVENTS, 0x00]);
     send(DAW_NOTE.concat([0x00]));
     g.daw = false;
@@ -523,7 +521,7 @@ function releaseControls(sendMidi) {
     if (!sendMidi) return;
     led(TRACK_LEFT_CC, OFF);
     led(TRACK_RIGHT_CC, OFF);
-    for (var pg = 0; pg < PAGE_UP_CCS.length; pg++) led(PAGE_UP_CCS[pg], OFF);
+    led(PAGE_UP_CC, OFF);
 }
 
 // An encoder's screen: knob name, value
@@ -778,24 +776,8 @@ var editBlinkTask = null;
 var editBlinkOn = false;
 var editBlinking = false;
 
-// Page Up's LED: which of the possible CCs it is, learned at its first press (shared by the
-// Mappers of the Set); until then all of them are lit
-function pageUpCCs() {
-    var cc = sharedState().pageUp;
-    return cc ? [cc] : PAGE_UP_CCS;
-}
-
-function learnPageUp(cc) {
-    var g = sharedState();
-    if (g.pageUp === cc) return;
-    g.pageUp = cc;
-    for (var i = 0; i < PAGE_UP_CCS.length; i++) if (PAGE_UP_CCS[i] !== cc) led(PAGE_UP_CCS[i], OFF);
-}
-
-function showPage() {
-    var ccs = pageUpCCs();
-    for (var i = 0; i < ccs.length; i++) led(ccs[i], editMode ? PAGE_ON : PAGE_DIM);
-}
+// Page Up: dim orange, bright in edit mode
+function showPage() { led(PAGE_UP_CC, editMode ? PAGE_ON : PAGE_DIM); }
 
 // Track < >: dim light blue when there is another Mapper to go to; Shift held: bright where a
 // pinned Mapper (not this one) is to go to (Shift + Track < / >)
@@ -1046,7 +1028,6 @@ function auxName(code) {
     return ch === 0 ? navName(cc) : "Mapper_Ch" + (ch + 1) + "_CC" + cc;
 }
 
-function codeText(code) { return "CC " + (code & 0x7F) + " (channel " + ((code >> 7) + 1) + ")"; }
 
 // The control for a code, registered once on the surface, observed once by this Mapper
 function auxControl(code) {
@@ -1069,7 +1050,7 @@ function linkAux() {
     var codes = [];
     for (var t = 0; t < TRACK_CHANNELS.length; t++) {
         codes.push(TRACK_CHANNELS[t] * 128 + TRACK_LEFT_CC, TRACK_CHANNELS[t] * 128 + TRACK_RIGHT_CC);
-        for (var c = 0; c < PAGE_CCS.length; c++) codes.push(TRACK_CHANNELS[t] * 128 + PAGE_CCS[c]);
+        codes.push(TRACK_CHANNELS[t] * 128 + PAGE_UP_CC, TRACK_CHANNELS[t] * 128 + PAGE_DOWN_CC);
     }
     for (var i = 0; i < codes.length; i++) {
         if (!auxControl(codes[i])) continue;
@@ -1087,12 +1068,10 @@ function auxPressed(code) {
         if (args[0] !== "value" || !linked || auxArming) return;
         var cc = code & 0x7F, onTrackCh = TRACK_CHANNELS.indexOf(code >> 7) >= 0;
         var dir = !onTrackCh ? 0 : cc === TRACK_RIGHT_CC ? 1 : cc === TRACK_LEFT_CC ? -1 : 0;
-        var page = !onTrackCh ? 0 : PAGE_UP_CCS.indexOf(cc) >= 0 ? 1 : PAGE_DOWN_CCS.indexOf(cc) >= 0 ? -1 : 0;
+        var page = !onTrackCh ? 0 : cc === PAGE_UP_CC ? 1 : cc === PAGE_DOWN_CC ? -1 : 0;
         if (Number(args[1]) <= 0) { if (dir) showNav(); return; }   // released: Track dim again
         if (dir) led(cc, NAV_ON);
-        if (!dir)          // Page's numbers are guessed (see PAGE_UP_CCS): say which one came
-            post("Mapper LC3: button " + codeText(code) + (page ? " = Page " + (page > 0 ? "Up" : "Down") : ", not used") + "\n");
-        if (page > 0) { learnPageUp(cc); setEdit(!editMode); return; }
+        if (page > 0) { setEdit(!editMode); return; }
         if (page < 0) { if (editMode) setEdit(false); return; }
         if (!dir) return;
         // Live does not allow changes from a notification: hand over from a Task

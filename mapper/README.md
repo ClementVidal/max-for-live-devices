@@ -173,8 +173,7 @@ est ignoré ; les entrées hors limites sont sautées.
 **État partagé entre les Mapper** : `new Global("mapper_launchcontrol3")`. Clés :
 `mappers` (ids, dans l'ordre du Set), `owner` (le Mapper qui a le LC3), `daw` (mode DAW
 allumé), `handAt` / `handTo` (passage en cours), `busyUntil` / `busyBy` (MIDI d'un Mapper
-pas encore parti), `grabbed` (contrôles pris), `regrab`, `pin0` / `pin1` / `sticky`,
-`pageUp` (le CC de Page Up appris au premier appui).
+pas encore parti), `grabbed` (contrôles pris), `regrab`, `pin0` / `pin1` / `sticky`.
 
 ### Pièges connus (trouvés dans Live, à ne pas défaire)
 
@@ -203,9 +202,7 @@ Le guide de programmation (v1.1) donne les encodeurs (CC 13-28, canal 16), les 8
 (CC 37-44, canal 1), Shift (CC 3Fh, canal 7) et le SysEx (écran, LEDs). Le reste vient des
 autres contrôleurs Novation en mode DAW, déclaré sur les canaux 1 et 16 :
 - **Track < >** : CC 103 / 102, confirmés dans Live.
-- **Page Up / Down** : CC 104 ou 106 / 105 ou 107. Page Up marche ; le numéro exact n'est pas
-  encore relevé. La fenêtre Max l'affiche à chaque appui (`button CC … = Page Up`) : le mettre
-  alors seul dans `PAGE_UP_CCS` / `PAGE_DOWN_CCS`.
+- **Page Up / Down** : CC 106 / 107, relevés dans Live.
 
 ### Pas encore vérifié dans Live
 
