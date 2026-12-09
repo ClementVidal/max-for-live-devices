@@ -174,6 +174,9 @@ assert.ok(sysexes(0x04).some(function (b) { return b[7] === 13 && b[8] === 0x61;
 assert.strictEqual(text(22, 0), "Dlai", "knob 6 of 8 = row 2, column 2: CC 22");
 assert.strictEqual(ui.lc3_status, "LC3: linked");
 assert.ok(midi.some(function (b) { return b.join() === [0xB6, 0x48, 0x00].join(); }), "row 2 absolute");
+var modeAt = midi.findIndex(function (b) { return b.join() === [0xB6, 0x1E, 0x02].join(); });
+assert.ok(modeAt > 0, "surface mode DAW Control selected (the LC3 keeps its last mode)");
+assert.ok(modeAt < midi.findIndex(function (b) { return b[0] === 0xF0; }), "before the LEDs and screens");
 assert.ok(midi.some(function (b) { return b.join() === [0xB6, 0x47, 0x7F].join(); }), "touch events on");
 // the screen at rest: MAPPER, the track, the current preset (3 lines)
 assert.ok(sysexes(0x04).some(function (b) { return b[7] === 0x35 && b[8] === 0x01; }),
@@ -276,6 +279,17 @@ assert.ok(sysexes(0x04).some(function (b) { return b[7] === 14 && b[8] === 0x7F;
 notifyControl("Mapper_Touch_2", 0);
 assert.strictEqual(toMapper.length, 0, "release does nothing");
 assert.ok(!registered["Mapper_Touch_5"], "encoder 5 drives nothing with 8 knobs: no touch");
+
+// ---- the LC3 changes surface mode while linked (Mode button): DAW Control again, repainted
+midi = [];
+notifyControl("Mapper_Mode", 2);
+assert.strictEqual(midi.length, 0, "DAW Control reported: nothing to do");
+notifyControl("Mapper_Mode", 1);
+assert.strictEqual(midi.length, 0, "nothing inside the notification");
+runTasks();
+assert.ok(midi.some(function (b) { return b.join() === [0xB6, 0x1E, 0x02].join(); }), "DAW Control selected again");
+assert.ok(leds(13).length > 0, "LEDs painted again");
+assert.ok(posts.some(function (t) { return /surface mode 1: back to DAW Control/.test(t); }));
 
 // ---- Shift held: buttons blink red, a button saves its preset
 assert.strictEqual(registered["Mapper_Shift"].status, 0xB6, "Shift: CC 3Fh on channel 7");

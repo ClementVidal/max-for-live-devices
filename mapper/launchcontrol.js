@@ -82,6 +82,11 @@ var BTN_STATUS = 0xB0;           // Control Change, channel 1
 var TOUCH_STATUS = 0xBE;         // Control Change, channel 15
 var TOUCH_EVENTS = 0x47;         // feature control: touch events on/off
 var SHIFT_CC = 0x3F;             // feature control: Shift
+// feature control: surface mode, set and reported: DAW Mixer 01h, DAW Control 02h, Custom
+// modes 06h-09h, 12h-1Dh. Only DAW Control sends the encoders on CC 13-28 channel 16 and
+// takes our LEDs; the LC3 keeps the last mode (seen in Live: text on the screen, nothing
+// else responding): selected at every link, and again if it changes while linked.
+var MODE_CC = 0x1E, DAW_CONTROL = 0x02;
 var PRESETS = 8;
 // Track < > buttons: not in Novation's guide (the controls map is a picture without these
 // numbers): the numbers of Novation's other DAW-mode controllers, to be checked.
@@ -317,6 +322,7 @@ function link() {
     var dawWasOn = !!g.daw && Date.now() - (g.handAt || 0) < HAND_DAW_MS;
     if (!dawWasOn) send(DAW_NOTE.concat([0x7F]));
     g.daw = true;
+    send([FEATURE, MODE_CC, DAW_CONTROL]);               // the encoders' mode (see MODE_CC)
     send([FEATURE, ROW_RELATIVE[0], 0x00]);              // both rows absolute
     send([FEATURE, ROW_RELATIVE[1], 0x00]);
     send([FEATURE, TOUCH_EVENTS, 0x7F]);                 // tell us when an encoder is touched
@@ -336,6 +342,7 @@ function link() {
     }
     linkButtons();
     linkShift();
+    linkMode();
     linkAux();
     post("Mapper LC3: linked " + links.length + " knobs to encoder CCs " + ccs.join(" ") +
          " (channel 16), presets to button CCs 37-44 (channel 1)\n");
@@ -392,6 +399,7 @@ function yieldLC3() {
     links = [];
     grabbedButtons = [];
     shiftGrabbed = false;
+    modeGrabbed = false;
     auxGrabbed = [];
     linked = false;
     status("LC3: idle", THEME.dim);
@@ -418,6 +426,8 @@ function releaseControls(sendMidi) {
     grabbedButtons = [];
     if (shiftGrabbed) surface.call("release_control", SHIFT_NAME);
     shiftGrabbed = false;
+    if (modeGrabbed) surface.call("release_control", MODE_NAME);
+    modeGrabbed = false;
     releaseAux();
     if (!sendMidi) return;
     led(TRACK_LEFT_CC, OFF);
@@ -612,6 +622,43 @@ function blink() {
 function stopBlink() {
     if (blinkTask) blinkTask.cancel();
     blinkOn = false;
+}
+
+// ---------------------------------------------------------------- surface mode
+
+var MODE_NAME = "Mapper_Mode";
+var modeObserver = null;
+var modeGrabbed = false;
+var modeTask = null;
+var modeArming = false;
+
+function linkMode() {
+    var control = idFrom(surface.call("get_control", MODE_NAME));
+    if (!control) control = idFrom(surface.call("register_midi_control", MODE_NAME, FEATURE, MODE_CC));
+    if (!control) { post("Mapper LC3: could not register the surface mode\n"); return; }
+    surface.call("grab_control", MODE_NAME);
+    modeGrabbed = true;
+    if (modeObserver) return;
+    modeArming = true;               // the value at observe time is not a report
+    modeObserver = new LiveAPI(modeChanged, "id " + control);
+    modeObserver.property = "value";
+    modeArming = false;
+}
+
+function modeChanged(args) {
+    if (args[0] !== "value" || !linked || modeArming) return;
+    var v = Number(args[1]);
+    if (v === DAW_CONTROL) return;
+    post("Mapper LC3: the LC3 went to surface mode " + v + ": back to DAW Control\n");
+    if (!modeTask) modeTask = new Task(safe(restoreMode), this);
+    modeTask.schedule(0);
+}
+
+function restoreMode() {
+    if (!linked) return;
+    send([FEATURE, MODE_CC, DAW_CONTROL]);
+    wait(FIRST_MS);
+    paint();
 }
 
 // ---------------------------------------------------------------- preset buttons
