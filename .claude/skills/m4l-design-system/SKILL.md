@@ -339,3 +339,6 @@ This is the single source of truth for how devices look. When you build or chang
 - 2026-12-09, **Mapper**: LC3 screen at rest in 3 lines (arrangement 2): `MAPPER`, the track,
   then the device's own name in Live (big), so renamed Mappers can be told apart; it follows
   renames of the track and the device.
+- 2026-12-09, **Mapper 1.0**: version shown in the device description ("Mapper 1.0, by
+  MAIIRE. …") and at the bottom of the help card (`slot_text`, `DIM`, y 148). Rule for every
+  device: one `VERSION` in `build.py`, shown in both places.

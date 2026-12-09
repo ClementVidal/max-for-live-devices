@@ -1,4 +1,6 @@
-# Mapper
+# Mapper 1.0
+
+Par **MAIIRE**.
 
 Device Max for Live (Audio Effect) : jusqu'à **16 knobs**, chacun mappable sur **jusqu'à 4
 paramètres de Live** (n'importe quel paramètre de device, macro de rack, volume, pan, send…),
@@ -144,6 +146,20 @@ les knobs 2 à 9 étaient inaccessibles). Vérifié dans Live : Live voit bien c
 l'écrit dans la fenêtre Max s'il en voit d'autres). Le Push affiche le nom de paramètre Live
 (`Knob 1`), pas le nom donné dans le device, et pas sa couleur : Live lit les noms une fois, au
 chargement.
+
+## Versions
+
+- **1.0** (2026-12-09) : première version finale.
+  - 2 à 16 knobs, 4 cibles par knob avec plage min/max, noms et couleurs, 8 presets.
+  - Launch Control 3 : liaison automatique au Mapper de la piste sélectionnée, écran (knobs,
+    piste, nom du device), LEDs aux couleurs des knobs, presets sur les 8 boutons, Pin A / B
+    (Track < >), cycle entre Mappers (Shift + Track < >), Lock (Page Up), montrer le Mapper
+    dans Live (Shift + Page Up), mode édition pour mapper depuis le LC3 (Page Down), Sticky.
+  - Push : knobs et presets rangés en banks.
+  - Settings et page d'aide dans le device.
+
+Le numéro de version est dans `build.py` (`VERSION`) : il apparaît dans la description du
+device (Info View de Live) et en bas de la page d'aide.
 
 ## Développement
 

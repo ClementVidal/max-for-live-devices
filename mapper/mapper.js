@@ -126,6 +126,7 @@ var LAYOUT = {
         // help card, right of the Settings card: what each LC3 control does (build.py HELP)
         help_card: [276, 6, 330, 156],
         help_title: [286, 12, 310, 14],
+        help_version: [286, 148, 310, 12],     // "Mapper 1.0, by MAIIRE" (build.py VERSION)
         help_key_0: [286, 30, 98, 12], help_text_0: [384, 30, 216, 12],
         help_key_1: [286, 43, 98, 12], help_text_1: [384, 43, 216, 12],
         help_key_2: [286, 56, 98, 12], help_text_2: [384, 56, 216, 12],

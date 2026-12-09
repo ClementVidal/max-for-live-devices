@@ -84,6 +84,7 @@ SETTINGS = {
     # help card, right of the Settings card: what each LC3 control does
     "help_card": [276, 6, 330, 156],
     "help_title": [286, 12, 310, 14],
+    "help_version": [286, 148, 310, 12],
 }
 # help rows: the control (TEXT) and what it does (DIM), one row every 13 px
 HELP = [
@@ -134,7 +135,8 @@ def layout_for(n):
     return rects
 
 
-DESCRIPTION = ("Mapper, by MAIIRE. Maps up to 16 knobs to any parameters anywhere in the Live Set "
+VERSION = "1.0"
+DESCRIPTION = (f"Mapper {VERSION}, by MAIIRE. Maps up to 16 knobs to any parameters anywhere in the Live Set "
                "(up to 4 targets per knob, each with its own range), with 8 presets. Binds itself "
                "automatically to a Novation Launch Control 3: its encoders, screen and LEDs follow"
                " the Mapper of the selected track, and mapping, locking and moving between Mappers"
@@ -447,6 +449,7 @@ label(None, "Shortcuts: Track < goes to Pin A, Track > to Pin B.", varname="set_
       style="slot_text", hidden=1)
 label(None, "LAUNCH CONTROL 3: WHAT EACH CONTROL DOES", varname="help_title", style=None,
       textcolor=ACCENT, fontname=FONT_BOLD, fontsize=9.0, hidden=1)
+label(None, f"Mapper {VERSION}, by MAIIRE", varname="help_version", style="slot_text", hidden=1)
 for i, (key, text) in enumerate(HELP):
     label(None, key, varname=f"help_key_{i}", style="slot_text", textcolor=TEXT, hidden=1)
     label(None, text, varname=f"help_text_{i}", style="slot_text", hidden=1)
