@@ -45,6 +45,7 @@ def hex_rgba(h):
 GRID_X, GRID_Y, CELL_W, CELL_H = 108, 8, 60, 78
 DIAL, NAME = [8, 0, 44, 46], [2, 55, 56, 16]
 BAR = [23, 45, 14, 3]          # the knob's colour, between the dial and its name (as on Push)
+HIT = [16, 46, 28, 8]          # a transparent click area on the bar (too thin to click): edits the knob
 CARD_GAP, CARD_W, MARGIN = 6, 270, 6
 EDITOR = {
     "editor_card": [0, 6, 270, 156],
@@ -84,6 +85,7 @@ def layout_for(n):
         rects[f"knob_{k}"] = [x + DIAL[0], y + DIAL[1], DIAL[2], DIAL[3]]
         rects[f"sel_{k}"] = [x + NAME[0], y + NAME[1], NAME[2], NAME[3]]
         rects[f"bar_{k}"] = [x + BAR[0], y + BAR[1], BAR[2], BAR[3]]
+        rects[f"hit_{k}"] = [x + HIT[0], y + HIT[1], HIT[2], HIT[3]]
     cx = card_x(n)
     for name, (x, y, w, h) in EDITOR.items():
         rects[name] = [cx + x, y, w, h]
@@ -128,7 +130,8 @@ STYLE = {
     "tab": dict(fontname=FONT, fontsize=9.0, rounded=3.0,
                 bgcolor=SURF, activebgcolor=SURF, bgoncolor=ACCENT, activebgoncolor=ACCENT,
                 textcolor=TEXT, textoncolor=BG, inactivetextoffcolor=DIM, inactivetextoncolor=BG,
-                bordercolor=NONE, focusbordercolor=ACCENT),
+                # no focus ring: Max draws it 2-3 px wide, too heavy here (its width can't be set)
+                bordercolor=NONE, focusbordercolor=NONE),
     "numbox": dict(fontname=FONT, fontsize=9.0, appearance=0,
                    activebgcolor=SURF, textcolor=TEXT, activeslidercolor=ACCENT_BG,
                    bordercolor=NONE, focusbordercolor=ACCENT, tricolor=DIM, activetricolor=ACCENT),
@@ -176,8 +179,12 @@ def label(rect, text, varname=None, style="label", **raw):
 
 
 def to_mapper(src, prefix, x, y):
+    to_mapper_from(src.outs[0], prefix, x, y)
+
+
+def to_mapper_from(outlet, prefix, x, y):
     pre = place(f"prepend {prefix}", x, y)
-    connections.extend([(src.outs[0], pre.ins[0]), (pre.outs[0], mapper.ins[0])])
+    connections.extend([(outlet, pre.ins[0]), (pre.outs[0], mapper.ins[0])])
 
 
 # ---------------------------------------------------------------- audio pass-through
@@ -197,6 +204,10 @@ lc3 = place("js launchcontrol.js", 200, 520, varname="launchcontrol")
 lc3_defer = place("deferlow", 200, 560)    # encoder moves come from a Live notification
 connections += [(this_device.outs[0], lc3.ins[0]), (mapper.outs[4], lc3.ins[0]),
                 (lc3.outs[0], lc3_defer.ins[0]), (lc3_defer.outs[0], mapper.ins[0])]
+# The Mappers of the Set hand the LC3 to each other (Track buttons): launchcontrol.js sends
+# "takeover <device id>" with messnamed to this name, every Mapper hears it.
+lc3_takeover = place("receive mapper_launchcontrol3", 400, 520)
+connections += [(lc3_takeover.outs[0], lc3.ins[0])]
 
 # The mapping state is saved in the Live Set by a pattr bound to the js (getvalueof /
 # setvalueof), in Parameter Mode as a Blob (type 3), Stored Only (visibility 1).
@@ -267,7 +278,12 @@ for k in range(MAX_KNOBS):
     grey = hex_rgba(PALETTE[15])   # default colour; mapper.js sets the knob's
     ui("panel", None, varname=f"bar_{k}", raw=dict(
         bgcolor=grey, bgfillcolor={"type": "color", "color": grey}, border=0, bordercolor=NONE,
-        rounded=1.5, hidden=hidden))
+        rounded=1.5, hidden=hidden, ignoreclick=1))
+    # the bar is 3 px high: a click area around it, invisible, does what the name does
+    hit = ui("ubutton", None, varname=f"hit_{k}", raw=dict(
+        hilite=0, hltcolor=NONE, hidden=hidden,
+        annotation="Click to edit this knob: its name and its targets, in the panel on the right."))
+    to_mapper_from(hit.outs[1], f"sel {k}", 20 + k * 110, 220)   # outlet 1: mouse down
 
     name = ui("live.text", None, varname=f"sel_{k}", style="name",
               raw=dict(mode=1, text=f"Knob {k + 1}", texton=f"Knob {k + 1}", hidden=hidden,

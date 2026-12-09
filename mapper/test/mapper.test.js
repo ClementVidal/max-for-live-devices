@@ -94,6 +94,7 @@ assert.ok(out.every(function (o) { return o[1] === "id" && o[2] === 0; }));
 assert.strictEqual(uiState["knob_8.hidden"], 1);
 assert.strictEqual(uiState["bar_8.hidden"], 1, "colour bars hidden with their knob");
 assert.strictEqual(uiState["bar_7.hidden"], 0);
+assert.strictEqual(uiState["hit_8.hidden"], 1, "click areas too");
 assert.strictEqual(uiState["knob_7.hidden"], 0);
 assert.strictEqual(widths[widths.length - 1], 108 + 4 * 60 + 6 + 270 + 6, "width for 8 knobs (4 columns)");
 assert.strictEqual(uiState["edit_title"], "KNOB 1");
@@ -359,7 +360,7 @@ JSON.parse(json).patcher.boxes.forEach(function (b) {
 });
 var expected = vm.runInContext("layoutFor(8)", sandbox);
 Object.keys(expected).forEach(function (name) {
-    if (/^(knob|sel|bar)_(\d+)$/.test(name) && Number(name.split("_")[1]) >= 8) return;  // hidden
+    if (/^(knob|sel|bar|hit)_(\d+)$/.test(name) && Number(name.split("_")[1]) >= 8) return;  // hidden
     assert.deepStrictEqual(built[name], Array.prototype.slice.call(expected[name]), "layout of " + name);
 });
 

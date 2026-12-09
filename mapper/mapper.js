@@ -5,7 +5,7 @@
 //   bang                 live.thisdevice: Live API ready (also after preset load / device save)
 //   knob k v             knob k (0-15) moved, v in 0..100
 //   count i              knob count tab index (0..3 -> 2, 4, 8, 16 knobs)
-//   sel k v              name button under knob k clicked: edit that knob
+//   sel k v              name button (or colour bar) under knob k clicked: edit that knob
 //   rename text <name>   name field (textedit, on Enter): rename the knob being edited
 //   map s v              Map button of slot s (0-3) toggled
 //   clear s              Clear button of slot s
@@ -79,7 +79,8 @@ var LAYOUT = {
     cellW: 60, cellH: 78,      // one knob: dial + name button
     dial: [8, 0, 44, 46],      // in a cell
     name: [2, 55, 56, 16],     // in a cell
-    bar: [23, 45, 14, 3],       // in a cell: the knob's colour, between dial and name (as on Push)
+    bar: [23, 45, 14, 3],      // in a cell: the knob's colour, between dial and name (as on Push)
+    hit: [16, 46, 28, 8],      // in a cell: invisible click area on the bar (ubutton): edits the knob
     cardGap: 6, cardW: 270, margin: 6,
     // editor card objects, x relative to the card's left edge
     editor: {
@@ -118,6 +119,7 @@ function layoutFor(n) {
         r["knob_" + k] = [x + L.dial[0], y + L.dial[1], L.dial[2], L.dial[3]];
         r["sel_" + k] = [x + L.name[0], y + L.name[1], L.name[2], L.name[3]];
         r["bar_" + k] = [x + L.bar[0], y + L.bar[1], L.bar[2], L.bar[3]];
+        r["hit_" + k] = [x + L.hit[0], y + L.hit[1], L.hit[2], L.hit[3]];
     }
     var cx = cardX(n);
     for (var e in L.editor) {
@@ -367,10 +369,11 @@ function applyLayout() {
     }
     for (var k = 0; k < MAX_KNOBS; k++) {
         var hide = k >= knobCount ? 1 : 0;
-        var d = ui("knob_" + k), b = ui("sel_" + k), bar = ui("bar_" + k);
-        if (d) d.hidden = hide;
-        if (b) b.hidden = hide;
-        if (bar) bar.hidden = hide;
+        var cell = ["knob_", "sel_", "bar_", "hit_"];
+        for (var c = 0; c < cell.length; c++) {
+            var o = ui(cell[c] + k);
+            if (o) o.hidden = hide;
+        }
     }
     // Live does not save the width set this way: sent again at every init.
     outlet(3, "setwidth", deviceWidth(knobCount));

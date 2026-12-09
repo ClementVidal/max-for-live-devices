@@ -124,8 +124,11 @@ below (not `showname`), so it can be renamed and clicked.
 
 **Colour bar (`panel`, under a dial)**: the item's colour as a small bar between the dial and
 its name, as on Push: 14 × 3 at (23, 45) in a 60 × 78 cell (centred, against the bottom of the dial box, placed after the dial so it draws in front, 7 px above the name; the user wanted it narrow) (dial at (8, 0) 44 × 46, name moved
-to (2, 55) 56 × 16), rounded 1.5, `border 0`, `background 0`, nothing behind or over it.
+to (2, 55) 56 × 16), rounded 1.5, `border 0`, `background 0`, `ignoreclick 1`.
 `bgcolor` and `bgfillcolor` set from JS with the item's colour; hidden with its dial.
+It is clickable like the item's name: a transparent `ubutton` (`hilite 0`, `hltcolor NONE`)
+of 28 × 8 at (16, 46) in the cell, over the bar and the gap below it, sends the same message
+as the name (its outlet 1: mouse down). The bar alone is too thin to click.
 
 **Item name / selectable label (`live.text`, mode 1)**: transparent off, `ACCENT_BG` on;
 text `DIM` (or `TEXT` when the item is in use, set from JS), `ACCENT` when selected
@@ -159,7 +162,8 @@ Map) closes it and shows the card's controls again. The item's colour then repla
 `DIM` when active, `ARMED` while pressed. Set `active 0` when there is nothing to remove.
 
 **Tab (`live.tab`)**: `SURF` cells, selected cell `ACCENT` with `BG` text (`textoncolor`),
-other cells `TEXT`; rounded 3.
+other cells `TEXT`; rounded 3. `focusbordercolor NONE`: Max draws the focus ring 2-3 px
+wide around the whole tab and its width can't be set; the user found it too heavy.
 
 **Number (`live.numbox`)**: `appearance 0`, `activebgcolor SURF`, `TEXT`, no border,
 `focusbordercolor ACCENT`, triangle `DIM` / `ACCENT` active. `active 0` when it does nothing.
@@ -228,3 +232,5 @@ This is the single source of truth for how devices look. When you build or chang
   instead of covering them. Not yet checked in Live.
 - 2026-12-09, **Mapper**: colour bar under each dial (component "Colour bar"), the knob's
   colour, as on Push. Not yet checked in Live.
+- 2026-12-09, **Mapper**: the colour bar is clickable (a `ubutton` over it) and selects the
+  knob like its name; no focus ring on the knob-count tab (too thick). Not yet checked in Live.

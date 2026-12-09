@@ -19,13 +19,18 @@
 //   "pbtn p"    one of the 8 bottom buttons pressed: preset p
 //   "storepreset p"  Shift held + bottom button p: save the knobs in preset p
 //   "sel k"     encoder of knob k touched: edit that knob in the device
+// Also: "takeover <device id>" (receive mapper_launchcontrol3, sent by another Mapper with
+// messnamed): the Mapper with that id takes the LC3 (Track buttons).
 //
 // On the LC3, while linked:
 //   - each encoder's screen shows its knob's name and its value; touching
 //     the encoder brings that screen up and selects the knob in the device;
 //   - each encoder's LED has its knob's colour, dim at 0 %, full at 100 %;
 //   - holding Shift makes the 8 bottom buttons blink red: a button then saves the preset;
-//   - the screen at rest shows MAPPER, the track and the current preset.
+//   - the screen at rest shows MAPPER, the track and the current preset;
+//   - Track < > hand the LC3 to the previous / next Mapper of the Set (in track order),
+//     without changing the track selected in Live. Selecting a track in Live gives the LC3
+//     to that track's Mapper again (or releases it).
 //
 // LC3 MIDI (programmer's reference guide v1.1, DAW mode):
 //   DAW mode on/off: note 12 on channel 16 (9Fh 0Ch 7Fh / 00h)
@@ -68,6 +73,13 @@ var TOUCH_STATUS = 0xBE;         // Control Change, channel 15
 var TOUCH_EVENTS = 0x47;         // feature control: touch events on/off
 var SHIFT_CC = 0x3F;             // feature control: Shift
 var PRESETS = 8;
+// Track < > buttons, CC on channel 1. Not in Novation's guide (the controls map is a picture
+// without these numbers): the numbers of Novation's other DAW-mode controllers, to be
+// checked. Presses of nearby CCs are reported in the Max window to find the right ones.
+var TRACK_LEFT_CC = 103, TRACK_RIGHT_CC = 102;
+var PROBE_CCS = [100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 116, 117, 118, 119];
+var NAV_LED = [40, 40, 44];      // Track buttons: dim white when there is another Mapper
+var RECEIVER = "mapper_launchcontrol3";
 // LED colours, RGB 0-127
 var GREY = [85, 85, 85];         // knob colour until mapper.js sends one (default grey)
 var ORANGE = [127, 84, 16];      // current preset (the device's accent)
@@ -272,12 +284,15 @@ function link() {
     unlink();
     surface = findSurface();
     if (!surface) { status("LC3: set MaxForLive", THEME.error); return; }
-    send(DAW_NOTE.concat([0x7F]));
+    var g = sharedState();
+    var dawWasOn = !!g.daw;                              // left on by the Mapper handing over
+    if (!dawWasOn) send(DAW_NOTE.concat([0x7F]));
+    g.daw = true;
     send([FEATURE, ROW_RELATIVE[0], 0x00]);              // both rows absolute
     send([FEATURE, ROW_RELATIVE[1], 0x00]);
     send([FEATURE, TOUCH_EVENTS, 0x7F]);                 // tell us when an encoder is touched
-    sharedState().owner = myDeviceId;
-    wait(FIRST_MS);                                      // the LC3 redraws its surface
+    g.owner = myDeviceId;
+    if (!dawWasOn) wait(FIRST_MS);                       // the LC3 redraws its surface
     var ccs = [];
     for (var k = 0; k < knobCount; k++) {
         var e = encoderFor(k, knobCount);
@@ -292,6 +307,7 @@ function link() {
     }
     linkButtons();
     linkShift();
+    linkNav();
     post("Mapper LC3: linked " + links.length + " knobs to encoder CCs " + ccs.join(" ") +
          " (channel 16), presets to button CCs 37-44 (channel 1)\n");
     trackName = String(new LiveAPI("id " + myTrackId).get("name"));
@@ -311,9 +327,13 @@ function paint() {
     for (i = 0; i < links.length; i++) setPosition(links[i], Math.round(values[links[i].k] * 1.27));
     for (i = 0; i < links.length; i++) showName(links[i]);
     showIdle();
+    var nav = mapperIds().length > 1 ? NAV_LED : OFF;
+    led(TRACK_LEFT_CC, nav);
+    led(TRACK_RIGHT_CC, nav);
 }
 
-function unlink() {
+// handover: another Mapper takes the LC3 right after: stay in DAW mode (no redraw)
+function unlink(handover) {
     if (!linked) return;
     stopBlink();
     shiftHeld = false;
@@ -333,11 +353,18 @@ function unlink() {
     grabbedButtons = [];
     if (shiftGrabbed) surface.call("release_control", SHIFT_NAME);
     shiftGrabbed = false;
-    send([FEATURE, TOUCH_EVENTS, 0x00]);
-    send(DAW_NOTE.concat([0x00]));               // back to standalone: the LC3 works as usual
+    for (var i = 0; i < navGrabbed.length; i++) surface.call("release_control", navName(navGrabbed[i]));
+    navGrabbed = [];
+    led(TRACK_LEFT_CC, OFF);
+    led(TRACK_RIGHT_CC, OFF);
+    var g = sharedState();
+    if (!handover) {
+        send([FEATURE, TOUCH_EVENTS, 0x00]);
+        send(DAW_NOTE.concat([0x00]));           // back to standalone: the LC3 works as usual
+        g.daw = false;
+    }
     linked = false;
     // Another Mapper may link now: it waits until this release has been sent
-    var g = sharedState();
     if (g.owner === myDeviceId) g.owner = 0;
     g.busyUntil = Date.now() + queueMs() + RETRY_MS;
     g.busyBy = myDeviceId;           // our own queue keeps its order: we need not wait for it
@@ -594,11 +621,12 @@ function showPresets() {
 // LC3 or is still sending its release: their MIDI would mix (its "DAW off" after our "DAW
 // on"). The Mappers share that state through a Global (same Max, all devices).
 var linkTries = 0;
+var wanted = false;               // handed the LC3 by another Mapper (Track buttons)
 
 function evaluate() {
     if (!ready) return;
     if (!unlinkTask) unlinkTask = new Task(function () {
-        if (!isMine()) unlink();
+        if (!isMine() && !wanted) unlink();
     }, this);
     if (!linkTask) linkTask = new Task(tryLink, this);
     unlinkTask.schedule(0);
@@ -607,7 +635,7 @@ function evaluate() {
 }
 
 function tryLink() {
-    if (linked || !isMine()) return;
+    if (linked || !(wanted || isMine())) return;
     var g = sharedState(), delay = 0;
     if (linkTries < MAX_TRIES) {
         if (g.owner && g.owner !== myDeviceId) delay = RETRY_MS;      // not released yet
@@ -643,7 +671,122 @@ function isMine() {
 }
 
 function selectionChanged() {
+    wanted = false;               // the LC3 follows the selection again
     if (ready) evaluate();
+}
+
+// ---------------------------------------------------------------- Track buttons: other Mappers
+
+// Every Mapper of the Set, by device id, in a Global (all Mappers see it)
+function mapperIds() {
+    var g = sharedState(), out = [];
+    var ids = String(g.mappers || "").split(" ");
+    for (var i = 0; i < ids.length; i++) {
+        var id = Number(ids[i]);
+        if (id && out.indexOf(id) < 0) out.push(id);
+    }
+    return out;
+}
+
+function setMapperIds(ids) { sharedState().mappers = ids.join(" "); }
+
+function registerMapper() {
+    var ids = mapperIds();
+    if (ids.indexOf(myDeviceId) < 0) ids.push(myDeviceId);
+    setMapperIds(ids);
+}
+
+function unregisterMapper() {
+    var ids = mapperIds(), at = ids.indexOf(myDeviceId);
+    if (at >= 0) ids.splice(at, 1);
+    setMapperIds(ids);
+}
+
+// Sort key of a device path: tracks, then return tracks, then the master; then the numbers
+function pathKey(path) {
+    var words = String(path).split(" "), key = [];
+    var kinds = { tracks: 0, return_tracks: 1, master_track: 2 };
+    for (var i = 0; i < words.length; i++) {
+        if (kinds[words[i]] !== undefined) key.push(kinds[words[i]]);
+        else if (/^\d+$/.test(words[i])) key.push(Number(words[i]));
+    }
+    return key;
+}
+
+function compareKeys(a, b) {
+    for (var i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] - b[i];
+    return a.length - b.length;
+}
+
+// The Mappers that still exist, in the Set's order (deleted ones are dropped)
+function orderedMappers() {
+    var ids = mapperIds(), list = [];
+    for (var i = 0; i < ids.length; i++) {
+        var api = new LiveAPI("id " + ids[i]);
+        if (!api || Number(api.id) === 0) continue;
+        list.push({ id: ids[i], key: pathKey(api.unquotedpath) });
+    }
+    list.sort(function (a, b) { return compareKeys(a.key, b.key); });
+    var out = [];
+    for (i = 0; i < list.length; i++) out.push(list[i].id);
+    setMapperIds(out);
+    return out;
+}
+
+var navObservers = {};            // control id -> LiveAPI
+var navGrabbed = [];              // CCs
+var navTask = null;
+var navDir = 0;
+
+function navName(cc) { return "Mapper_Button_CC" + cc; }
+
+function linkNav() {
+    for (var i = 0; i < PROBE_CCS.length; i++) {
+        var cc = PROBE_CCS[i], name = navName(cc);
+        var control = idFrom(surface.call("get_control", name));
+        if (!control) control = idFrom(surface.call("register_midi_control", name, BTN_STATUS, cc));
+        if (!control) continue;
+        surface.call("grab_control", name);
+        navGrabbed.push(cc);
+        if (navObservers[control]) continue;
+        var api = new LiveAPI(navPressed(cc), "id " + control);
+        api.property = "value";
+        navObservers[control] = api;
+    }
+}
+
+function navPressed(cc) {
+    return function (args) {
+        if (args[0] !== "value" || !linked || Number(args[1]) <= 0) return;
+        var dir = cc === TRACK_RIGHT_CC ? 1 : cc === TRACK_LEFT_CC ? -1 : 0;
+        post("Mapper LC3: button CC " + cc + " (channel 1)" +
+             (dir ? " = Track " + (dir > 0 ? ">" : "<") : ", not used") + "\n");
+        if (!dir) return;
+        // Live does not allow changes from a notification: hand over from a Task
+        navDir = dir;
+        if (!navTask) navTask = new Task(navigate, this);
+        navTask.schedule(0);
+    };
+}
+
+function navigate() {
+    if (!linked || !navDir) return;
+    var ids = orderedMappers(), at = ids.indexOf(myDeviceId);
+    if (ids.length < 2 || at < 0) return;
+    var next = ids[(at + navDir + ids.length) % ids.length];
+    navDir = 0;
+    wanted = false;
+    unlink(true);
+    messnamed(RECEIVER, "takeover", next);
+}
+
+// Another Mapper hands the LC3 to the one with this id
+function takeover(id) {
+    if (!ready || Number(id) !== myDeviceId || linked) return;
+    wanted = true;
+    linkTries = 0;
+    if (!linkTask) linkTask = new Task(tryLink, this);
+    linkTask.schedule(0);
 }
 
 // ---------------------------------------------------------------- inlet
@@ -652,6 +795,7 @@ function bang() {
     thePatcher = this.patcher;
     ready = true;
     myTrackId = findMyTrack();
+    registerMapper();
     if (!selObserver) {
         selObserver = new LiveAPI(selectionChanged, "live_set view");
         selObserver.property = "selected_track";
@@ -713,6 +857,7 @@ function presetstate(p, st) {
 }
 
 function notifydeleted() {
+    unregisterMapper();
     unlink();
     flush();
     sharedState().busyUntil = 0;   // sent: nothing to wait for

@@ -39,7 +39,8 @@ En survolant n'importe quel contrôle, l'Info View de Live (en bas à gauche) ex
   défaut). Un clic affiche, à la place des emplacements de la carte, les 16 couleurs (palette des
   clips de Live, 2 rangées de 8) ; un clic sur une couleur l'attribue au knob et ré-affiche les
   emplacements. La couleur colore l'arc du
-  knob, la barre sous le knob (comme sur Push), le titre, et la LED de son encodeur sur le
+  knob, la barre sous le knob (comme sur Push ; un clic dessus édite le knob, comme son
+  nom), le titre, et la LED de son encodeur sur le
   Launch Control 3. Sauvée avec le Set.
 - **Map** : l'activer, puis cliquer un paramètre dans Live. La ligne affiche
   `Device › Paramètre` (ou `Piste › Send A` pour le mixer). `—` = emplacement libre.
@@ -74,6 +75,12 @@ le contrôleur. Pendant le lien :
   carte du device ;
 - l'**écran au repos** affiche `MAPPER`, le nom de la piste et le preset courant
   (`Preset 3`, ou `No preset`).
+- les boutons **Track < >** passent le LC3 au Mapper précédent / suivant du Set (dans l'ordre
+  des pistes, puis des retours et du master), sans changer la piste sélectionnée dans Live.
+  Leurs LEDs s'allument quand il y a un autre Mapper. Sélectionner une piste dans Live rend
+  le LC3 au Mapper de cette piste (ou le relâche s'il n'y en a pas). Les numéros de CC de ces
+  boutons ne sont pas dans le guide Novation : ceux utilisés (102 / 103, canal 1) sont à
+  vérifier ; la fenêtre Max indique le CC de chaque bouton pressé.
 
 Les 8 boutons sous les encodeurs rappellent les presets 1 à 8 (avec Store activé, ils
 enregistrent). Leur LED suit le device : orange = preset courant, gris = preset enregistré,

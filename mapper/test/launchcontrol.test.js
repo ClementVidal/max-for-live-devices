@@ -11,7 +11,7 @@ var live = {
     2: { type: "SongView", path: "live_set view" },
     10: { type: "Track", name: "Bass", devices: [30], parent: 0 },
     11: { type: "Track", name: "Drums", devices: [], parent: 0 },
-    30: { type: "MaxDevice", name: "Mapper", parent: 10 },
+    30: { type: "MaxDevice", name: "Mapper", parent: 10, path: "live_set tracks 1 devices 0" },
     50: { type: "MaxForLive" }
 };
 var selected = 10;
@@ -32,6 +32,7 @@ function LiveAPI(a, b) {
     if (!live[id]) id = 0;
     this.id = String(id);
     this.type = id ? live[id].type : undefined;
+    this.unquotedpath = id ? (live[id].path || "") : "";
     this.cb = cb;
     var prop = "";
     var self = this;
@@ -89,6 +90,7 @@ Task.prototype.repeat = function () {
 Task.prototype.cancel = function () { this.running = false; };
 function runTasks() { tasks.forEach(function (t) { if (t.due) { t.due = false; t.fn.call(t.obj); } }); }
 
+var sent = [];                 // messnamed: messages to the other Mappers
 var globals = {};               // Max's Global: shared by name between all JS instances
 function Global(name) { return globals[name] || (globals[name] = {}); }
 
@@ -98,7 +100,8 @@ var sandbox = {
     LiveAPI: LiveAPI, Task: Task, Global: Global, JSON: JSON, Math: Math, Number: Number, String: String,
     outlet: function (n) { toMapper.push(Array.prototype.slice.call(arguments, 1)); },
     arrayfromargs: function (a) { return Array.prototype.slice.call(a); },
-    post: function (t) { posts.push(t); }
+    post: function (t) { posts.push(t); },
+    messnamed: function () { sent.push(Array.prototype.slice.call(arguments)); }
 };
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "launchcontrol.js"), "utf8"), sandbox);
@@ -316,8 +319,8 @@ observers[0].notify();
 assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 16, "nothing changes inside the notification");
 runTasks();
 assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 0, "released");
-assert.strictEqual(sysexes(0x01).filter(function (b) { return b[7] === 0x53 && b[9] === 0 && b[10] === 0 && b[11] === 0; }).length, 24,
-    "LEDs off: 16 encoders, 8 buttons");
+assert.strictEqual(sysexes(0x01).filter(function (b) { return b[7] === 0x53 && b[9] === 0 && b[10] === 0 && b[11] === 0; }).length, 26,
+    "LEDs off: 16 encoders, 8 buttons, 2 Track buttons");
 assert.ok(!grabbed["Mapper_Button_1"], "buttons released");
 nb = toMapper.length;
 pressButton(0, 127);
@@ -359,6 +362,51 @@ selected = 11; observers[0].notify(); runTasks();
 assert.ok(shared.busyUntil > Date.now() && shared.busyBy === 30);
 selected = 10; observers[0].notify(); runTasks();
 assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 16, "back at once after its own release");
+
+// ---- Track < >: hand the LC3 to the other Mappers of the Set, Live's selection unchanged
+assert.strictEqual(shared.mappers, "30", "each Mapper registers itself for the others");
+assert.strictEqual(registered["Mapper_Button_CC103"].cc, 103, "Track < (assumed CC 103, channel 1)");
+assert.strictEqual(registered["Mapper_Button_CC102"].status, 0xB0);
+assert.ok(grabbed["Mapper_Button_CC102"]);
+live[60] = { type: "MaxDevice", name: "Mapper", parent: 11, path: "live_set tracks 3 devices 2" };
+live[61] = { type: "MaxDevice", name: "Mapper", parent: 0, path: "live_set return_tracks 0 devices 0" };
+live[62] = { type: "MaxDevice", name: "Mapper", parent: 0, path: "live_set tracks 0 devices 4" };
+shared.mappers = "30 61 60 62 77";   // 77: deleted since
+midi = []; sent = [];
+function pressCC(cc, v) { notifyControl("Mapper_Button_CC" + cc, v); }
+pressCC(102, 127);
+assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 16, "nothing changes inside the notification");
+runTasks();
+assert.deepStrictEqual(sent, [["mapper_launchcontrol3", "takeover", 60]],
+    "Track >: next Mapper in the Set's order (tracks 0, 1, 3, then returns)");
+assert.strictEqual(shared.mappers, "62 30 60 61", "deleted Mappers dropped, list in order");
+assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 0, "released for it");
+assert.ok(!midi.some(function (b) { return b.join() === [0x9F, 0x0C, 0x00].join(); }),
+    "the LC3 stays in DAW mode for the next Mapper (no redraw)");
+assert.strictEqual(selected, 10, "the track selected in Live does not change");
+assert.ok(posts.some(function (t) { return /button CC 102 \(channel 1\) = Track >/.test(t); }));
+// the other Mapper (60) hands it back with Track <: this one takes it
+midi = [];
+m.takeover(60);                  // not this one: ignored
+runTasks();
+assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 0);
+m.takeover(30);
+runTasks();
+assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 16, "takes the LC3 when handed it");
+assert.ok(!midi.some(function (b) { return b.join() === [0x9F, 0x0C, 0x7F].join(); }), "already in DAW mode");
+assert.strictEqual(leds(102).pop(), "40 40 44", "Track buttons lit: there are other Mappers");
+sent = [];
+pressCC(103, 127); runTasks();
+assert.deepStrictEqual(sent, [["mapper_launchcontrol3", "takeover", 62]], "Track <: previous one");
+m.takeover(30); runTasks();
+pressCC(103, 0); runTasks();
+pressCC(105, 127);
+assert.ok(posts.some(function (t) { return /button CC 105 \(channel 1\), not used/.test(t); }),
+    "other buttons are reported, to find the Track buttons' numbers if they differ");
+// handed the LC3, it keeps it until the selection changes in Live
+m.bang(); runTasks();
+assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 16, "kept");
+shared.mappers = "30";
 
 // ---- a second Mapper earlier on the same track takes over
 live[31] = { type: "MaxDevice", name: "Mapper", parent: 10 };
