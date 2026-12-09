@@ -100,6 +100,26 @@ enregistrent). Leur LED suit le device : orange = preset courant, gris = preset 
 éteint = vide. **Shift maintenu** : les boutons clignotent en rouge, et un bouton enregistre
 les knobs dans son preset.
 
+**Mode édition (Page Up)** : mapper depuis le LC3.
+- **Page Up** entre en mode édition (le bouton s'allume en orange, l'écran affiche `EDIT` et
+  le knob édité). **Page Up** à nouveau ou **Page Down** en sort ; changer de Mapper aussi.
+- **Toucher un encodeur** choisit le knob à éditer.
+- **Boutons 1 à 4** : mapper le slot 1 à 4 du knob. Le bouton clignote dans la couleur du
+  knob : cliquer alors le paramètre dans Live. L'écran affiche le paramètre mappé, ou le
+  refus (`Already on Knob N`…). Réappuyer annule.
+- **Boutons 5 à 8** : effacer le slot 1 à 4 (rouges quand il y a quelque chose à effacer).
+- Couleurs des boutons 1 à 4 : couleur du knob = slot mappé, gris = vide.
+- Les encodeurs continuent de piloter leurs cibles, pour vérifier un mapping tout de suite.
+- Les numéros de CC de Page ne sont pas dans le guide Novation : CC 104 / 106 pour Up,
+  105 / 107 pour Down (canaux 1 et 16) ; la fenêtre Max indique lequel est reçu.
+
+**Couleurs des LEDs** : les couleurs de knob (celles de Live, pour l'écran) sont converties
+pour les LEDs (gamma 2,2) : un rouge s'affiche rouge, plus rose.
+
+**Push** : les paramètres sont rangés en banks de 8 : `Knobs 1-8`, `Knobs 9-16` (selon le
+nombre de knobs), puis `Presets`. On passe d'une bank à l'autre avec les boutons de page du
+Push. Sans banks, le Push les prenait par ordre alphabétique (Knob 1, Knob 10…).
+
 Comportements :
 - Une cible mappée est « prise » (grisée dans Live) et suit le knob, sans créer d'étapes
   d'annulation (`live.remote~`).

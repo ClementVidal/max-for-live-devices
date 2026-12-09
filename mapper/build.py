@@ -216,6 +216,12 @@ this_device = place("live.thisdevice", 20, 340)
 connections += [(this_device.outs[0], mapper.ins[0]),
                 (mapper.outs[3], this_device.ins[0])]   # setwidth
 
+# Push banks: mapper.js makes them (knobs 8 a bank, then presets) through live.banks, which
+# answers getcount with "count n" (see sendBanks in mapper.js)
+push_banks = place("live.banks", 20, 600)
+connections += [(mapper.outs[5], push_banks.ins[0])]
+to_mapper_from(push_banks.outs[0], "banks", 20, 640)
+
 # Launch Control 3: launchcontrol.js links the LC3's encoders and screen to the knobs while
 # the selected track holds this device (through a MaxForLive control surface).
 lc3 = place("js launchcontrol.js", 200, 520, varname="launchcontrol")

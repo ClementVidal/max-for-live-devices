@@ -61,6 +61,13 @@ function box(name) {
         set hidden(v) { uiState[name + ".hidden"] = v; }
     };
 }
+// A fake live.banks: the device's banks (saved with it), answers getcount at once
+var deviceBanks = [];
+function pushBanks(m) {
+    if (m[0] === "getcount") sandbox.banks("count", deviceBanks.length);
+    else if (m[0] === "delete") deviceBanks.splice(m[1], 1);
+    else if (m[0] === "new") deviceBanks.splice(m[1], 0, { name: m[2], params: m.slice(3) });
+}
 var sandbox = {
     LiveAPI: LiveAPI, Task: Task, JSON: JSON, Math: Math, Number: Number, String: String,
     outlet: function (n) {
@@ -68,6 +75,7 @@ var sandbox = {
         if (n === 2) picker.push(rest[0]);
         else if (n === 4) lc3.push(rest);
         else if (n === 3) { assert.strictEqual(rest[0], "setwidth"); widths.push(rest[1]); }
+        else if (n === 5) pushBanks(rest);
         else out.push(rest);
     },
     notifyclients: function () { notified++; },
@@ -158,6 +166,42 @@ assert.strictEqual(uiState["slot_name_0"], "Already on Knob 1");
 click(12);
 assert.strictEqual(uiState["slot_name_0"], "Bass \u203a Send A", "mixer params show the track name");
 assert.deepStrictEqual(last(8, "id"), [8, "id", 12]);
+
+// ---- LC3 edit mode (Page Up): bottom buttons 1-4 map, 5-8 clear the edited knob's slots
+function editStates() { return lc3.filter(function (o) { return o[0] === "editstate"; }); }
+lc3 = [];
+m.sel(2);
+assert.strictEqual(editStates().length, 0, "nothing sent outside edit mode");
+m.lcedit(1);
+assert.deepStrictEqual(editStates().pop(), ["editstate", 2, -1, 1, 0, 0, 0, "1-4 map, 5-8 clear"]);
+picker = [];
+m.editmap(1);
+assert.deepStrictEqual(picker, [1], "live.map listens");
+assert.deepStrictEqual(editStates().pop(), ["editstate", 2, 1, 1, 0, 0, 0, "Slot 2: click in Live"]);
+assert.strictEqual(uiState.slot_map_1, "1", "the device's Map button follows");
+click(31);
+assert.deepStrictEqual(editStates().pop(), ["editstate", 2, 1, 1, 0, 0, 0, "Can't map the Mapper itself"]);
+live[42] = { type: "DeviceParameter", name: "Time", parent: 40, path: "live_set tracks 0 devices 2 parameters 6" };
+click(42);
+var es = editStates().pop();
+assert.deepStrictEqual(es.slice(0, 7), ["editstate", 2, -1, 1, 1, 0, 0]);
+assert.strictEqual(es[7], "Slot 2: Echo \u203a Time", "mapped: the parameter's name");
+m.editmap(2); m.editmap(2);
+assert.deepStrictEqual(picker.slice(-2), [1, 0], "pressed again: stops listening");
+m.editclear(1);
+assert.deepStrictEqual(editStates().pop(), ["editstate", 2, -1, 1, 0, 0, 0, "Slot 2 cleared"]);
+assert.deepStrictEqual(last(9, "id"), [9, "id", 0], "slot 2 released");
+lc3 = [];
+m.editclear(3);
+assert.strictEqual(editStates().length, 0, "nothing to clear: nothing done");
+m.sel(3);
+assert.strictEqual(editStates().pop()[1], 3, "an encoder touched: that knob");
+m.editmap(0);
+m.lcedit(0);
+assert.deepStrictEqual(picker.slice(-1), [0], "edit mode off: stops listening");
+lc3 = [];
+m.sel(2);
+assert.strictEqual(editStates().length, 0);
 
 // ---- knob count: 2 knobs releases knob 3's target, 16 restores it
 m.count(0);
@@ -386,6 +430,20 @@ lc3 = [];
 m.bang();
 assert.deepStrictEqual(lc3.filter(function (o) { return o[0] === "settings"; }).pop(), ["settings", 1, 0, 0],
     "an old Main Mapper becomes Pin A");
+
+// ---- Push banks: the knobs in use 8 a bank, then the presets; never duplicated
+m.count(3);   // 16 knobs
+assert.deepStrictEqual(deviceBanks.map(function (b) { return b.name; }), ["Knobs 1-8", "Knobs 9-16", "Presets"]);
+assert.deepStrictEqual(deviceBanks[0].params, ["Knob 1", "Knob 2", "Knob 3", "Knob 4", "Knob 5", "Knob 6", "Knob 7", "Knob 8"],
+    "in order (Push took them by name: Knob 1, Knob 10 ...)");
+assert.strictEqual(deviceBanks[1].params[7], "Knob 16");
+assert.strictEqual(deviceBanks[2].params[0], "Preset 1");
+m.bang(); m.bang();
+assert.strictEqual(deviceBanks.length, 3, "loaded again: not duplicated");
+m.count(1);   // 4 knobs
+assert.deepStrictEqual(deviceBanks.map(function (b) { return b.name; }), ["Knobs", "Presets"]);
+assert.deepStrictEqual(deviceBanks[0].params, ["Knob 1", "Knob 2", "Knob 3", "Knob 4", "-", "-", "-", "-"]);
+m.count(2);
 
 // ---- the layout in mapper.js matches the built device (8 knobs, as saved)
 var amxd = fs.readFileSync(path.join(__dirname, "..", "Mapper.amxd"));

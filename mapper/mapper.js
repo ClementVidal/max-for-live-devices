@@ -15,6 +15,11 @@
 //                        Launch Control button): recall, or save if Store is on
 //   store v              Store button toggled
 //   ctl k v              launchcontrol.js: an encoder moved, set knob k to v (0..100)
+//   lcedit v             launchcontrol.js: the LC3's edit mode on / off (Page Up)
+//   editmap s            launchcontrol.js, edit mode: bottom button s+1 (1-4): Map slot s
+//                        (again while it waits for a click: stop)
+//   editclear s          launchcontrol.js, edit mode: bottom button s+5 (5-8): clear slot s
+//   banks count n        live.banks: how many Push banks the device has (see sendBanks)
 //   colorpop             colour button clicked: open / close the colour palette
 //   pickcolor i          colour swatch i (0-15) clicked: colour of the knob being edited
 //   storepreset p        launchcontrol.js: Shift + bottom button p, save the knobs in preset p
@@ -29,7 +34,8 @@
 //   2: 1 / 0         -> live.map: start / stop listening for a click in Live
 //   3: "setwidth W"  -> live.thisdevice: device width follows the knob count
 //   4: knobcount / knobname / knobvalue / knobcolor / presetstate / settings / pin /
-//      sticky -> launchcontrol.js
+//      sticky / editstate -> launchcontrol.js
+//   5: getcount / delete i / new i name params... -> live.banks (Push banks)
 //
 // Presets: 8 snapshots of the 16 knob values. Recalling one sets the knobs, which
 // drives their targets. The 8 preset buttons are momentary Live parameters, so each can be
@@ -41,7 +47,7 @@
 
 autowatch = 0;
 inlets = 1;
-outlets = 5;
+outlets = 6;
 
 var MAX_KNOBS = 16;
 var SLOTS = 4;
@@ -307,6 +313,7 @@ function setSlotText(s, text, color) {
 }
 
 function refreshEditor() {
+    sendEditState();
     uiSet("edit_title", "KNOB " + (editKnob + 1));
     uiSet("knob_name", knobName(editKnob));
     refreshSwatches();
@@ -451,6 +458,7 @@ function bang() {
     refreshSettings();
     sendLaunchControl();
     sendSettings();
+    sendBanks();
     if (!refreshTask) {
         refreshTask = new Task(refreshPaths, this);
         refreshTask.interval = 2000;
@@ -481,6 +489,32 @@ function sendLaunchControl() {
     }
 }
 
+// ---------------------------------------------------------------- Push banks
+// Push shows a device's parameters 8 at a time. Without banks it took them in name order
+// (Knob 1, Knob 10 ... Knob 16: knobs 2-9 out of reach). Banks of the knobs in use, 8 a
+// bank, then the presets. live.banks saves them with the device: delete what is there
+// (getcount answers "banks count n" at once), then make them again: no duplicates when the
+// device is loaded again, and they follow the knob count.
+function sendBanks() {
+    outlet(5, "getcount");
+}
+
+function banks(what, n) {
+    if (what !== "count") return;
+    for (var i = Number(n) - 1; i >= 0; i--) outlet(5, "delete", i);
+    var b = 0;
+    for (var first = 0; first < knobCount; first += 8) {
+        var last = Math.min(knobCount, first + 8);
+        var params = [];
+        for (var k = first; k < first + 8; k++) params.push(k < last ? "Knob " + (k + 1) : "-");
+        var name = knobCount <= 8 ? "Knobs" : "Knobs " + (first + 1) + "-" + last;
+        outlet.apply(this, [5, "new", b++, name].concat(params));
+    }
+    var presetsBank = [];
+    for (var p = 0; p < PRESETS; p++) presetsBank.push("Preset " + (p + 1));
+    outlet.apply(this, [5, "new", b, "Presets"].concat(presetsBank));
+}
+
 function count(i) {
     var n = COUNTS[Math.max(0, Math.min(COUNTS.length - 1, Math.floor(i)))];
     if (n === knobCount) return;
@@ -495,6 +529,7 @@ function count(i) {
     applyLayout();
     refreshEditor();
     outlet(4, "knobcount", knobCount);
+    sendBanks();
 }
 
 function gear(v) {
@@ -576,6 +611,42 @@ function pickcolor(i) {
     notifyclients();
 }
 
+// ---------------------------------------------------------------- LC3 edit mode
+// Page Up on the Launch Control 3: touch an encoder (sel k), bottom buttons 1-4 map the
+// knob's slots (then a click in Live), 5-8 clear them. launchcontrol.js shows it on the LC3:
+// "editstate k listen m0 m1 m2 m3 <text>" (listen: the slot waiting for a click, -1 none;
+// m: slot mapped 1 / 0; text: the screen's big line).
+var lcEditing = false;
+
+function sendEditState(msg) {
+    if (!lcEditing) return;
+    var out = ["editstate", editKnob, listenSlot];
+    for (var s = 0; s < SLOTS; s++) out.push(targets[editKnob][s].id ? 1 : 0);
+    var text = msg;
+    if (!text) text = listenSlot >= 0 ? "Slot " + (listenSlot + 1) + ": click in Live" : "1-4 map, 5-8 clear";
+    out.push(text);
+    outlet.apply(this, [4].concat(out));
+}
+
+function lcedit(v) {
+    lcEditing = !!v;
+    if (!lcEditing) { setListening(-1); refreshEditor(); return; }
+    closePop();
+    sendEditState();
+}
+
+function editmap(s) {
+    if (s < 0 || s >= SLOTS) return;
+    map(s, listenSlot === s ? 0 : 1);
+}
+
+function editclear(s) {
+    if (s < 0 || s >= SLOTS) return;
+    if (!targets[editKnob][s].id && listenSlot !== s) return;
+    clear(s);
+    sendEditState("Slot " + (s + 1) + " cleared");
+}
+
 function map(s, v) {
     if (s < 0 || s >= SLOTS) return;
     popOpen = false;
@@ -637,11 +708,13 @@ function picked() {
     sendId(editKnob, s);
     sendValue(editKnob, s);
     refreshEditor();
+    sendEditState("Slot " + (s + 1) + ": " + t.label);
     notifyclients();
 }
 
 function refuse(s, msg) {
     setSlotText(s, msg, THEME.error);
+    sendEditState(msg);
     outlet(2, 1);
 }
 

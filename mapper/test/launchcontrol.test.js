@@ -256,7 +256,10 @@ assert.deepStrictEqual(toMapper[toMapper.length - 1], ["ctl", 4, 100]);
 // ---- knob colour while linked: the encoder's LED follows; unlinked knobs: stored only
 m.knobvalue(0, 100); runTasks();
 m.knobcolor(0, 13, 63, 127);
-assert.strictEqual(leds(13).pop(), "13 63 127");
+assert.strictEqual(leds(13).pop(), "1 27 127", "screen RGB decoded to LED levels (gamma 2.2)");
+m.knobcolor(0, 127, 27, 27);      // Live's red FF3636: the small channels go: a red, not a pink
+assert.strictEqual(leds(13).pop(), "127 4 4");
+m.knobcolor(0, 13, 63, 127);
 var nl = leds(17).length;
 m.knobcolor(4, 127, 0, 0);       // knob 5 is on encoder 9 (CC 21) with 8 knobs, at 0 %
 assert.strictEqual(leds(21).pop(), "15 0 0", "dim at 0 %");
@@ -293,11 +296,11 @@ assert.strictEqual(registered["Mapper_Shift"].status, 0xB6, "Shift: CC 3Fh on ch
 assert.strictEqual(registered["Mapper_Shift"].cc, 0x3F);
 midi = [];
 notifyControl("Mapper_Shift", 127);
-assert.strictEqual(leds(37).pop(), "110 18 14", "blink: red");
+assert.strictEqual(leds(37).pop(), "127 0 0", "blink: red");
 runTasks();
 assert.strictEqual(leds(37).pop(), "24 24 28", "blink: back to its state");
 runTasks();
-assert.strictEqual(leds(38).pop(), "110 18 14");
+assert.strictEqual(leds(38).pop(), "127 0 0");
 pressButton(3, 127);
 assert.deepStrictEqual(toMapper.pop(), ["storepreset", 3], "Shift + button 4 saves preset 4");
 pressButton(3, 0);
@@ -315,7 +318,7 @@ function ctlsFor(k) { return toMapper.filter(function (o) { return o[0] === "ctl
 var knob5Moves = ctlsFor(4);
 m.knobcount(16);
 assert.strictEqual(linkedCount(), 16);
-assert.strictEqual(leds(13).pop(), "13 63 127", "colours kept across a relink");
+assert.strictEqual(leds(13).pop(), "1 27 127", "colours kept across a relink");
 moveEncoder(8, 127);
 assert.deepStrictEqual(toMapper[toMapper.length - 1], ["ctl", 8, 100], "16 knobs: encoder 9 = knob 9");
 assert.strictEqual(ctlsFor(4), knob5Moves,
@@ -488,10 +491,56 @@ assert.ok(!registered["Mapper_Ch7_CC31"] && !registered["Mapper_Ch7_CC29"], "Fun
 assert.strictEqual(Object.keys(registered).filter(function (n) { return /^Mapper_Ch7_/.test(n); }).length, 0);
 assert.ok(grabbed["Mapper_Ch16_CC102"] && grabbed["Mapper_Ch16_CC103"], "Track < > also on channel 16");
 assert.ok(!registered["Mapper_Ch16_CC13"], "not the encoders");
-notifyControl("Mapper_Ch16_CC106", 127);
-assert.ok(posts.some(function (t) { return /button CC 106 \(channel 16\), not used/.test(t); }),
-    "CC 104-107 on channel 16 reported (Page?)");
+
+// ---- edit mode: Page Up (CC 104 or 106, channel 1 or 16)
+function flushMidi() { for (var i = 0; i < 20; i++) runTasks(); }
+assert.ok(grabbed["Mapper_Button_CC106"] && grabbed["Mapper_Ch16_CC106"] && grabbed["Mapper_Ch16_CC107"],
+    "Page Up / Down on channels 1 and 16");
+toMapper = []; midi = [];
+notifyControl("Mapper_Ch16_CC106", 127); flushMidi();
+assert.ok(posts.some(function (t) { return /button CC 106 \(channel 16\) = Page Up/.test(t); }));
+assert.ok(said("lcedit 1"), "edit mode on: mapper.js told");
+assert.strictEqual(leds(106).pop(), "127 84 16", "Page Up lit");
 notifyControl("Mapper_Ch16_CC106", 0);
+m.editstate(0, -1, 1, 0, 0, 0, "1-4", "map,", "5-8", "clear"); flushMidi();
+assert.strictEqual(text(0x35, 0), "EDIT " + vm.runInContext("names[0]", sandbox), "screen: EDIT and the knob");
+assert.strictEqual(text(0x35, 1), "1-4 map, 5-8 clear");
+assert.strictEqual(leds(37).pop(), vm.runInContext("colors[0].join(' ')", sandbox), "slot 1 mapped: knob colour");
+assert.strictEqual(leds(38).pop(), "24 24 28", "slot 2 empty: dim");
+assert.strictEqual(leds(41).pop(), "127 0 0", "clear 1: red, something to clear");
+assert.strictEqual(leds(42).pop(), "0 0 0", "clear 2: nothing to clear");
+toMapper = [];
+pressButton(1, 127); pressButton(1, 0);
+assert.deepStrictEqual(toMapper.pop(), ["editmap", 1], "button 2: map slot 2");
+pressButton(4, 127); pressButton(4, 0);
+assert.deepStrictEqual(toMapper.pop(), ["editclear", 0], "button 5: clear slot 1");
+assert.ok(!said("pbtn 1"), "no preset recalled in edit mode");
+m.editstate(0, 1, 1, 0, 0, 0, "Slot", "2:", "click", "in", "Live"); flushMidi();
+midi = [];
+runTasks(); runTasks(); runTasks();
+assert.ok(leds(38).length >= 2, "slot 2 blinks while it waits for a click");
+m.editstate(0, -1, 1, 1, 0, 0, "Slot", "2:", "Cutoff"); flushMidi();
+assert.strictEqual(text(0x35, 1), "Slot 2: Cutoff");
+// Page Down leaves it: presets back
+toMapper = []; midi = [];
+notifyControl("Mapper_Ch16_CC107", 127); flushMidi();
+notifyControl("Mapper_Ch16_CC107", 0);
+assert.ok(said("lcedit 0"));
+assert.strictEqual(leds(106).pop(), "0 0 0");
+assert.strictEqual(text(0x35, 0), "MAPPER", "the screen at rest again");
+pressButton(1, 127); pressButton(1, 0);
+assert.ok(said("pbtn 1"), "presets again");
+// Page Up twice: on, off
+toMapper = [];
+pressCC(104, 127); pressCC(104, 0); pressCC(104, 127); pressCC(104, 0);
+assert.ok(said("lcedit 1") && said("lcedit 0"), "Page Up (CC 104, channel 1) toggles");
+// unlinked in edit mode: mapper.js told
+notifyControl("Mapper_Ch16_CC106", 127); notifyControl("Mapper_Ch16_CC106", 0);
+toMapper = [];
+vm.runInContext("unlink()", sandbox);
+assert.ok(said("lcedit 0"), "edit mode ends with the link");
+shared.owner = 0; m.takeover(30); runTasks();
+assert.ok(linkedNow());
 sent = [];
 notifyControl("Mapper_Ch16_CC102", 127); runTasks();
 assert.ok(posts.some(function (t) { return /button CC 102 \(channel 16\) = Track >/.test(t); }));

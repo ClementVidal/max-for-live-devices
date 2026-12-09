@@ -55,7 +55,9 @@ Text on an `ACCENT` background is `BG` (dark on orange), never white.
 
 When the user gives items their own colour (Mapper's knobs), offer exactly these 16, taken
 from Live's clip palette, in this order. Default: `AAAAAA` (grey). On a
-Launch Control 3 LED, send each channel as `round(v / 255 * 127)`.
+Launch Control 3 LED, decode the screen colour to LED levels: each channel
+`round(127 * (v / 255) ^ 2.2)` (LED light is linear and green is bright: sent as is, `FF3636`
+showed pink). Fixed LED colours (states, below) are LED levels already: no conversion.
 
 `FF3636` red, `F66C03` orange, `FFA529` amber, `FFF034` yellow, `BFFB00` lime, `1AFF2F` green,
 `25FFA8` mint, `5CFFE8` aqua, `8BC5FF` sky, `10A4EE` blue, `5480E4` cobalt, `886CE4` indigo,
@@ -266,3 +268,10 @@ This is the single source of truth for how devices look. When you build or chang
   checked in Live.
 - 2026-12-09, **Mapper**: Pin < / Pin > renamed Pin A / Pin B (the user's choice: a short
   letter reads better than an arrow on a toggle; the hint says which arrow goes to which).
+- 2026-12-09, **Mapper**: knob colours decoded (gamma 2.2) for the Launch Control 3's LEDs:
+  the user saw Live's red as pink there. Shift's red is now pure red (127 0 0).
+- 2026-12-09, **Mapper**: LC3 edit mode (Page Up): Page Up lit orange; bottom buttons 1-4 =
+  slots (knob colour mapped, dim white empty, blinking knob colour while waiting for a click),
+  5-8 = clear (red when there is something to clear, off otherwise); the screen at rest shows
+  `EDIT <knob>` and what to do / what happened. Push banks: knobs 8 a bank, then presets.
+  Not yet checked in Live.
