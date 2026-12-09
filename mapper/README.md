@@ -127,7 +127,9 @@ aussi. Ouvrir le mode ferme les Settings du device (on voit la carte du knob).
 
 ### Settings (⚙)
 
-Remplacent les knobs et la carte ; le même bouton revient aux knobs.
+Remplacent les knobs et la carte ; le même bouton revient aux knobs. À droite, une **page
+d'aide** récapitule chaque commande du LC3 (texte dans `build.py`, liste `HELP` : à tenir à jour
+avec `launchcontrol.js`).
 - **Pin A** / **Pin B** : épingle ce Mapper (voir plus haut). L'activer ici l'enlève à
   l'autre Mapper. Un Mapper peut avoir les deux.
 - **Sticky** : voir plus haut. Le même pour tous les Mapper du Set.

@@ -81,7 +81,27 @@ SETTINGS = {
     "set_pin_hint": [10, 50, 250, 12],      # right under its toggles, far from the next one
     "set_sticky": [10, 82, 110, 18],
     "set_sticky_hint": [10, 102, 250, 12],
+    # help card, right of the Settings card: what each LC3 control does
+    "help_card": [276, 6, 330, 156],
+    "help_title": [286, 12, 310, 14],
 }
+# help rows: the control (TEXT) and what it does (DIM), one row every 13 px
+HELP = [
+    ("Encoders", "Drive the knobs. Touch: edit that knob"),
+    ("Buttons 1-8", "Recall presets 1-8"),
+    ("Shift + 1-8", "Store the knobs in that preset"),
+    ("Track < >", "Go to the Pin A / Pin B Mapper"),
+    ("Shift + Track < >", "Previous / next Mapper of the Set"),
+    ("Page Up", "Lock: stay on this Mapper (green)"),
+    ("Shift + Page Up", "Show this Mapper in Live"),
+    ("Page Down", "Edit mode (orange). Touch a knob, then"),
+    ("", "1-4 map a slot (click in Live), 5-8 clear"),
+    ("Select a track", "Its Mapper takes the LC3 (or Sticky)"),
+]
+HELP_Y, HELP_PITCH = 30, 13
+for _i in range(len(HELP)):
+    SETTINGS[f"help_key_{_i}"] = [286, HELP_Y + _i * HELP_PITCH, 98, 12]
+    SETTINGS[f"help_text_{_i}"] = [384, HELP_Y + _i * HELP_PITCH, 216, 12]
 
 
 def grid_cols(n):
@@ -261,12 +281,14 @@ panel([0, 0, 1400, 172], BG)
 panel([0, 0, 100, 172], SIDE)
 panel(None, CARD, varname="editor_card", rounded=6.0)
 panel(None, CARD, varname="settings_card", rounded=6.0, hidden=1)
+panel(None, CARD, varname="help_card", rounded=6.0, hidden=1)
 
 # ---------------------------------------------------------------- sidebar: title, knob count, presets
 label([10, 8, 64, 18], "MAPPER", style=None, textcolor=ACCENT, fontname=FONT_BOLD, fontsize=12.0)
 gear = ui("live.text", [76, 8, 18, 18], varname="gear", style="icon",
           raw=dict(mode=1, text="\u2699", texton="\u2699",
-                   annotation="Settings: the Launch Control 3's options (Pin A, Pin B, Sticky). "
+                   annotation="Settings: the Launch Control 3's options (Pin A, Pin B, Sticky) and what each of its "
+                              "controls does. "
                               "Click again to go back to the knobs."))
 gear.parameter("Settings")
 hide_param(gear)
@@ -417,6 +439,11 @@ for i, (var, text, msg, pname, note) in enumerate(SETTING_TOGGLES):
     to_mapper(t, msg, 20 + i * 110, 1000)
 label(None, "Shortcuts: Track < goes to Pin A, Track > to Pin B.", varname="set_pin_hint",
       style="slot_text", hidden=1)
+label(None, "LAUNCH CONTROL 3: WHAT EACH CONTROL DOES", varname="help_title", style=None,
+      textcolor=ACCENT, fontname=FONT_BOLD, fontsize=9.0, hidden=1)
+for i, (key, text) in enumerate(HELP):
+    label(None, key, varname=f"help_key_{i}", style="slot_text", textcolor=TEXT, hidden=1)
+    label(None, text, varname=f"help_text_{i}", style="slot_text", hidden=1)
 label(None, "A track without a Mapper keeps the LC3 where it is.", varname="set_sticky_hint",
       style="slot_text", hidden=1)
 

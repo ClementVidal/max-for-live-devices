@@ -100,8 +100,8 @@ All numbers are presentation pixels. Live's device height is fixed: keep everyth
 - **Settings view**: a gear (component "Icon button") right of the device title opens it. The
   main area then shows only a Settings card in the card style (`settings_card`, at x 108, the
   grid's place, width 270, y 6..162): the knobs, the editor card and its palette are hidden
-  from JS, and the device is narrowed to it (108 + 270 + 6 = 384). The gear again brings the
-  knobs back. Inside the card: title at (10, 12) in `ACCENT` bold 9 pt (`LAUNCH CONTROL 3`),
+  from JS. A **help card** sits right of it (x 276 in the main area, 330 wide, same y): the
+  device takes both (108 + 270 + 6 + 330 + 6 = 720). The gear again brings the knobs back. Inside the card: title at (10, 12) in `ACCENT` bold 9 pt (`LAUNCH CONTROL 3`),
   then a setting every 52 px: a toggle 110 × 18 at x 10 (y 30, 82) and its one-line hint
   12 px high right under it (`slot_text`, `DIM`, at y + 20). Keep the hint much closer to its
   own toggle than to the next one (2 px under it, 20 px before the next): with even gaps the
@@ -172,6 +172,13 @@ Map) closes it and shows the card's controls again. The item's colour then repla
 18 × 18. The gear sits right of the device title (title shortened to 64 px), at (76, 8).
 Not a Live parameter users see (`parameter_invisible 2`). Check the glyph in Live: Ableton
 Sans may lack it (then Max falls back on another font).
+
+**Help card (beside the Settings card)**: what each hardware control does, so the user never
+has to leave Live to look it up. Card style, title at (10, 12) in `ACCENT` bold 9 pt caps,
+then one row every 13 px from y 30: the control at x 10 (98 wide, `slot_text` in `TEXT`, e.g.
+`Shift + Track < >`) and what it does at x 108 (216 wide, `slot_text` in `DIM`), one short
+line each (a second line: an empty control cell). Up to 10 rows. Static text, from a list in
+`build.py` (`HELP`); keep it in step with the controller code.
 
 **Setting toggle (`live.text` mode 1, in the Settings card)**: the Button / toggle style,
 110 × 18, with a one-line hint under it in `slot_text`. Two toggles of one setting (e.g.
@@ -318,3 +325,5 @@ This is the single source of truth for how devices look. When you build or chang
   cycles through the Mappers. The status line (bottom left) reads `LC3: locked` instead of
   `LC3: linked` while the Lock holds the LC3: a state shown on the controller is also shown
   in the device.
+- 2026-12-09, **Mapper**: help card in the Settings view (component "Help card"): every LC3
+  control and what it does; the Settings view widens the device to 720.

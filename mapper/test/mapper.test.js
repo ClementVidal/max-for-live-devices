@@ -395,10 +395,11 @@ assert.deepStrictEqual(lc3.filter(function (o) { return o[0] === "settings"; }).
     "the saved settings go to launchcontrol.js");
 m.colorpop();
 m.gear(1);
-assert.strictEqual(widths[widths.length - 1], 384, "narrowed to the Settings card");
+assert.strictEqual(widths[widths.length - 1], 108 + 270 + 6 + 330 + 6, "the Settings card and the help card");
 ["knob_0", "sel_0", "bar_0", "hit_0", "editor_card", "edit_title", "color_btn", "slot_min_0", "knob_name", "color_0"]
     .forEach(function (n) { assert.strictEqual(uiState[n + ".hidden"], 1, n + " hidden in the Settings"); });
-["settings_card", "set_title", "set_pin0", "set_pin1", "set_pin_hint", "set_sticky", "set_sticky_hint"]
+["settings_card", "set_title", "set_pin0", "set_pin1", "set_pin_hint", "set_sticky", "set_sticky_hint",
+ "help_card", "help_title", "help_key_0", "help_text_0", "help_text_9"]
     .forEach(function (n) { assert.strictEqual(uiState[n + ".hidden"], 0, n + " shown"); });
 lc3 = []; notified = 0;
 m.pin(0, 1);

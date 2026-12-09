@@ -122,14 +122,31 @@ var LAYOUT = {
         set_pin1: [126, 30, 110, 18],
         set_pin_hint: [10, 50, 250, 12],      // right under its toggles, far from the next one
         set_sticky: [10, 82, 110, 18],
-        set_sticky_hint: [10, 102, 250, 12]
+        set_sticky_hint: [10, 102, 250, 12],
+        // help card, right of the Settings card: what each LC3 control does (build.py HELP)
+        help_card: [276, 6, 330, 156],
+        help_title: [286, 12, 310, 14],
+        help_key_0: [286, 30, 98, 12], help_text_0: [384, 30, 216, 12],
+        help_key_1: [286, 43, 98, 12], help_text_1: [384, 43, 216, 12],
+        help_key_2: [286, 56, 98, 12], help_text_2: [384, 56, 216, 12],
+        help_key_3: [286, 69, 98, 12], help_text_3: [384, 69, 216, 12],
+        help_key_4: [286, 82, 98, 12], help_text_4: [384, 82, 216, 12],
+        help_key_5: [286, 95, 98, 12], help_text_5: [384, 95, 216, 12],
+        help_key_6: [286, 108, 98, 12], help_text_6: [384, 108, 216, 12],
+        help_key_7: [286, 121, 98, 12], help_text_7: [384, 121, 216, 12],
+        help_key_8: [286, 134, 98, 12], help_text_8: [384, 134, 216, 12],
+        help_key_9: [286, 147, 98, 12], help_text_9: [384, 147, 216, 12]
     }
 };
 
 function gridCols(n) { return Math.max(1, n / 2); }   // always 2 rows
 function cardX(n) { return LAYOUT.gridX + gridCols(n) * LAYOUT.cellW + LAYOUT.cardGap; }
 function deviceWidth(n) { return cardX(n) + LAYOUT.cardW + LAYOUT.margin; }
-function settingsWidth() { return LAYOUT.gridX + LAYOUT.cardW + LAYOUT.margin; }
+// the Settings card and the help card beside it
+function settingsWidth() {
+    var h = LAYOUT.settings.help_card;
+    return LAYOUT.gridX + h[0] + h[2] + LAYOUT.margin;
+}
 
 // Presentation rects of every object that moves, for n knobs: {varname: [x, y, w, h]}
 function layoutFor(n) {
