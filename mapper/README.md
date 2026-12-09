@@ -2,143 +2,211 @@
 
 Device Max for Live (Audio Effect) : jusqu'à **16 knobs**, chacun mappable sur **jusqu'à 4
 paramètres de Live** (n'importe quel paramètre de device, macro de rack, volume, pan, send…),
-avec une plage min/max par cible, et **8 presets** de valeurs de knobs.
+avec une plage min/max par cible, et **8 presets** de valeurs de knobs. Pilotable depuis un
+**Novation Launch Control 3** (encodeurs, écran, LEDs, mapping sans souris ou presque) et
+rangé en banks pour **Push**.
 
 Le son traverse le device sans modification : on peut le poser sur n'importe quelle piste.
-
-Thème sombre. Les knobs sont sur deux rangées, et la largeur du device s'adapte au nombre de
-knobs affichés : pas d'espace vide.
+Thème sombre ; la largeur du device suit le nombre de knobs.
 
 **Un seul fichier** : `Mapper.amxd` contient tout (le code JS y est embarqué). Le glisser
 dans Live suffit.
 
-## Utilisation
+Cible : Live 12.4, Max 9.1.4, macOS.
+
+## Utilisation dans Live
 
 En survolant n'importe quel contrôle, l'Info View de Live (en bas à gauche) explique son rôle.
 
 **Colonne de gauche**
+- **⚙** (à droite de `MAPPER`) : les réglages du Launch Control 3 (voir plus bas).
 - **KNOBS 2 / 4 / 8 / 16** : nombre de knobs affichés ; le device se redimensionne. Les knobs
   masqués libèrent leurs cibles mais gardent leur mapping, qui revient si on les réaffiche.
 - **1 … 8** : presets. Un appui rappelle les valeurs des 16 knobs enregistrées dans ce preset
   (les cibles suivent). Le preset courant est orange, les presets vides sont grisés.
-  Chaque bouton est un paramètre Live (`Preset 1` … `Preset 8`) : en mode MIDI Map, on mappe
-  chacun sur un pad ou un bouton du contrôleur pour rappeler le preset d'un appui.
+  Chaque bouton est un paramètre Live (`Preset 1` … `Preset 8`) : on peut le mapper en MIDI.
 - **Store** : l'activer puis appuyer sur un preset pour y enregistrer les valeurs actuelles.
+- **LC3:** l'état du Launch Control 3 : `linked`, `idle`, ou `set MaxForLive` s'il manque le
+  réglage de surface.
 
 **Knobs**
 - Chaque knob (`Knob 1` … `Knob 16` dans Live) s'automatise ou se mappe en MIDI comme
   n'importe quel paramètre.
-- **Le nom** sous un knob : un clic le sélectionne (surligné en orange) et affiche son nom et ses
-  cibles dans le panneau de droite. Un nom grisé = un knob qui ne pilote rien.
+- **Le nom** sous un knob (ou la barre de couleur au-dessus) : un clic le sélectionne
+  (surligné en orange) et affiche ses cibles dans le panneau de droite. Un nom grisé = un knob
+  qui ne pilote rien.
 
 **Panneau de droite (knob sélectionné)**
-- **Le champ de nom** : taper un nouveau nom puis Entrée. Il s'affiche sous le knob (24
-  caractères max). Un nom vide remet `Knob N`. Le nom est sauvé avec le Set ; le paramètre
-  Live garde son nom `Knob N` (Live ne permet pas de renommer un paramètre à la volée).
-- **Le bouton de couleur** à droite de `KNOB n` : il montre la couleur du knob (gris par
-  défaut). Un clic affiche, à la place des emplacements de la carte, les 16 couleurs (palette des
-  clips de Live, 2 rangées de 8) ; un clic sur une couleur l'attribue au knob et ré-affiche les
-  emplacements. La couleur colore l'arc du
-  knob, la barre sous le knob (comme sur Push ; un clic dessus édite le knob, comme son
-  nom), le titre, et la LED de son encodeur sur le
-  Launch Control 3. Sauvée avec le Set.
+- **Le champ de nom** : taper un nouveau nom puis Entrée (24 caractères max) ; vide remet
+  `Knob N`. Le paramètre Live garde son nom `Knob N` (Live ne renomme pas un paramètre).
+- **Le bouton de couleur** à droite de `KNOB n` : ouvre les 16 couleurs (palette des clips de
+  Live) à la place des emplacements. La couleur colore l'arc du knob, sa barre, le titre, et la
+  LED de son encodeur sur le LC3.
 - **Map** : l'activer, puis cliquer un paramètre dans Live. La ligne affiche
   `Device › Paramètre` (ou `Piste › Send A` pour le mixer). `—` = emplacement libre.
 - **Min / Max** : valeur de la cible quand le knob est à 0 % / 100 %. Min > Max inverse le sens.
 - **×** : supprime la cible, le paramètre redevient normal.
 - Min, Max et × sont grisés tant que l'emplacement est vide.
 
-**Launch Control 3 (Novation, pas le XL)**
-
-Quand la piste sélectionnée contient ce Mapper, les encodeurs du LC3 pilotent ses knobs et
-l'écran du LC3 affiche, pour le knob tourné, son nom et sa valeur. Les knobs sont à la même place que
-sur le device (2 rangées) : avec 16 knobs, les 16 encodeurs ; avec 8, les 4 de gauche de chaque
-rangée. Quand on sélectionne une autre piste, le LC3 est relâché et revient en mode normal
-(standalone) après 1,5 s si aucun autre Mapper ne le prend. La ligne `LC3:` en bas à gauche indique l'état (`linked`, `idle`, ou
-`set MaxForLive` si le réglage ci-dessous manque).
-
-Réglage, une fois, dans Live > Settings > Link, Tempo & MIDI :
-- **Control Surface** : `MaxForLive` dans un emplacement libre ; **Input** et **Output** : le port
-  **DAW** du Launch Control 3 (pas le port MIDI principal).
-- **Aucun emplacement ne doit utiliser le script Novation `Launch Control 3`** (Control Surface
-  sur `None`, pas seulement ses ports ; relancer Live si besoin). Sinon il reçoit les boutons
-  (ils font mute / solo des pistes) et redessine ses couleurs.
-- Dans la section MIDI Ports, rien d'autre à activer pour ce port.
-
-Le script Novation n'est pas utilisé : Mapper déclare lui-même les 16 encodeurs (CC 13-28,
-canal 16) auprès de la surface MaxForLive, met le LC3 en mode DAW, et écrit l'écran en SysEx
-(guide de programmation Novation v1.1). Il choisit aussi le mode de surface **DAW Control** (le LC3 garde son
-dernier mode : en DAW Mixer ou en mode Custom, seul l'écran répond). S'il y a plusieurs Mapper sur la piste, le premier prend
-le contrôleur. Pendant le lien :
-- chaque encodeur utilisé prend la couleur de son knob, faible à 0 %, pleine à 100 % : on lit
-  la valeur des knobs d'un coup d'œil ;
-- **toucher** un encodeur (sans le tourner) affiche son écran et sélectionne son knob dans la
-  carte du device ;
-- l'**écran au repos** affiche `MAPPER`, et en dessous, en grand, le nom de la piste.
-- les boutons **Track < >** passent le LC3 au Mapper précédent / suivant du Set (dans l'ordre
-  des pistes, puis des retours et du master), sans changer la piste sélectionnée dans Live.
-  Leurs LEDs sont bleu clair, faibles quand il y a un autre Mapper, fortes à l'appui ; Shift
-  maintenu, fortes du côté où un Mapper épinglé (Pin A / Pin B) attend. Sélectionner une piste dans Live rend
-  le LC3 au Mapper de cette piste (ou le relâche s'il n'y en a pas). Les numéros de CC de ces
-  boutons ne sont pas dans le guide Novation : ceux utilisés (102 / 103, canaux 1 et
-  16) sont à vérifier ; la fenêtre Max indique chaque appui reçu.
-- **Shift + Track <** passe le LC3 au Mapper **Pin A**, **Shift + Track >** au Mapper
-  **Pin B** (rien s'il y est déjà, ou si aucun Mapper n'a ce pin). Le bouton Function n'est
-  pas utilisé : le LC3 s'en sert lui-même (Mode + Function change de mode).
-
-**Settings (⚙ à droite de `MAPPER`)** : remplace les knobs et la carte par les réglages ; le
-même bouton revient aux knobs.
-- **Pin A** / **Pin B** : le Mapper où Shift + Track < (Pin A) / Shift + Track > (Pin B)
-  amène le LC3. Un seul de chaque par Set : l'activer ici le désactive sur l'autre. Un
-  Mapper peut avoir les deux.
-- **Sticky** : activé, sélectionner une piste sans Mapper laisse le LC3 sur le dernier Mapper ;
-  désactivé, le LC3 est relâché. Réglage du LC3 : le même pour tous les Mapper du Set.
-- Tout est sauvé avec le Set. À l'ouverture d'un Set, si la piste sélectionnée n'a pas de
-  Mapper, le LC3 va au Mapper Pin A, sinon Pin B, sinon au premier Mapper du Set.
-
-Les 8 boutons sous les encodeurs rappellent les presets 1 à 8 (avec Store activé, ils
-enregistrent). Leur LED suit le device : orange = preset courant, gris = preset enregistré,
-éteint = vide. **Shift maintenu** : les boutons clignotent en rouge, et un bouton enregistre
-les knobs dans son preset.
-
-**Mode édition (Page Up)** : mapper depuis le LC3.
-- **Page Up** entre en mode édition (son LED, orange faible en temps normal, devient orange
-  vif ; l'écran affiche `EDIT` et le knob édité). **Page Up** à nouveau ou **Page Down** en sort ; changer de Mapper aussi.
-- **Toucher un encodeur** choisit le knob à éditer.
-- **Boutons 1 à 4** : mapper le slot 1 à 4 du knob. Le bouton clignote dans la couleur du
-  knob : cliquer alors le paramètre dans Live. L'écran affiche le paramètre mappé, ou le
-  refus (`Already on Knob N`…). Réappuyer annule.
-- **Boutons 5 à 8** : effacer le slot 1 à 4 (rouges quand il y a quelque chose à effacer).
-- Couleurs des boutons 1 à 4 : couleur du knob à pleine intensité (blanc pour le gris par
-  défaut) = slot mappé, à peine allumé = vide.
-- Les encodeurs continuent de piloter leurs cibles, pour vérifier un mapping tout de suite.
-- Les numéros de CC de Page ne sont pas dans le guide Novation : CC 104 / 106 pour Up,
-  105 / 107 pour Down (canaux 1 et 16) ; la fenêtre Max indique lequel est reçu.
-
-**Couleurs des LEDs** : les couleurs de knob (celles de Live, pour l'écran) sont converties
-pour les LEDs (gamma 2,2) : un rouge s'affiche rouge, plus rose.
-
-**Push** : les paramètres sont rangés en banks de 8 : `Knobs 1-8`, `Knobs 9-16` (selon le
-nombre de knobs), puis `Presets`. On passe d'une bank à l'autre avec les boutons de page du
-Push. Sans banks, le Push les prenait par ordre alphabétique (Knob 1, Knob 10…).
-
-Comportements :
+**Comportements**
 - Une cible mappée est « prise » (grisée dans Live) et suit le knob, sans créer d'étapes
   d'annulation (`live.remote~`).
 - Un même paramètre ne peut être mappé qu'une fois (`Already on Knob N`). Les paramètres du
   Mapper lui-même et les clics sur autre chose qu'un paramètre sont refusés ; Map reste alors
   actif pour cliquer à nouveau.
-- Mappings, plages, noms et presets sont sauvés avec le Set et dans les presets du device. Les
-  cibles sont retrouvées par leur chemin Live, mis à jour quand on déplace pistes ou devices.
-  Une cible supprimée disparaît de la liste.
-- Rappeler un preset bouge les knobs : comme dans tout Live, si un knob a de l'automation,
-  elle est alors suspendue (bouton « Re-Enable Automation »).
+- Mappings, plages, noms, couleurs, presets et réglages sont sauvés avec le Set et dans les
+  presets du device. Les cibles sont retrouvées par leur chemin Live, mis à jour quand on
+  déplace pistes ou devices. Une cible supprimée disparaît de la liste.
+- Rappeler un preset bouge les knobs : si un knob a de l'automation, elle est suspendue
+  (bouton « Re-Enable Automation »), comme partout dans Live.
 
-## Fichiers
+## Launch Control 3 (Novation, pas le XL)
 
-- `Mapper.amxd` : le device, généré. Ne pas l'éditer à la main.
-- `build.py` : génère le device avec MaxPyLang (`../.venv/bin/python build.py`) et y embarque
-  `mapper.js`.
-- `mapper.js` : toute la logique (mapping, plages, presets, sauvegarde).
-- `launchcontrol.js` : le lien avec le Launch Control 3 (embarqué aussi).
-- `test/*.test.js` : tests de la logique hors Max (`node test/mapper.test.js`, `node test/launchcontrol.test.js`).
+### Réglage, une fois
+
+Live > Settings > Link, Tempo & MIDI :
+- **Control Surface** : `MaxForLive` dans un emplacement libre ; **Input** et **Output** : le
+  port **DAW** du Launch Control 3 (pas le port MIDI principal).
+- **Aucun emplacement ne doit utiliser le script Novation `Launch Control 3`** (Control
+  Surface sur `None`, pas seulement ses ports ; relancer Live si besoin). Sinon il reçoit les
+  boutons (mute / solo des pistes) et redessine ses couleurs.
+
+### Quel Mapper a le LC3
+
+- Le Mapper de la **piste sélectionnée** (le premier, s'il y en a plusieurs sur la piste).
+- **Track < >** : le Mapper précédent / suivant du Set (ordre des pistes, puis retours,
+  master), sans changer la piste sélectionnée.
+- **Shift + Track <** : le Mapper **Pin A** ; **Shift + Track >** : le Mapper **Pin B**.
+- Sélectionner une piste dans Live rend le LC3 au Mapper de cette piste. Sans Mapper sur la
+  piste : le LC3 est relâché (revient en mode normal après 1,5 s si personne ne le prend), sauf
+  avec **Sticky**, où il reste sur le dernier Mapper.
+- À l'ouverture d'un Set, si la piste sélectionnée n'a pas de Mapper : Pin A, sinon Pin B,
+  sinon le premier Mapper du Set.
+
+### Sur le LC3
+
+- **Encodeurs** : à la même place que les knobs du device (2 rangées : avec 8 knobs, les 4 de
+  gauche de chaque rangée). Leur LED a la couleur du knob, faible à 0 %, pleine à 100 %.
+- **Toucher** un encodeur : affiche son écran (nom, valeur) et sélectionne son knob.
+- **Écran au repos** : `MAPPER` et, en grand, le nom de la piste.
+- **8 boutons du bas** : rappellent les presets 1 à 8 (orange = courant, gris = enregistré,
+  éteint = vide ; avec Store activé, ils enregistrent). **Shift maintenu** : ils clignotent en
+  rouge, et un bouton enregistre les knobs dans son preset.
+- **Track < >** : bleu clair faible quand il y a un autre Mapper, vif à l'appui ; Shift
+  maintenu, vif du côté d'un Mapper épinglé.
+- **Page Up** : orange faible, vif en mode édition.
+- **Mode** et **Function** ne sont pas utilisés : le LC3 s'en sert lui-même (Mode + Function
+  change son mode, ce qui casse le lien).
+
+### Mode édition (Page Up) : mapper depuis le LC3
+
+1. **Page Up** : l'écran affiche `EDIT` et le knob édité.
+2. **Toucher un encodeur** choisit le knob.
+3. **Boutons 1 à 4** : mapper le slot 1 à 4. Le bouton clignote dans la couleur du knob :
+   cliquer le paramètre dans Live. L'écran affiche le paramètre mappé ou le refus. Réappuyer
+   annule.
+4. **Boutons 5 à 8** : effacer le slot 1 à 4 (rouges quand il y a quelque chose à effacer).
+
+Boutons 1 à 4 : couleur du knob à pleine intensité (blanc pour le gris) = mappé, à peine
+allumé = vide. Les encodeurs pilotent toujours leurs cibles. Shift + bouton enregistre
+toujours un preset. **Page Up** à nouveau ou **Page Down** sort du mode ; changer de Mapper
+aussi. Ouvrir le mode ferme les Settings du device (on voit la carte du knob).
+
+### Settings (⚙)
+
+Remplacent les knobs et la carte ; le même bouton revient aux knobs.
+- **Pin A** / **Pin B** : le Mapper où Shift + Track < / > amène le LC3. Un seul de chaque
+  par Set : l'activer ici l'enlève à l'autre. Un Mapper peut avoir les deux.
+- **Sticky** : voir plus haut. Réglage du LC3 : le même pour tous les Mapper du Set.
+
+## Push
+
+Les paramètres sont rangés en banks de 8 : `Knobs` (ou `Knobs 1-8` et `Knobs 9-16` avec 16
+knobs), puis `Presets`. On passe d'une bank à l'autre avec les boutons de page du Push. Sans
+banks, Push les prenait par ordre alphabétique (Knob 1, Knob 10 … : les knobs 2 à 9 étaient
+inaccessibles).
+
+## Développement
+
+### Fichiers
+
+- `Mapper.amxd` : le device, **généré**. Ne pas l'éditer à la main ; le committer avec les
+  sources.
+- `build.py` : génère le device avec MaxPyLang et y embarque les deux JS en `[v8 @embed 1]`.
+  `.venv/bin/python mapper/build.py` depuis la racine du repo.
+- `mapper.js` : le device (knobs, cibles, plages, presets, sauvegarde, mise en page, banks Push).
+- `launchcontrol.js` : le Launch Control 3.
+- `test/*.test.js` : tests hors Max, avec un faux `LiveAPI` :
+  `node mapper/test/mapper.test.js` et `node mapper/test/launchcontrol.test.js`.
+  `mapper.test.js` vérifie aussi que la mise en page de `mapper.js` (`LAYOUT`) correspond au
+  device construit : changer l'une sans l'autre fait échouer le test.
+- UI : suivre `.claude/skills/m4l-design-system/SKILL.md` (et y consigner tout changement).
+
+JS en ES5 (le moteur v8 de Max l'accepte, et les tests le font tourner tel quel).
+
+### Architecture
+
+```
+live.dial ×16, boutons, Map, Min/Max… ──prepend──> mapper.js ──outlet 0/1──> live.remote~ ×64
+live.map (clic dans Live) ──deferlow──> mapper.js ──outlet 2──> live.map (écoute on/off)
+                                        mapper.js ──outlet 3──> live.thisdevice (largeur)
+                                        mapper.js <──outlet 5 / "banks count"──> live.banks
+                                        mapper.js ──outlet 4──> launchcontrol.js
+launchcontrol.js ──deferlow──> mapper.js
+receive mapper_lc3_handover ──> launchcontrol.js        (passage du LC3 d'un Mapper à l'autre)
+pattr mapstate @bindto mapper                            (sauvegarde : getvalueof / setvalueof)
+```
+
+**mapper.js → launchcontrol.js** : `knobcount n`, `knobname k nom`, `knobvalue k 0..100`,
+`knobcolor k r g b` (0-127), `presetstate p 0|1|2`, `settings pinA pinB sticky`, `pin i v`,
+`sticky v`, `editstate k slotEnAttente m0 m1 m2 m3 texte`.
+
+**launchcontrol.js → mapper.js** : `ctl k v` (encodeur), `sel k` (toucher), `pbtn p`,
+`storepreset p`, `lcedit 0|1`, `editmap s`, `editclear s`, `setpin i v`, `setsticky v`
+(réglage changé par un autre Mapper).
+
+**Sauvegarde** (JSON dans le pattr) : `t` = `[k, s, chemin, lo, hi]` par cible, `p` = presets,
+`n` = noms, `c` = preset courant, `col` = couleurs (index de palette), `pin` = `[A, B]`,
+`st` = Sticky. Les anciens Sets (`m` = Main Mapper) se chargent en Pin A. Un état illisible
+est ignoré ; les entrées hors limites sont sautées.
+
+**État partagé entre les Mapper** : `new Global("mapper_launchcontrol3")`. Clés :
+`mappers` (ids, dans l'ordre du Set), `owner` (le Mapper qui a le LC3), `daw` (mode DAW
+allumé), `handAt` / `handTo` (passage en cours), `busyUntil` / `busyBy` (MIDI d'un Mapper
+pas encore parti), `grabbed` (contrôles pris), `regrab`, `pin0` / `pin1` / `sticky`,
+`pageUp` (le CC de Page Up appris au premier appui).
+
+### Pièges connus (trouvés dans Live, à ne pas défaire)
+
+- **Ne jamais déclarer de contrôle sur CC 1Eh canal 7** (mode de surface) : la surface renvoie
+  la dernière valeur d'un contrôle quand on prend / relâche des contrôles, et le LC3 sautait
+  dans un mode Custom.
+- **Contrôles pris une fois pour toutes** (`grabbed` partagé) : chaque prise / relâche
+  reconstruit la table MIDI de Live, qui renvoyait des valeurs au LC3. Ils ne sont relâchés
+  qu'au retour en standalone.
+- **Pas de DAW off au passage à un autre Mapper** : chaque Mapper a sa propre file MIDI, le DAW
+  off de l'un passait après le DAW on de l'autre. `dawCheck` remet le LC3 en standalone après
+  1,5 s si personne ne l'a pris.
+- **Rien ne change Live depuis une notification** (observers LiveAPI) : le travail passe par
+  des `Task`, enveloppées dans `safe()` qui écrit l'erreur dans la fenêtre Max.
+- **MIDI vers le LC3 par petits paquets** (`pump`) : envoyé d'un bloc, le LC3 en perdait.
+- **Déclarer beaucoup de contrôles d'un coup** (240, pour chercher des numéros) a cassé le
+  lien : seuls les contrôles utilisés sont déclarés.
+- **Couleurs LED** : couleurs d'écran décodées en gamma 2,2 (`ledLevel`), sinon le rouge de
+  Live sortait rose. Les couleurs fixes (Page, Track, presets) sont déjà des niveaux LED.
+- **Banks Push** : `live.banks` les sauve avec le device ; `mapper.js` efface et recrée tout
+  à chaque init (sinon `new` les dupliquerait).
+
+### Numéros non documentés par Novation
+
+Le guide de programmation (v1.1) donne les encodeurs (CC 13-28, canal 16), les 8 boutons
+(CC 37-44, canal 1), Shift (CC 3Fh, canal 7) et le SysEx (écran, LEDs). Le reste vient des
+autres contrôleurs Novation en mode DAW, déclaré sur les canaux 1 et 16 :
+- **Track < >** : CC 103 / 102, confirmés dans Live.
+- **Page Up / Down** : CC 104 ou 106 / 105 ou 107. Page Up marche ; le numéro exact n'est pas
+  encore relevé. La fenêtre Max l'affiche à chaque appui (`button CC … = Page Up`) : le mettre
+  alors seul dans `PAGE_UP_CCS` / `PAGE_DOWN_CCS`.
+
+### Pas encore vérifié dans Live
+
+- Le rendu exact des couleurs LED choisies (Page, Track, slots du mode édition).

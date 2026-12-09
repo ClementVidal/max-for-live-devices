@@ -1,9 +1,13 @@
-"""Build "Mapper.amxd": up to 16 knobs, each mapped to up to 4 Live parameters, 8 presets.
+"""Build "Mapper.amxd": up to 16 knobs, each mapped to up to 4 Live parameters, 8 presets,
+driven from a Novation Launch Control 3 and banked for Push.
 
-Run from anywhere:  ../.venv/bin/python build.py
-The logic lives in mapper.js, embedded in the device at the end of this script. mapper.js
-also moves objects when the knob count changes: the layout numbers below must match its
-LAYOUT (test/mapper.test.js checks it against the built device).
+Run from the repo root:  .venv/bin/python mapper/build.py
+The logic lives in two js files, embedded in the device at the end of this script:
+- mapper.js: knobs, targets, presets, layout, Push banks. It also moves objects when the
+  knob count changes: the layout numbers below must match its LAYOUT (test/mapper.test.js
+  checks it against the built device).
+- launchcontrol.js: the Launch Control 3 (through Live's MaxForLive control surface).
+See README.md for how the pieces talk to each other.
 """
 import os
 from pathlib import Path
@@ -296,8 +300,9 @@ hide_param(store)
 to_mapper(store, "store", 900, 120)
 
 label([10, 152, 84, 12], "LC3: idle", varname="lc3_status", style="slot_text",
-      annotation="Launch Control 3: linked while this track is selected. Needs the MaxForLive "
-                 "control surface on the LC3's DAW port (Live Settings > Link, Tempo & MIDI).")
+      annotation="Launch Control 3: linked while this track is selected (or brought here with "
+                 "Track < > / Shift + Track < >). Needs the MaxForLive control surface on the LC3's "
+                 "DAW port (Live Settings > Link, Tempo & MIDI).")
 
 # ---------------------------------------------------------------- knobs
 for k in range(MAX_KNOBS):

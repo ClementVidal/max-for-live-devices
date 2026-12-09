@@ -427,7 +427,6 @@ function refreshPresets() {
     }
 }
 
-
 function refreshSettings() {
     uiSet("set_pin0", pins[0] ? 1 : 0);
     uiSet("set_pin1", pins[1] ? 1 : 0);
@@ -558,7 +557,6 @@ function stickymode(v) {
     notifyclients();
 }
 
-
 function setpin(i, v) {
     i = Number(i);
     if ((i !== 0 && i !== 1) || pins[i] === !!Number(v)) return;
@@ -573,9 +571,6 @@ function setsticky(v) {
     refreshSettings();
     notifyclients();
 }
-
-
-
 
 function sel(k) {
     if (k < 0 || k >= knobCount) return;
@@ -631,6 +626,10 @@ function sendEditState(msg) {
 function lcedit(v) {
     lcEditing = !!v;
     if (!lcEditing) { setListening(-1); refreshEditor(); return; }
+    if (settingsOpen) {           // the editor card is what edit mode shows in the device
+        uiSet("gear", 0);
+        gear(0);
+    }
     closePop();
     sendEditState();
 }
@@ -822,10 +821,14 @@ function applyAllIdsReleased() {
     for (var r = 0; r < MAX_KNOBS * SLOTS; r++) outlet(1, r, "id", 0);
 }
 
+// A saved range value: a number in 0..1, or the default
+function unit(v, def) { return typeof v === "number" && v === v ? Math.max(0, Math.min(1, v)) : def; }
+
 function applyState(str) {
     var data;
-    try { data = JSON.parse(str); } catch (e) { post("Mapper: bad saved state\n"); return; }
-    if (data && data.t === undefined) data = { t: data, p: [] };  // format before presets
+    try { data = JSON.parse(str); } catch (e) { data = null; }
+    if (!data || typeof data !== "object") { post("Mapper: bad saved state\n"); return; }
+    if (data.t === undefined) data = { t: data, p: [] };          // format before presets (a list)
     for (var p = 0; p < PRESETS; p++) presets[p] = (data.p && data.p[p]) ? data.p[p] : null;
     for (var k = 0; k < MAX_KNOBS; k++) names[k] = (data.n && data.n[k]) ? String(data.n[k]) : "";
     currentPreset = (typeof data.c === "number" && data.c < PRESETS) ? data.c : -1;
@@ -842,9 +845,9 @@ function applyState(str) {
         for (var s = 0; s < SLOTS; s++) targets[k][s] = emptySlot();
     for (var i = 0; i < data.length; i++) {
         var e = data[i];
-        if (e[0] >= MAX_KNOBS || e[1] >= SLOTS) continue;
+        if (!e || !(e[0] >= 0 && e[0] < MAX_KNOBS) || !(e[1] >= 0 && e[1] < SLOTS)) continue;
         var t = targets[e[0]][e[1]];
-        t.lo = e[3]; t.hi = e[4];
+        t.lo = unit(e[3], 0); t.hi = unit(e[4], 1);
         if (!e[2]) continue;
         var api = new LiveAPI(e[2]);
         if (!api || Number(api.id) === 0) continue;   // target no longer exists

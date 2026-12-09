@@ -199,6 +199,11 @@ assert.strictEqual(editStates().pop()[1], 3, "an encoder touched: that knob");
 m.editmap(0);
 m.lcedit(0);
 assert.deepStrictEqual(picker.slice(-1), [0], "edit mode off: stops listening");
+m.gear(1);
+m.lcedit(1);
+assert.strictEqual(vm.runInContext("settingsOpen", sandbox), false, "edit mode on: the Settings close");
+assert.strictEqual(uiState.gear, "0", "the gear follows");
+m.lcedit(0);
 lc3 = [];
 m.sel(2);
 assert.strictEqual(editStates().length, 0);
@@ -430,6 +435,17 @@ lc3 = [];
 m.bang();
 assert.deepStrictEqual(lc3.filter(function (o) { return o[0] === "settings"; }).pop(), ["settings", 1, 0, 0],
     "an old Main Mapper becomes Pin A");
+
+// ---- a bad saved state is ignored, bad entries are skipped
+var before = m.getvalueof();
+m.setvalueof("null");
+assert.strictEqual(m.getvalueof(), before, "null: nothing changed");
+m.setvalueof("not json");
+assert.strictEqual(m.getvalueof(), before);
+m.setvalueof(JSON.stringify({ t: [null, [99, 0, "", 0, 1], [0, 7, "", 0, 1], [1, 0, "", 0.2, 5], [1, 1, "", "x", 1]], p: [] }));
+var junk = JSON.parse(m.getvalueof());
+assert.deepStrictEqual(junk.t, [[1, 0, "", 0.2, 1]], "out-of-range entries skipped, range clamped / defaulted");
+m.setvalueof(before);
 
 // ---- Push banks: the knobs in use 8 a bank, then the presets; never duplicated
 m.count(3);   // 16 knobs

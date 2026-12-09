@@ -402,7 +402,7 @@ assert.strictEqual(linkedCount(), 0, "released for it");
 assert.ok(!midi.some(function (b) { return b.join() === [0x9F, 0x0C, 0x00].join(); }),
     "the LC3 stays in DAW mode for the next Mapper (no redraw)");
 assert.strictEqual(selected, 10, "the track selected in Live does not change");
-assert.ok(posts.some(function (t) { return /button CC 102 \(channel 1\) = Track >/.test(t); }));
+assert.ok(posts.some(function (t) { return /Track >: LC3 handed to the Mapper 60/.test(t); }));
 assert.notStrictEqual(sent[0][0], "mapper_launchcontrol3", "not the Global's name: a named Global takes those messages");
 assert.strictEqual(shared.handTo, 60, "also written in the Global, for the other Mapper's poll");
 // Mapper 60 takes it (its link sets the owner): no give-back then
@@ -546,9 +546,37 @@ vm.runInContext("unlink()", sandbox);
 assert.ok(said("lcedit 0"), "edit mode ends with the link");
 shared.owner = 0; m.takeover(30); runTasks();
 assert.ok(linkedNow());
+// knob count changed in edit mode: relinked, still in edit mode
+notifyControl("Mapper_Ch16_CC106", 127); notifyControl("Mapper_Ch16_CC106", 0);
+m.editstate(0, -1, 1, 0, 0, 0, "x"); flushMidi();
+toMapper = [];
+var countBefore = vm.runInContext("knobCount", sandbox);
+m.knobcount(countBefore === 4 ? 8 : 4); flushMidi();
+assert.ok(vm.runInContext("editMode", sandbox), "knob count: edit mode kept");
+assert.strictEqual(toMapper.filter(function (o) { return o.join(" ") === "lcedit 1"; }).length, 1);
+// Shift in edit mode: red blink, its off phase shows the slots (not the presets)
+midi = [];
+notifyControl("Mapper_Shift", 127); flushMidi();
+assert.strictEqual(leds(37).pop(), "127 0 0", "Shift: red");
+runTasks(); flushMidi();
+assert.strictEqual(leds(37).pop(), vm.runInContext("slotColour().join(' ')", sandbox), "off phase: slot 1 mapped");
+assert.strictEqual(leds(38).pop(), "2 2 3", "off phase: slot 2 empty");
+toMapper = [];
+pressButton(2, 127); pressButton(2, 0);
+assert.deepStrictEqual(toMapper.pop(), ["storepreset", 2], "Shift + button: store, even in edit mode");
+notifyControl("Mapper_Shift", 0); flushMidi();
+// another Mapper takes the LC3 while in edit mode: mapper.js stops waiting for a click
+toMapper = [];
+shared.owner = 60; runTasks();
+assert.ok(!linkedNow());
+assert.ok(said("lcedit 0"), "yielded: edit mode off");
+assert.ok(!vm.runInContext("editMode", sandbox));
+shared.owner = 0; m.takeover(30); runTasks();
+m.knobcount(countBefore); runTasks();
+assert.ok(linkedNow());
 sent = [];
 notifyControl("Mapper_Ch16_CC102", 127); runTasks();
-assert.ok(posts.some(function (t) { return /button CC 102 \(channel 16\) = Track >/.test(t); }));
+assert.ok(posts.some(function (t) { return /Track >: LC3 handed to the Mapper 60/.test(t); }));
 assert.deepStrictEqual(sent, [["mapper_lc3_handover", "takeover", 60]], "Track > on channel 16: next Mapper");
 notifyControl("Mapper_Ch16_CC102", 0);
 shared.owner = 0; shared.handTo = 0; m.takeover(30); runTasks();

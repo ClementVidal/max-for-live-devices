@@ -220,6 +220,26 @@ with a short text that says which setting.
 Keep a `THEME` object in the device's JS with the runtime colors (`text`, `dim`, `accent`,
 `error`) equal to the tokens above.
 
+## Hardware LEDs (Launch Control 3)
+
+LED levels are linear RGB, 0-127 a channel (SysEx `01 53 <CC> R G B`). One hue per role, dim
+at rest and bright when active, so a glance tells what a button does and whether it is on:
+
+| Role | At rest | Active |
+|---|---|---|
+| Item colour (encoder) | its colour at 12 % (value 0 %) | full at 100 % |
+| Mode button (Page Up: edit mode) | orange `20 5 0` | `127 40 0` |
+| Navigation (Track < >) | light blue `3 12 30` (only if there is somewhere to go) | `24 70 127` (pressed / Shift toward a target) |
+| Current item of a set (preset) | | orange `127 84 16` |
+| Filled item (preset saved) | white `24 24 28` | |
+| Assigned slot (edit mode) | | the item's colour at full brightness (grey -> white) |
+| Empty slot (edit mode) | glow `2 2 3` | |
+| Destructive (store with Shift, clear) | | red `127 0 0` (blinks while Shift is held) |
+| Waiting for the user (slot waiting for a click) | blinks in the item's colour, 250 ms | |
+
+Item colours are screen colours: decode them to LED levels (see "Item colours"). Keep the gap
+between "assigned" and "empty" large: the user could not tell two whites apart.
+
 ## Maintaining this file
 
 This is the single source of truth for how devices look. When you build or change a device:
@@ -280,3 +300,6 @@ This is the single source of truth for how devices look. When you build or chang
   24 70 127: pressed, or Shift held toward a pinned Mapper). Edit-mode slots: mapped = the
   knob's colour at full brightness (grey -> white), empty = a glow (2 2 3): the user could not
   tell mapped (grey) from empty (dim white).
+- 2026-12-09, **Mapper**: final pass. "Hardware LEDs" section above sums up the LC3 LED
+  roles. The edit mode, Push banks and gamma-decoded colours were checked in Live by the
+  user; the dim/bright Page and Track LEDs and the slot contrast are not yet.
