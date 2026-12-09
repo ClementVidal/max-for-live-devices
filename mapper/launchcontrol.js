@@ -11,7 +11,6 @@
 //   bang              live.thisdevice: Live API ready
 //   knobcount n         knob count (2, 4, 8, 16)            (from mapper.js)
 //   knobname k <words>  knob k's name                       (from mapper.js)
-//   knobinfo k <words>  what knob k drives: "Echo › Feedback +2" (from mapper.js)
 //   knobvalue k v       knob k's value, 0..100              (from mapper.js)
 //   knobcolor k r g b   knob k's colour, 0..127 a channel   (from mapper.js)
 //   presetstate p s     preset p (0-7): 0 empty, 1 filled, 2 current (from mapper.js)
@@ -22,7 +21,7 @@
 //   "sel k"     encoder of knob k touched: edit that knob in the device
 //
 // On the LC3, while linked:
-//   - each encoder's screen shows its knob's name, what it drives, and its value; touching
+//   - each encoder's screen shows its knob's name and its value; touching
 //     the encoder brings that screen up and selects the knob in the device;
 //   - each encoder's LED has its knob's colour, dim at 0 %, full at 100 %;
 //   - holding Shift makes the 8 bottom buttons blink red: a button then saves the preset;
@@ -41,7 +40,8 @@
 //   (7Fh on), 3Fh = Shift (the LC3 sends 7Fh pressed, 00h released).
 //   touch events: CC on channel 15, 127 touched / 0 released. The guide does not give their
 //   CC numbers: taken as the encoders' (13-28).
-//   display arrangement 2 = 3 lines: title, name, value (encoders and the screen at rest).
+//   display arrangements: 1 = 2 lines: name, value (encoders); 2 = 3 lines: title, name,
+//   value (the screen at rest).
 
 autowatch = 0;
 inlets = 1;
@@ -52,7 +52,7 @@ var ENC_CC = 13;                 // first encoder CC
 var ENC_STATUS = 0xBF;           // Control Change, channel 16
 var DAW_NOTE = [0x9F, 0x0C];     // + 7Fh on / 00h off
 var SYSEX = [0xF0, 0x00, 0x20, 0x29, 0x02, 0x16];
-var CFG_ENCODER = 0x62;          // show on change (bit 6) and touch (bit 5), arrangement 2
+var CFG_ENCODER = 0x61;          // show on change (bit 6) and touch (bit 5), arrangement 1
 var CFG_IDLE = 0x02;             // stationary display: title, name, value (3 lines)
 var SHOW = 0x7F;                 // configure value that brings a display up
 var CFG_DEFAULT = 0x64;          // same triggers, arrangement 4 (name + numeric value)
@@ -91,11 +91,10 @@ var ready = false;
 var thePatcher = null;
 var knobCount = 8;
 var names = [];
-var infos = [];
 var values = [];
 var colors = [];
 for (var k = 0; k < MAX_KNOBS; k++) {
-    names[k] = "Knob " + (k + 1); infos[k] = "No target"; values[k] = 0; colors[k] = GREY;
+    names[k] = "Knob " + (k + 1); values[k] = 0; colors[k] = GREY;
 }
 
 var myDeviceId = 0;
@@ -345,12 +344,11 @@ function unlink() {
     status("LC3: idle", THEME.dim);
 }
 
-// An encoder's screen: knob name, what it drives, value
+// An encoder's screen: knob name, value
 function showName(l) {
     configure(ENC_CC + l.enc, CFG_ENCODER);
     setText(ENC_CC + l.enc, 0, ascii(names[l.k], 24));
-    setText(ENC_CC + l.enc, 1, ascii(infos[l.k], 24));
-    setText(ENC_CC + l.enc, 2, valueText(values[l.k]));
+    setText(ENC_CC + l.enc, 1, valueText(values[l.k]));
 }
 
 // ---------------------------------------------------------------- the screen at rest
@@ -680,16 +678,6 @@ function knobname(k) {
     setText(ENC_CC + l.enc, 0, ascii(text, 24));
 }
 
-function knobinfo(k) {
-    var a = arrayfromargs(arguments);
-    k = Number(a.shift());
-    var text = a.join(" ");
-    if (k < 0 || k >= MAX_KNOBS || text === infos[k]) return;
-    infos[k] = text;
-    var l = linked ? linkFor(k) : null;
-    if (l) setText(ENC_CC + l.enc, 1, ascii(text, 24));
-}
-
 function knobvalue(k, v) {
     if (k < 0 || k >= MAX_KNOBS) return;
     values[k] = v;
@@ -703,7 +691,7 @@ function knobvalue(k, v) {
     var at = l.pending.indexOf(cc);
     if (at >= 0) l.pending.splice(0, at + 1);
     else setPosition(l, cc);
-    setText(ENC_CC + l.enc, 2, valueText(v));
+    setText(ENC_CC + l.enc, 1, valueText(v));
     ledLater(k);
 }
 

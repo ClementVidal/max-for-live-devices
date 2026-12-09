@@ -130,11 +130,6 @@ assert.deepStrictEqual(picker, [1, 1], "live.map restarted after a refused click
 click(21);
 assert.deepStrictEqual(last(1, "id"), [1, "id", 21]);
 assert.strictEqual(uiState["slot_name_1"], "Instrument Rack \u203a Macro 1");
-function lastInfo(k) {
-    return lc3.filter(function (o) { return o[0] === "knobinfo" && o[1] === k; }).pop();
-}
-assert.deepStrictEqual(lastInfo(0), ["knobinfo", 0, "Echo \u203a Feedback +1"], "LC3 hears what knob 1 drives");
-assert.deepStrictEqual(lastInfo(1), ["knobinfo", 1, "No target"]);
 
 // a click when no Map button is on does nothing
 var before = out.length;

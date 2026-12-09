@@ -25,7 +25,7 @@
 //   1: "r id N"      -> live.remote~ right inlet (N = 0 releases the parameter)
 //   2: 1 / 0         -> live.map: start / stop listening for a click in Live
 //   3: "setwidth W"  -> live.thisdevice: device width follows the knob count
-//   4: knobcount / knobname / knobinfo / knobvalue / knobcolor / presetstate -> launchcontrol.js
+//   4: knobcount / knobname / knobvalue / knobcolor / presetstate -> launchcontrol.js
 //
 // Presets: 8 snapshots of the 16 knob values. Recalling one sets the knobs, which
 // drives their targets. The 8 preset buttons are momentary Live parameters, so each can be
@@ -347,26 +347,12 @@ function refreshKnobColors() {
     }
 }
 
-// What knob k drives, in a few words: "Echo › Feedback +2" (LC3 screen, on touch).
-function targetSummary(k) {
-    var first = "", n = 0;
-    for (var s = 0; s < SLOTS; s++) {
-        var t = targets[k][s];
-        if (!t.id) continue;
-        if (!n) first = t.label;
-        n++;
-    }
-    if (!n) return "No target";
-    return n > 1 ? first + " +" + (n - 1) : first;
-}
-
 function refreshKnobNames() {
     for (var k = 0; k < MAX_KNOBS; k++) {
         var label = knobName(k);
         uiAttr("sel_" + k, "text", label);
         uiAttr("sel_" + k, "texton", label);
         outlet(4, "knobname", k, label);
-        outlet(4, "knobinfo", k, targetSummary(k));
         // a knob that controls nothing has a dimmed name
         uiAttr("sel_" + k, "activetextcolor", mappedCount(k) ? THEME.text : THEME.dim);
         uiSet("sel_" + k, k === editKnob ? 1 : 0);

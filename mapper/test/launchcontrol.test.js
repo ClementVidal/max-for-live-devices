@@ -145,7 +145,6 @@ m.knobcount(8);
 m.knobname(0, "Filter", "Sweep");
 m.knobname(5, "Délai");          // non-ASCII is dropped on the LC3 screen
 m.knobvalue(0, 50);
-m.knobinfo(0, "Echo", "\u203a", "Feedback", "+1");
 m.presetstate(0, 1); m.presetstate(2, 2);
 m.bang();
 assert.strictEqual(Object.keys(registered).filter(isEncoder).length, 0, "link runs from a Task, not from the notification");
@@ -161,11 +160,10 @@ assert.strictEqual(registered["Mapper_Encoder_1"].status, 0xBF, "CC on channel 1
 assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 8, "all grabbed");
 assert.ok(midi.some(function (b) { return b.join() === [0xBF, 13, 64].join(); }), "encoder 1 set to 50 %");
 assert.strictEqual(text(13, 0), "Filter Sweep", "name on the LC3 screen");
-assert.strictEqual(text(13, 1), "Echo > Feedback +1", "what it drives ('>' for the arrow)");
-assert.strictEqual(text(13, 2), "50 %");
-assert.strictEqual(text(14, 1), "No target");
-assert.ok(sysexes(0x04).some(function (b) { return b[7] === 13 && b[8] === 0x62; }),
-    "encoder screen: title, name, value (arrangement 2), on change and touch");
+assert.strictEqual(text(13, 1), "50 %");
+assert.strictEqual(text(13, 2), null, "2 lines: name, value");
+assert.ok(sysexes(0x04).some(function (b) { return b[7] === 13 && b[8] === 0x61; }),
+    "encoder screen: name, value (arrangement 1), on change and touch");
 assert.strictEqual(text(22, 0), "Dlai", "knob 6 of 8 = row 2, column 2: CC 22");
 assert.strictEqual(ui.lc3_status, "LC3: linked");
 assert.ok(midi.some(function (b) { return b.join() === [0xB6, 0x48, 0x00].join(); }), "row 2 absolute");
@@ -217,7 +215,7 @@ assert.strictEqual(posts.filter(function (t) { return /encoder 1 \(CC 13\) -> kn
 midi = [];
 m.knobvalue(0, 100);             // mapper.js echoes the value
 assert.ok(!midi.some(function (b) { return b[0] === 0xBF; }), "no position echo to the encoder being turned");
-assert.strictEqual(text(13, 2), "100 %");
+assert.strictEqual(text(13, 1), "100 %");
 assert.strictEqual(leds(13).length, 0, "LEDs follow values in batches, a bit later");
 runTasks();
 assert.deepStrictEqual(leds(13), ["85 85 85"], "at 100 %: full colour");
@@ -252,8 +250,6 @@ assert.strictEqual(leds(17).length, nl);
 // ---- rename while linked
 m.knobname(0, "Cutoff");
 assert.strictEqual(text(13, 0), "Cutoff");
-m.knobinfo(0, "Auto", "Filter", "\u203a", "Frequency");
-assert.strictEqual(text(13, 1), "Auto Filter > Frequency");
 
 // ---- the screen at rest follows the current preset
 m.presetstate(4, 1); m.presetstate(1, 2);
