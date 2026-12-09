@@ -80,6 +80,13 @@ LiveAPI.prototype.call = function (fn) {
 var tasks = [];
 function Task(fn, obj) { this.fn = fn; this.obj = obj; tasks.push(this); }
 Task.prototype.schedule = function () { this.due = true; };
+// a repeating Task (the MIDI queue) runs until it cancels itself: time passes instantly
+Task.prototype.repeat = function () {
+    this.running = true;
+    for (var guard = 0; this.running && guard < 10000; guard++) this.fn.call(this.obj);
+    assert.ok(!this.running, "the MIDI queue drains");
+};
+Task.prototype.cancel = function () { this.running = false; };
 function runTasks() { tasks.forEach(function (t) { if (t.due) { t.due = false; t.fn.call(t.obj); } }); }
 
 var ui = {};
@@ -105,6 +112,17 @@ function text(target, field) {
     if (!hits.length) return null;
     return String.fromCharCode.apply(null, hits[hits.length - 1].slice(9, -1));
 }
+function leds(cc) {
+    return sysexes(0x01).filter(function (b) { return b[7] === 0x53 && b[8] === cc; })
+        .map(function (b) { return b.slice(9, 12).join(" "); });
+}
+function pressButton(p, v) {
+    var id = registered["Mapper_Button_" + (p + 1)].id;
+    live[id].value = v;
+    observers.filter(function (o) { return o.id === String(id) && o.property === "value"; })
+        .forEach(function (o) { o.notify(); });
+}
+function isEncoder(name) { return /Encoder/.test(name); }
 function controlFor(e) { return registered["Mapper_Encoder_" + (e + 1)]; }
 function moveEncoder(e, cc) {
     var id = controlFor(e).id;
@@ -118,26 +136,47 @@ m.knobcount(8);
 m.knobname(0, "Filter", "Sweep");
 m.knobname(5, "Délai");          // non-ASCII is dropped on the LC3 screen
 m.knobvalue(0, 50);
+m.presetstate(0, 1); m.presetstate(2, 2);
 m.bang();
-assert.strictEqual(Object.keys(registered).length, 0, "link waits a moment (another Mapper may release)");
+assert.strictEqual(Object.keys(registered).filter(isEncoder).length, 0, "link waits a moment (another Mapper may release)");
 runTasks();
 
 // DAW mode on, 8 encoders registered: CC 13-16 and 21-24 on channel 16 (2 rows of 4)
 assert.deepStrictEqual(midi[0], [0x9F, 0x0C, 0x7F], "DAW mode on");
-var ccs = Object.keys(registered).map(function (n) { return registered[n].cc; }).sort(function (a, b) { return a - b; });
+var ccs = Object.keys(registered).filter(isEncoder).map(function (n) { return registered[n].cc; }).sort(function (a, b) { return a - b; });
 assert.deepStrictEqual(ccs, [13, 14, 15, 16, 21, 22, 23, 24]);
 assert.strictEqual(registered["Mapper_Encoder_1"].status, 0xBF, "CC on channel 16");
-assert.strictEqual(Object.keys(grabbed).length, 8, "all grabbed");
+assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 8, "all grabbed");
 assert.ok(midi.some(function (b) { return b.join() === [0xBF, 13, 64].join(); }), "encoder 1 set to 50 %");
 assert.strictEqual(text(13, 0), "Filter Sweep", "name on the LC3 screen");
 assert.strictEqual(text(13, 1), "50 %");
 assert.strictEqual(text(22, 0), "Dlai", "knob 6 of 8 = row 2, column 2: CC 22");
 assert.strictEqual(ui.lc3_status, "LC3: linked");
-assert.ok(midi.some(function (b) { return b.join() === [0xB6, 0x1E, 0x02].join(); }), "DAW Control mode");
 assert.ok(midi.some(function (b) { return b.join() === [0xB6, 0x48, 0x00].join(); }), "row 2 absolute");
-var leds = sysexes(0x01).filter(function (b) { return b[7] === 0x53; });
-assert.strictEqual(leds.length, 8, "one LED per linked encoder");
-assert.deepStrictEqual(leds[0].slice(8, 12), [13, 0, 127, 24], "green");
+assert.strictEqual(leds(13)[leds(13).length - 1], "0 127 24", "linked encoder: green");
+assert.strictEqual(leds(13).length, 2, "LEDs sent twice (after the LC3 has redrawn)");
+assert.strictEqual(leds(17).length, 0, "encoder 5 not linked with 8 knobs");
+var waitAt = midi.findIndex(function (b) { return b[0] === 0xF0; });
+assert.ok(waitAt > 0 && midi.slice(0, waitAt).every(function (b) { return b[0] !== 0xF0; }),
+    "DAW mode and row settings first, then the screen and LEDs");
+
+// ---- preset buttons: CC 37-44 on channel 1, LEDs follow the presets
+assert.strictEqual(registered["Mapper_Button_1"].cc, 37);
+assert.strictEqual(registered["Mapper_Button_8"].cc, 44);
+assert.strictEqual(registered["Mapper_Button_1"].status, 0xB0, "CC on channel 1");
+assert.ok(grabbed["Mapper_Button_8"]);
+assert.strictEqual(leds(37).pop(), "24 24 28", "filled preset: grey");
+assert.strictEqual(leds(39).pop(), "127 84 16", "current preset: orange");
+assert.strictEqual(leds(38).pop(), "0 0 0", "empty preset: off");
+pressButton(4, 127);
+assert.deepStrictEqual(toMapper[toMapper.length - 1], ["pbtn", 4], "press recalls preset 5");
+var nb = toMapper.length;
+pressButton(4, 0);
+assert.strictEqual(toMapper.length, nb, "release does nothing");
+m.presetstate(2, 1); m.presetstate(4, 2);
+assert.strictEqual(leds(41).pop(), "127 84 16");
+assert.strictEqual(leds(39).pop(), "24 24 28");
+toMapper = [];
 assert.ok(midi.every(function (b) { return b.every(function (x) { return x >= 0 && x <= 255; }); }));
 assert.ok(sysexes(0x06).every(function (b) { return b.slice(1, -1).every(function (x) { return x < 128; }); }),
     "SysEx data bytes are 7-bit");
@@ -169,7 +208,7 @@ assert.strictEqual(text(13, 0), "Cutoff");
 
 // ---- 16 knobs: re-linked on all 16 encoders, in the same order as the device
 m.knobcount(16);
-assert.strictEqual(Object.keys(grabbed).length, 16);
+assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 16);
 moveEncoder(8, 127);
 assert.deepStrictEqual(toMapper[toMapper.length - 1], ["ctl", 8, 100], "16 knobs: encoder 9 = knob 9");
 assert.strictEqual(toMapper.filter(function (o) { return o[1] === 4; }).length, 1,
@@ -182,11 +221,15 @@ assert.strictEqual(toMapper.length, n0 + 1, "one knob per encoder move");
 midi = [];
 selected = 11;
 observers[0].notify();
-assert.strictEqual(Object.keys(grabbed).length, 16, "nothing changes inside the notification");
+assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 16, "nothing changes inside the notification");
 runTasks();
-assert.strictEqual(Object.keys(grabbed).length, 0, "released");
-assert.strictEqual(sysexes(0x01).filter(function (b) { return b[7] === 0x53 && b[9] === 0 && b[10] === 0 && b[11] === 0; }).length, 16,
-    "LEDs off");
+assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 0, "released");
+assert.strictEqual(sysexes(0x01).filter(function (b) { return b[7] === 0x53 && b[9] === 0 && b[10] === 0 && b[11] === 0; }).length, 24,
+    "LEDs off: 16 encoders, 8 buttons");
+assert.ok(!grabbed["Mapper_Button_1"], "buttons released");
+nb = toMapper.length;
+pressButton(0, 127);
+assert.strictEqual(toMapper.length, nb, "released buttons recall nothing");
 assert.ok(midi.some(function (b) { return b.join() === [0x9F, 0x0C, 0x00].join(); }), "DAW mode off");
 assert.strictEqual(ui.lc3_status, "LC3: idle");
 var before = toMapper.length;
@@ -197,15 +240,15 @@ assert.strictEqual(toMapper.length, before, "released encoders don't drive the k
 selected = 10;
 observers[0].notify();
 runTasks();
-assert.strictEqual(Object.keys(grabbed).length, 16);
-assert.strictEqual(Object.keys(registered).length, 16);
+assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 16);
+assert.strictEqual(Object.keys(registered).filter(isEncoder).length, 16);
 
 // ---- a second Mapper earlier on the same track takes over
 live[31] = { type: "MaxDevice", name: "Mapper", parent: 10 };
 live[10].devices = [31, 30];
 observers[0].notify();
 runTasks();
-assert.strictEqual(Object.keys(grabbed).length, 0, "not the first Mapper on the track: released");
+assert.strictEqual(Object.keys(grabbed).filter(isEncoder).length, 0, "not the first Mapper on the track: released");
 
 // ---- no MaxForLive surface: says so
 live[10].devices = [30];

@@ -11,8 +11,8 @@
 //   clear s              Clear button of slot s
 //   rmin s v / rmax s v  range of slot s, in % (0..100)
 //   picked id N          live.map: the Live element the user clicked (through deferlow)
-//   pbtn p               preset button p (0-7) pressed (mouse, MIDI mapping, automation):
-//                        recall, or save if Store is on
+//   pbtn p               preset button p (0-7) pressed (mouse, MIDI mapping, automation,
+//                        Launch Control button): recall, or save if Store is on
 //   store v              Store button toggled
 //   ctl k v              launchcontrol.js: an encoder moved, set knob k to v (0..100)
 //
@@ -21,7 +21,7 @@
 //   1: "r id N"      -> live.remote~ right inlet (N = 0 releases the parameter)
 //   2: 1 / 0         -> live.map: start / stop listening for a click in Live
 //   3: "setwidth W"  -> live.thisdevice: device width follows the knob count
-//   4: knobcount / knobname / knobvalue -> launchcontrol.js (Launch Control 3)
+//   4: knobcount / knobname / knobvalue / presetstate -> launchcontrol.js (Launch Control 3)
 //
 // Presets: 8 snapshots of the 16 knob values. Recalling one sets the knobs, which
 // drives their targets. The 8 preset buttons are momentary Live parameters, so each can be
@@ -301,6 +301,7 @@ function refreshPresets() {
         uiAttr("preset_" + p, "bgcolor", cur ? THEME.accent : THEME.surf);
         uiAttr("preset_" + p, "activebgcolor", cur ? THEME.accent : THEME.surf);
         uiAttr("preset_" + p, "activetextcolor", cur ? THEME.bg : presets[p] ? THEME.text : THEME.dim);
+        outlet(4, "presetstate", p, cur ? 2 : presets[p] ? 1 : 0);
     }
 }
 

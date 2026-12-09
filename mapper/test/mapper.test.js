@@ -228,6 +228,8 @@ assert.strictEqual(uiState["preset_store"], "0", "Store turns off after saving")
 assert.strictEqual(uiState["preset_2.bgcolor"], ORANGE, "saved preset is the current one");
 assert.strictEqual(uiState["preset_2.activebgcolor"], ORANGE);
 assert.strictEqual(uiState["preset_2.activetextcolor"], DARK, "dark text on orange");
+assert.deepStrictEqual(lc3.filter(function (o) { return o[0] === "presetstate" && o[1] === 2; }).pop(),
+    ["presetstate", 2, 2], "the LC3 script hears which preset is current");
 
 m.knob(0, 90); m.knob(5, 0);
 m.store(1); m.pbtn(4, "bang");                // preset 5 = 90 / 0

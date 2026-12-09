@@ -62,6 +62,10 @@ canal 16) auprès de la surface MaxForLive, met le LC3 en mode DAW, et écrit l'
 (guide de programmation Novation v1.1). S'il y a plusieurs Mapper sur la piste, le premier prend
 le contrôleur. Pendant le lien, les encodeurs utilisés sont allumés en vert.
 
+Les 8 boutons sous les encodeurs rappellent les presets 1 à 8 (avec Store activé, ils
+enregistrent). Leur LED suit le device : orange = preset courant, gris = preset enregistré,
+éteint = vide.
+
 Comportements :
 - Une cible mappée est « prise » (grisée dans Live) et suit le knob, sans créer d'étapes
   d'annulation (`live.remote~`).

@@ -12,12 +12,16 @@
 //   knobcount n         knob count (2, 4, 8, 16)            (from mapper.js)
 //   knobname k <words>  knob k's name                       (from mapper.js)
 //   knobvalue k v       knob k's value, 0..100              (from mapper.js)
-// Outlet 0: "ctl k v" -> mapper.js: an encoder moved, set knob k to v (0..100)
+//   presetstate p s     preset p (0-7): 0 empty, 1 filled, 2 current (from mapper.js)
+// Outlet 0 -> mapper.js (through deferlow):
+//   "ctl k v"   an encoder moved, set knob k to v (0..100)
+//   "pbtn p"    one of the 8 bottom buttons pressed: preset p
 //
 // LC3 MIDI (programmer's reference guide v1.1, DAW mode):
 //   DAW mode on/off: note 12 on channel 16 (9Fh 0Ch 7Fh / 00h)
 //   encoders: CC 13-28 on channel 16, absolute; row 1 = 13-20, row 2 = 21-28. Sending the
 //   same CC back sets the encoder's position (no jump when it is turned next).
+//   the 8 buttons under the encoders: CC 37-44 on channel 1 (127 pressed, 0 released).
 //   screen: SysEx F0 00 20 29 02 16, then 04 <target> <config> (configure a display) and
 //   06 <target> <field> <text> (set a text field). Encoder displays use target = their CC.
 //   LED colour: SysEx ... 01 53 <CC> <R> <G> <B> (0-127 each).
@@ -38,10 +42,19 @@ var CFG_DEFAULT = 0x64;          // same triggers, arrangement 4 (name + numeric
 var STATIONARY = 0x35;
 var LINK_DELAY = 150;
 var FEATURE = 0xB6;              // Control Change, channel 7
-var MODE_CC = 0x1E, MODE_DAW_CONTROL = 0x02;
 var ROW_RELATIVE = [0x45, 0x48];
-var GREEN = [0, 127, 24];        // encoder LED while linked
-var OFF = [0, 0, 0];            // ms: lets another Mapper release the encoders first
+var BTN_CC = 37;                 // first of the 8 buttons under the encoders
+var BTN_STATUS = 0xB0;           // Control Change, channel 1
+var PRESETS = 8;
+// LED colours, RGB 0-127
+var GREEN = [0, 127, 24];        // encoder linked to a knob
+var ORANGE = [127, 84, 16];      // current preset (the device's accent)
+var GREY = [24, 24, 28];         // preset with values saved
+var OFF = [0, 0, 0];
+// Outgoing MIDI goes through a queue, a few messages at a time: sent in one burst, the LC3
+// dropped some (LEDs left in its default colours).
+var PUMP_MS = 10, PER_TICK = 4;
+var SETTLE_MS = 250;             // after DAW mode on, the LC3 redraws its surface: wait
 
 var THEME = { dim: [0.47, 0.49, 0.54, 1], accent: [1.0, 0.66, 0.26, 1], error: [1.0, 0.43, 0.39, 1] };
 
@@ -98,8 +111,54 @@ function textBytes(text) {
     return b;
 }
 
-function send(bytes) {
+var outQueue = [];
+var pumpTask = null;
+
+function sendNow(bytes) {
     if (surface) surface.call.apply(surface, ["send_midi"].concat(bytes));
+}
+
+function send(bytes) {
+    outQueue.push(bytes);
+    startPump();
+}
+
+function wait(ms) {
+    outQueue.push({ ticks: Math.ceil(ms / PUMP_MS) });
+    startPump();
+}
+
+function startPump() {
+    if (!pumpTask) {
+        pumpTask = new Task(pump, this);
+        pumpTask.interval = PUMP_MS;
+    }
+    if (!pumpTask.running) pumpTask.repeat();
+}
+
+function pump() {
+    var n = 0;
+    while (outQueue.length && n < PER_TICK) {
+        var m = outQueue[0];
+        if (m.ticks !== undefined) {
+            if (m.ticks-- > 0) return;
+            outQueue.shift();
+            continue;
+        }
+        outQueue.shift();
+        sendNow(m);
+        n++;
+    }
+    if (!outQueue.length && pumpTask) pumpTask.cancel();
+}
+
+// Send what is queued now, without waiting (device deleted).
+function flush() {
+    while (outQueue.length) {
+        var m = outQueue.shift();
+        if (m.ticks === undefined) sendNow(m);
+    }
+    if (pumpTask) pumpTask.cancel();
 }
 
 function sysex(body) {
@@ -110,7 +169,7 @@ function configure(target, config) { sysex([0x04, target, config]); }
 
 function setText(target, field, text) { sysex([0x06, target, field].concat(textBytes(text))); }
 
-function led(enc, rgb) { sysex([0x01, 0x53, ENC_CC + enc].concat(rgb)); }
+function led(cc, rgb) { sysex([0x01, 0x53, cc].concat(rgb)); }
 
 function valueText(v) { return Math.round(v) + " %"; }
 
@@ -182,9 +241,9 @@ function link() {
     surface = findSurface();
     if (!surface) { status("LC3: set MaxForLive", THEME.error); return; }
     send(DAW_NOTE.concat([0x7F]));
-    send([FEATURE, MODE_CC, MODE_DAW_CONTROL]);          // DAW Control mode
     send([FEATURE, ROW_RELATIVE[0], 0x00]);              // both rows absolute
     send([FEATURE, ROW_RELATIVE[1], 0x00]);
+    wait(SETTLE_MS);
     var ccs = [];
     for (var k = 0; k < knobCount; k++) {
         var e = encoderFor(k, knobCount);
@@ -204,6 +263,11 @@ function link() {
     setText(STATIONARY, 1, ascii(track.get("name"), 24));
     setText(STATIONARY, 2, knobCount + " knobs");
     configure(STATIONARY, 0x7F);                  // bring it up
+    linkButtons();
+    // the LEDs once more, in case the LC3 redrew its own colours over them
+    wait(SETTLE_MS);
+    for (var i = 0; i < links.length; i++) led(ENC_CC + links[i].enc, GREEN);
+    showPresets();
     linked = true;
     status("LC3: linked", THEME.accent);
 }
@@ -214,9 +278,14 @@ function unlink() {
         var l = links[i];
         surface.call("release_control", controlName(l.enc));
         configure(ENC_CC + l.enc, CFG_DEFAULT);
-        led(l.enc, OFF);
+        led(ENC_CC + l.enc, OFF);
     }
     links = [];
+    for (var i = 0; i < grabbedButtons.length; i++) {
+        surface.call("release_control", buttonName(grabbedButtons[i]));
+        led(BTN_CC + grabbedButtons[i], OFF);
+    }
+    grabbedButtons = [];
     send(DAW_NOTE.concat([0x00]));               // back to standalone: the LC3 works as usual
     linked = false;
     status("LC3: idle", THEME.dim);
@@ -226,7 +295,7 @@ function showKnob(l) {
     var v = values[l.k];
     setPosition(l, Math.round(v * 1.27));
     configure(ENC_CC + l.enc, CFG_NAME_VALUE);
-    led(l.enc, GREEN);
+    led(ENC_CC + l.enc, GREEN);
     setText(ENC_CC + l.enc, 0, ascii(names[l.k], 24));
     setText(ENC_CC + l.enc, 1, valueText(v));
 }
@@ -278,6 +347,48 @@ function encoderMoved(e, control) {
 function linkFor(k) {
     for (var i = 0; i < links.length; i++) if (links[i].k === k) return links[i];
     return null;
+}
+
+// ---------------------------------------------------------------- preset buttons
+
+var presetStates = [0, 0, 0, 0, 0, 0, 0, 0];   // 0 empty, 1 filled, 2 current
+var btnObservers = {};                         // control id -> LiveAPI
+var grabbedButtons = [];
+
+function buttonName(p) { return "Mapper_Button_" + (p + 1); }
+
+function buttonControl(p) {
+    var name = buttonName(p);
+    var id = idFrom(surface.call("get_control", name));
+    if (!id) id = idFrom(surface.call("register_midi_control", name, BTN_STATUS, BTN_CC + p));
+    return id;
+}
+
+function linkButtons() {
+    for (var p = 0; p < PRESETS; p++) {
+        var control = buttonControl(p);
+        if (!control) { post("Mapper LC3: could not register button " + (p + 1) + "\n"); continue; }
+        surface.call("grab_control", buttonName(p));
+        grabbedButtons.push(p);
+        if (!btnObservers[control]) {
+            var api = new LiveAPI(buttonPressed(p), "id " + control);
+            api.property = "value";
+            btnObservers[control] = api;
+        }
+    }
+}
+
+function buttonPressed(p) {
+    return function (args) {
+        if (args[0] !== "value" || !linked) return;
+        if (Number(args[1]) > 0) outlet(0, "pbtn", p);   // on press, not on release
+    };
+}
+
+function presetColour(st) { return st === 2 ? ORANGE : st === 1 ? GREY : OFF; }
+
+function showPresets() {
+    for (var p = 0; p < PRESETS; p++) led(BTN_CC + p, presetColour(presetStates[p]));
 }
 
 // ---------------------------------------------------------------- follow the selection
@@ -348,6 +459,13 @@ function knobvalue(k, v) {
     setText(ENC_CC + l.enc, 1, valueText(v));
 }
 
+function presetstate(p, st) {
+    if (p < 0 || p >= PRESETS || presetStates[p] === st) return;
+    presetStates[p] = st;
+    if (linked) led(BTN_CC + p, presetColour(st));
+}
+
 function notifydeleted() {
     unlink();
+    flush();
 }
