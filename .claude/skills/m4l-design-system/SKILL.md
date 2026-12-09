@@ -172,7 +172,8 @@ Not a Live parameter users see (`parameter_invisible 2`). Check the glyph in Liv
 Sans may lack it (then Max falls back on another font).
 
 **Setting toggle (`live.text` mode 1, in the Settings card)**: the Button / toggle style,
-110 × 18, with a one-line hint under it in `slot_text`. A setting shared by every device of
+110 × 18, with a one-line hint under it in `slot_text`. Two toggles of one setting (e.g.
+Pin < / Pin >) sit side by side, 6 px apart, and share one hint. A setting shared by every device of
 the Set is saved in each device and kept in step from JS. No "learn" toggles for a fixed
 hardware control: find its number once and hard-code it (the user found Learn Function
 pointless and asked to remove it).
@@ -260,3 +261,6 @@ This is the single source of truth for how devices look. When you build or chang
   button", "Setting toggle"). Not yet checked in Live.
 - 2026-12-09, **Mapper**: Learn Function removed (Function is CC 31 on channel 7, hard-coded);
   each hint moved right under its toggle (the user read them as the next toggle's).
+- 2026-12-09, **Mapper**: Main Mapper replaced by two toggles side by side, Pin < and Pin >
+  (Shift + Track < / > on the LC3), with one shared hint; Function no longer used. Not yet
+  checked in Live.

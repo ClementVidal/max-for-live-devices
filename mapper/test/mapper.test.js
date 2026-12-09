@@ -341,26 +341,29 @@ assert.strictEqual(uiState["knob_3.activedialcolor"], [0x10 / 255, 0xA4 / 255, 0
 
 // ---- Settings: the gear swaps the knobs and the card for the Settings, narrower
 assert.strictEqual(uiState["settings_card.hidden"], 1, "Settings hidden at first");
-assert.strictEqual(uiState["set_main.hidden"], 1);
-assert.deepStrictEqual(lc3.filter(function (o) { return o[0] === "settings"; }).pop(), ["settings", 0, 0],
+assert.strictEqual(uiState["set_pin0.hidden"], 1);
+assert.deepStrictEqual(lc3.filter(function (o) { return o[0] === "settings"; }).pop(), ["settings", 0, 0, 0],
     "the saved settings go to launchcontrol.js");
 m.colorpop();
 m.gear(1);
 assert.strictEqual(widths[widths.length - 1], 384, "narrowed to the Settings card");
 ["knob_0", "sel_0", "bar_0", "hit_0", "editor_card", "edit_title", "color_btn", "slot_min_0", "knob_name", "color_0"]
     .forEach(function (n) { assert.strictEqual(uiState[n + ".hidden"], 1, n + " hidden in the Settings"); });
-["settings_card", "set_title", "set_main", "set_main_hint", "set_sticky", "set_sticky_hint"]
+["settings_card", "set_title", "set_pin0", "set_pin1", "set_pin_hint", "set_sticky", "set_sticky_hint"]
     .forEach(function (n) { assert.strictEqual(uiState[n + ".hidden"], 0, n + " shown"); });
 lc3 = []; notified = 0;
-m.main(1);
-assert.deepStrictEqual(lc3.pop(), ["main", 1]);
+m.pin(0, 1);
+assert.deepStrictEqual(lc3.pop(), ["pin", 0, 1]);
+m.pin(1, 1);
+assert.deepStrictEqual(lc3.pop(), ["pin", 1, 1]);
 m.stickymode(1);
 assert.deepStrictEqual(lc3.pop(), ["sticky", 1]);
-assert.strictEqual(notified, 2, "both saved with the Set");
-m.setmain(0);                     // another Mapper became Main
-assert.strictEqual(uiState.set_main, "0");
+assert.strictEqual(notified, 3, "all saved with the Set");
+m.setpin(0, 0);                   // another Mapper became Pin <
+assert.strictEqual(uiState.set_pin0, "0");
+assert.strictEqual(uiState.set_pin1, "1");
 var withSettings = JSON.parse(m.getvalueof());
-assert.deepStrictEqual([withSettings.m, withSettings.st], [0, 1], "saved with the Set");
+assert.deepStrictEqual([withSettings.pin, withSettings.st], [[0, 1], 1], "saved with the Set");
 m.gear(0);
 assert.strictEqual(widths[widths.length - 1], 108 + 8 * 60 + 6 + 270 + 6, "back to the knobs (16 here)");
 assert.strictEqual(uiState["knob_0.hidden"], 0);
@@ -375,8 +378,14 @@ vm.runInContext("ready = false; pendingState = null; sticky = false;", sandbox);
 m.setvalueof(JSON.stringify(withSettings));
 lc3 = [];
 m.bang();
-assert.deepStrictEqual(lc3.filter(function (o) { return o[0] === "settings"; }).pop(), ["settings", 0, 1],
+assert.deepStrictEqual(lc3.filter(function (o) { return o[0] === "settings"; }).pop(), ["settings", 0, 1, 1],
     "settings come back");
+vm.runInContext("ready = false; pendingState = null;", sandbox);
+m.setvalueof(JSON.stringify({ t: [], m: 1, st: 0 }));   // saved before the pins: Main is Pin <
+lc3 = [];
+m.bang();
+assert.deepStrictEqual(lc3.filter(function (o) { return o[0] === "settings"; }).pop(), ["settings", 1, 0, 0],
+    "an old Main Mapper becomes Pin <");
 
 // ---- the layout in mapper.js matches the built device (8 knobs, as saved)
 var amxd = fs.readFileSync(path.join(__dirname, "..", "Mapper.amxd"));

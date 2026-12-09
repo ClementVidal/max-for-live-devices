@@ -81,17 +81,18 @@ le contrôleur. Pendant le lien :
   le LC3 au Mapper de cette piste (ou le relâche s'il n'y en a pas). Les numéros de CC de ces
   boutons ne sont pas dans le guide Novation : ceux utilisés (102 / 103, canaux 1 et
   16) sont à vérifier ; la fenêtre Max indique chaque appui reçu.
-- le bouton **Function** passe le LC3 au **Mapper Main** (rien s'il y est déjà). Son CC
-  n'est pas dans le guide : CC 31 canal 7, trouvé dans Live.
+- **Shift + Track <** passe le LC3 au Mapper **Pin <**, **Shift + Track >** au Mapper
+  **Pin >** (rien s'il y est déjà, ou si aucun Mapper n'a ce pin). Le bouton Function n'est
+  pas utilisé : le LC3 s'en sert lui-même (Mode + Function change de mode).
 
 **Settings (⚙ à droite de `MAPPER`)** : remplace les knobs et la carte par les réglages ; le
 même bouton revient aux knobs.
-- **Main Mapper** : le Mapper où Function amène le LC3. Un seul par Set : l'activer ici le
-  désactive sur l'autre.
+- **Pin <** / **Pin >** : le Mapper où Shift + Track < / > amène le LC3. Un seul de chaque
+  par Set : l'activer ici le désactive sur l'autre. Un Mapper peut avoir les deux.
 - **Sticky** : activé, sélectionner une piste sans Mapper laisse le LC3 sur le dernier Mapper ;
   désactivé, le LC3 est relâché. Réglage du LC3 : le même pour tous les Mapper du Set.
 - Tout est sauvé avec le Set. À l'ouverture d'un Set, si la piste sélectionnée n'a pas de
-  Mapper, le LC3 va au Mapper Main, sinon au premier Mapper du Set.
+  Mapper, le LC3 va au Mapper Pin <, sinon Pin >, sinon au premier Mapper du Set.
 
 Les 8 boutons sous les encodeurs rappellent les presets 1 à 8 (avec Store activé, ils
 enregistrent). Leur LED suit le device : orange = preset courant, gris = preset enregistré,

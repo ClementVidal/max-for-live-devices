@@ -14,14 +14,14 @@
 //   knobvalue k v       knob k's value, 0..100              (from mapper.js)
 //   knobcolor k r g b   knob k's colour, 0..127 a channel   (from mapper.js)
 //   presetstate p s     preset p (0-7): 0 empty, 1 filled, 2 current (from mapper.js)
-//   settings m st       saved settings (from mapper.js, at load): Main (0/1), Sticky (0/1)
-//   main v / sticky v   Settings toggles (from mapper.js): Main Mapper, Sticky
+//   settings p0 p1 st   saved settings (from mapper.js, at load): Pin <, Pin >, Sticky (0/1)
+//   pin i v / sticky v  Settings toggles (from mapper.js): Pin < (i 0), Pin > (i 1), Sticky
 // Outlet 0 -> mapper.js (through deferlow):
 //   "ctl k v"   an encoder moved, set knob k to v (0..100)
 //   "pbtn p"    one of the 8 bottom buttons pressed: preset p
 //   "storepreset p"  Shift held + bottom button p: save the knobs in preset p
 //   "sel k"     encoder of knob k touched: edit that knob in the device
-//   "setmain v", "setsticky v"
+//   "setpin i v", "setsticky v"
 //               settings changed by another Mapper (shared by all the Mappers of the Set):
 //               mapper.js shows and saves them
 // Also: "takeover <device id>" (receive mapper_lc3_handover, sent by another Mapper with
@@ -37,10 +37,10 @@
 //     without changing the track selected in Live. Selecting a track in Live gives the LC3
 //     to that track's Mapper again (or releases it; with Sticky on, a track without a
 //     Mapper leaves the LC3 where it is).
-//   - Function (CC 31 on channel 7, found in Live) hands the LC3 to the Main Mapper (one per
-//     Set).
-//   - at Set open, if the selected track has no Mapper, the LC3 goes to the Main Mapper,
-//     else to the first Mapper of the Set.
+//   - Shift + Track < / > hand the LC3 to the Mapper pinned "Pin <" / "Pin >" (one each
+//     per Set, in its Settings).
+//   - at Set open, if the selected track has no Mapper, the LC3 goes to the Pin < Mapper,
+//     else the Pin > one, else the first Mapper of the Set.
 //
 // LC3 MIDI (programmer's reference guide v1.1, DAW mode):
 //   DAW mode on/off: note 12 on channel 16 (9Fh 0Ch 7Fh / 00h)
@@ -94,7 +94,6 @@ var PRESETS = 8;
 // Track < > buttons: not in Novation's guide (the controls map is a picture without these
 // numbers): the numbers of Novation's other DAW-mode controllers, to be checked.
 var TRACK_LEFT_CC = 103, TRACK_RIGHT_CC = 102;
-var FUNCTION_CODE = 6 * 128 + 31; // Function: CC 31 on channel 7 (found in Live)
 var NAV_LED = [40, 40, 44];      // Track buttons: dim white when there is another Mapper
 // Not the Global's name: a named Global receives the messages sent to its name.
 var RECEIVER = "mapper_lc3_handover";
@@ -879,7 +878,7 @@ function trackOf(id) {
     return 0;
 }
 
-// ---------------------------------------------------------------- other buttons: Track, Function
+// ---------------------------------------------------------------- Track buttons
 // A button is known by a code: channel (0-15) * 128 + CC.
 
 var auxObservers = {};            // control id -> LiveAPI
@@ -887,7 +886,8 @@ var auxGrabbed = [];              // control names
 var auxArming = false;            // observers report the current value when made: not a press
 var navTask = null;
 var navDir = 0;
-var mainTask = null;
+var pinTask = null;
+var pinTo = -1;
 
 function navName(cc) { return "Mapper_Button_CC" + cc; }
 
@@ -914,9 +914,9 @@ function auxControl(code) {
     return control;
 }
 
-// Track < > and Function: grabbed (their presses go to this Mapper only)
+// Track < >: grabbed (their presses go to this Mapper only)
 function linkAux() {
-    var codes = [FUNCTION_CODE];
+    var codes = [];
     for (var t = 0; t < TRACK_CHANNELS.length; t++)
         codes.push(TRACK_CHANNELS[t] * 128 + TRACK_LEFT_CC, TRACK_CHANNELS[t] * 128 + TRACK_RIGHT_CC);
     for (var cc = 104; cc <= 107; cc++) codes.push(15 * 128 + cc);   // Page? reported only
@@ -936,17 +936,17 @@ function auxPressed(code) {
     return function (args) {
         if (args[0] !== "value" || !linked || auxArming || Number(args[1]) <= 0) return;
         // Live does not allow changes from a notification: act from a Task
-        if (code === FUNCTION_CODE) {
-            post("Mapper LC3: button " + codeText(code) + " = Function\n");
-            if (!mainTask) mainTask = new Task(safe(goMain), this);
-            mainTask.schedule(0);
-            return;
-        }
         var cc = code & 0x7F;
         var dir = TRACK_CHANNELS.indexOf(code >> 7) < 0 ? 0 : cc === TRACK_RIGHT_CC ? 1 : cc === TRACK_LEFT_CC ? -1 : 0;
         post("Mapper LC3: button " + codeText(code) +
              (dir ? " = Track " + (dir > 0 ? ">" : "<") : ", not used") + "\n");
         if (!dir) return;
+        if (shiftHeld) {                 // Shift + Track < / >: to the pinned Mapper
+            pinTo = dir < 0 ? 0 : 1;
+            if (!pinTask) pinTask = new Task(safe(goPin), this);
+            pinTask.schedule(0);
+            return;
+        }
         navDir = dir;
         if (!navTask) navTask = new Task(safe(navigate), this);
         navTask.schedule(0);
@@ -964,13 +964,17 @@ function navigate() {
     handOver(next);
 }
 
-// Function: to the Main Mapper; already there, it stays
-function goMain() {
-    if (!linked) return;
-    var target = mainId();
-    if (!target) { post("Mapper LC3: Function: no Main Mapper in this Set (Mapper Settings)\n"); return; }
-    if (target === myDeviceId) { post("Mapper LC3: Function: already on the Main Mapper\n"); return; }
-    post("Mapper LC3: Function: LC3 handed to the Main Mapper " + target + "\n");
+function pinText(i) { return i ? "Pin >" : "Pin <"; }
+
+// Shift + Track < / >: to the Mapper pinned there; already there, it stays
+function goPin() {
+    var i = pinTo;
+    pinTo = -1;
+    if (!linked || i < 0) return;
+    var target = pinId(i);
+    if (!target) { post("Mapper LC3: Shift + Track: no Mapper is " + pinText(i) + " in this Set (Mapper Settings)\n"); return; }
+    if (target === myDeviceId) { post("Mapper LC3: Shift + Track: already on " + pinText(i) + "\n"); return; }
+    post("Mapper LC3: Shift + Track: LC3 handed to " + pinText(i) + " (Mapper " + target + ")\n");
     handOver(target);
 }
 
@@ -986,40 +990,43 @@ function handOver(next) {
 }
 
 // ---------------------------------------------------------------- settings (shared)
-// Main: one Mapper of the Set, the one Function goes to. Sticky is the LC3's: the same for
-// every Mapper. Both in the Global; each Mapper's poll tells its mapper.js what another
-// Mapper changed (mapper.js saves it with the Set).
+// Pin < and Pin >: one Mapper of the Set each, the ones Shift + Track < / > go to. Sticky is
+// the LC3's: the same for every Mapper. All in the Global (pin0, pin1, sticky); each
+// Mapper's poll tells its mapper.js what another Mapper changed (mapper.js saves it).
 
 var pendingSettings = null;
 var settingsReady = false;
-var isMainHere = false;
+var pinsHere = [false, false];
 var stickyOn = false;
 
-function mainAlive(id) { return !!id && orderedMappers().indexOf(id) >= 0; }
+function alive(id) { return !!id && orderedMappers().indexOf(id) >= 0; }
 
-function mainId() {
-    var g = sharedState();
-    return mainAlive(g.main) ? g.main : 0;
+function pinId(i) {
+    var id = sharedState()["pin" + i];
+    return alive(id) ? id : 0;
 }
 
-function settings(m, st) {
-    pendingSettings = [Number(m) ? 1 : 0, Number(st) ? 1 : 0];
+function settings(p0, p1, st) {
+    pendingSettings = [Number(p0) ? 1 : 0, Number(p1) ? 1 : 0, Number(st) ? 1 : 0];
     if (ready) applySettings();
 }
 
 // The first Mapper of the Set to load gives Sticky, the others adopt it. Two Mappers saved
-// as Main (a copy): the first to load keeps it.
+// with the same pin (a copy): the first to load keeps it.
 function applySettings() {
     var s = pendingSettings;
     if (!s) return;
     pendingSettings = null;
     var g = sharedState();
     var alone = orderedMappers().join() === String(myDeviceId);
-    if (alone || g.sticky === undefined) g.sticky = s[1];
-    isMainHere = !!s[0];
-    stickyOn = !!s[1];
-    if (s[0]) { if (alone || !mainAlive(g.main)) g.main = myDeviceId; }
-    else if (g.main === myDeviceId) g.main = 0;
+    if (alone || g.sticky === undefined) g.sticky = s[2];
+    stickyOn = !!s[2];
+    for (var i = 0; i < 2; i++) {
+        var key = "pin" + i;
+        pinsHere[i] = !!s[i];
+        if (s[i]) { if (alone || !alive(g[key])) g[key] = myDeviceId; }
+        else if (g[key] === myDeviceId) g[key] = 0;
+    }
     settingsReady = true;
     syncSettings(g);
 }
@@ -1027,17 +1034,21 @@ function applySettings() {
 // What the Global says and this Mapper's device does not show yet
 function syncSettings(g) {
     if (!settingsReady) return;
-    var m = g.main === myDeviceId;
-    if (m !== isMainHere) { isMainHere = m; outlet(0, "setmain", m ? 1 : 0); }
+    for (var i = 0; i < 2; i++) {
+        var p = g["pin" + i] === myDeviceId;
+        if (p !== pinsHere[i]) { pinsHere[i] = p; outlet(0, "setpin", i, p ? 1 : 0); }
+    }
     var st = !!g.sticky;
     if (st !== stickyOn) { stickyOn = st; outlet(0, "setsticky", st ? 1 : 0); evaluate(); }
 }
 
-function main(v) {
-    var g = sharedState();
-    isMainHere = !!Number(v);
-    if (isMainHere) g.main = myDeviceId;
-    else if (g.main === myDeviceId) g.main = 0;
+function pin(i, v) {
+    i = Number(i);
+    if (i !== 0 && i !== 1) return;
+    var g = sharedState(), key = "pin" + i;
+    pinsHere[i] = !!Number(v);
+    if (pinsHere[i]) g[key] = myDeviceId;
+    else if (g[key] === myDeviceId) g[key] = 0;
 }
 
 function sticky(v) {
@@ -1050,14 +1061,14 @@ function sticky(v) {
 
 var startTask = null;
 
-// Nobody has the LC3 and the selected track has no Mapper: to the Main Mapper, else to the
-// first Mapper of the Set
+// Nobody has the LC3 and the selected track has no Mapper: to the Pin < Mapper, else the
+// Pin > one, else the first Mapper of the Set
 function startup() {
     var g = sharedState();
     if (linked || g.owner || wanted || selectedHasMapper()) return;
-    var main = mainId(), target = main || orderedMappers()[0];
+    var p0 = pinId(0), p1 = pinId(1), target = p0 || p1 || orderedMappers()[0];
     if (target !== myDeviceId) return;
-    post("Mapper LC3: the LC3 goes to " + (main ? "the Main Mapper" : "the first Mapper of the Set") + "\n");
+    post("Mapper LC3: the LC3 goes to " + (p0 ? "Pin <" : p1 ? "Pin >" : "the first Mapper of the Set") + "\n");
     wanted = true;
     linkTries = 0;
     if (!linkTask) linkTask = new Task(safe(tryLink), this);
@@ -1193,7 +1204,8 @@ function presetstate(p, st) {
 
 function notifydeleted() {
     var g = sharedState();
-    if (g.main === myDeviceId) g.main = 0;
+    if (g.pin0 === myDeviceId) g.pin0 = 0;
+    if (g.pin1 === myDeviceId) g.pin1 = 0;
     unregisterMapper();
     unlink(true);
     if (!mapperIds().length) releaseAll();
