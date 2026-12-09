@@ -1,4 +1,5 @@
 // Mapper — mapping logic for up to 16 knobs x 4 targets.
+// Embedded in Mapper.amxd by build.py ([v8 @embed 1]); keep it ES5-compatible.
 //
 // Inlet messages (all from the patch):
 //   bang                 live.thisdevice: Live API ready (also after preset load / device save)
@@ -9,13 +10,19 @@
 //   clear s              Clear button of slot s
 //   rmin s v / rmax s v  range of slot s, in % (0..100)
 //   picked id N          live.map: the Live element the user clicked (through deferlow)
+//   pbtn p               preset button p (0-7) clicked: recall, or save if Store is on
+//   store v              Store button toggled
+//   preset n             "Preset" parameter (1-8) changed (automation, MIDI): recall
 //
 // Outlets:
 //   0: "r value"   r = remote index (k*4+s), value 0..1  -> live.remote~ left inlet (@normalized 1)
 //   1: "r id N"    -> live.remote~ right inlet (N = 0 releases the parameter)
 //   2: 1 / 0       -> live.map: start / stop listening for a click in Live
 //
-// State (targets and ranges) is saved in the Live Set through a [pattr] bound to this
+// Presets: 8 snapshots of the 16 knob values. Recalling one sets the knobs, which
+// drives their targets.
+//
+// State (targets, ranges and presets) is saved in the Live Set through a [pattr] bound to this
 // object (getvalueof / setvalueof), as a JSON string. Live ids change between sessions,
 // so targets are saved by path (unquotedpath) and resolved again on load.
 
@@ -37,6 +44,13 @@ var pendingState = null;
 var thisDeviceId = 0;
 var refreshTask = null;
 
+var PRESETS = 8;
+var presets = [];       // presets[p] = [16 knob values 0..100] or null
+var currentPreset = -1;
+var storeMode = false;
+var presetColor = null; // theme text color of the preset buttons, read at init
+for (var p = 0; p < PRESETS; p++) presets[p] = null;
+
 function emptySlot() {
     return { id: 0, path: "", label: "", lo: 0, hi: 1 };
 }
@@ -51,8 +65,12 @@ for (var k = 0; k < MAX_KNOBS; k++) {
 
 function remoteIndex(k, s) { return k * SLOTS + s; }
 
+// The patcher, taken from `this` when Max calls bang(): helpers called from other
+// functions don't rely on what `this` is (legacy js and v8 differ there).
+var thePatcher = null;
+
 function ui(name) {
-    return this.patcher.getnamed(name);
+    return thePatcher ? thePatcher.getnamed(name) : null;
 }
 
 function uiSet(name, a) {
@@ -133,15 +151,22 @@ function setListening(s) {
 }
 
 function refreshEditor() {
-    uiSet("edit_title", "Knob " + (editKnob + 1));
+    uiSet("edit_title", "Knob " + (editKnob + 1) + " targets");
     for (var s = 0; s < SLOTS; s++) {
         var t = targets[editKnob][s];
-        uiSet("slot_name_" + s, t.id ? t.label : (listenSlot === s ? "click a parameter..." : "-"));
+        uiSet("slot_name_" + s, t.id ? t.label : (listenSlot === s ? "click a parameter in Live..." : "empty: click Map"));
         uiSet("slot_min_" + s, t.lo * 100);
         uiSet("slot_max_" + s, t.hi * 100);
         uiSet("slot_map_" + s, listenSlot === s ? 1 : 0);
     }
-    for (var k = 0; k < MAX_KNOBS; k++) uiSet("sel_" + k, k === editKnob ? 1 : 0);
+    for (var k = 0; k < MAX_KNOBS; k++) {
+        uiSet("sel_" + k, k === editKnob ? 1 : 0);
+        // "edit 2": the knob controls 2 parameters
+        var n = 0;
+        for (var j = 0; j < SLOTS; j++) if (targets[k][j].id) n++;
+        var o = ui("sel_" + k), label = n ? "edit " + n : "edit";
+        if (o) { o.setattr("text", label); o.setattr("texton", label); }
+    }
 }
 
 function applyVisibility() {
@@ -157,6 +182,7 @@ function applyVisibility() {
 
 function bang() {
     // Called again after every preset load and device save: stay idempotent.
+    thePatcher = this.patcher;
     ready = true;
     thisDeviceId = Number(new LiveAPI("this_device").id);
     if (pendingState !== null) {
@@ -167,6 +193,7 @@ function bang() {
     sendAllValues();
     applyVisibility();
     refreshEditor();
+    refreshPresets();
     if (!refreshTask) {
         refreshTask = new Task(refreshPaths, this);
         refreshTask.interval = 2000;
@@ -294,6 +321,65 @@ function refreshPaths() {
     }
 }
 
+// ---------------------------------------------------------------- presets
+
+function pbtn(p) {
+    if (p < 0 || p >= PRESETS) return;
+    if (storeMode) {
+        storePreset(p);
+        storeMode = false;
+    } else if (presets[p]) {
+        recallPreset(p);
+    }
+    refreshPresets();
+}
+
+function store(v) {
+    storeMode = !!v;
+    refreshPresets();
+}
+
+function preset(n) {
+    var p = Math.floor(n) - 1;
+    // Live restores parameters before the device is ready: just remember the value then.
+    if (!ready) { currentPreset = p; return; }
+    if (p === currentPreset || p < 0 || p >= PRESETS || !presets[p]) return;
+    recallPreset(p);
+    refreshPresets();
+}
+
+function storePreset(p) {
+    presets[p] = [];
+    for (var k = 0; k < MAX_KNOBS; k++) presets[p][k] = Math.round(knobVals[k] * 10000) / 100;
+    currentPreset = p;
+    uiSet("preset_param", p + 1);
+    notifyclients();
+}
+
+function recallPreset(p) {
+    currentPreset = p;
+    uiSet("preset_param", p + 1);
+    // Sending the value to each dial makes it output, as if turned: Live records the
+    // change and the dial's value reaches knob() and the targets.
+    for (var k = 0; k < MAX_KNOBS; k++) {
+        var d = ui("knob_" + k);
+        if (d) d.message("float", presets[p][k]);
+    }
+}
+
+function refreshPresets() {
+    uiSet("preset_store", storeMode ? 1 : 0);
+    for (var p = 0; p < PRESETS; p++) {
+        var b = ui("preset_" + p);
+        if (!b) continue;
+        if (presetColor === null) presetColor = b.getattr("activetextcolor");
+        var c = presetColor;
+        // empty slots are dimmed
+        if (c && c.length === 4) b.setattr("activetextcolor", [c[0], c[1], c[2], presets[p] ? c[3] : c[3] * 0.3]);
+        b.message("set", p === currentPreset ? 1 : 0);
+    }
+}
+
 // ---------------------------------------------------------------- pattr
 
 function getvalueof() {
@@ -304,7 +390,7 @@ function getvalueof() {
             if (t.path || t.lo !== 0 || t.hi !== 1)
                 out.push([k, s, t.path, t.lo, t.hi]);
         }
-    return JSON.stringify(out);
+    return JSON.stringify({ t: out, p: presets });
 }
 
 function setvalueof() {
@@ -316,6 +402,7 @@ function setvalueof() {
         applyAllIds();
         sendAllValues();
         refreshEditor();
+        refreshPresets();
     } else {
         pendingState = str;
     }
@@ -328,6 +415,9 @@ function applyAllIdsReleased() {
 function applyState(str) {
     var data;
     try { data = JSON.parse(str); } catch (e) { post("Mapper: bad saved state\n"); return; }
+    if (data && data.t === undefined) data = { t: data, p: [] };  // format before presets
+    for (var p = 0; p < PRESETS; p++) presets[p] = (data.p && data.p[p]) ? data.p[p] : null;
+    data = data.t || [];
     for (var k = 0; k < MAX_KNOBS; k++)
         for (var s = 0; s < SLOTS; s++) targets[k][s] = emptySlot();
     for (var i = 0; i < data.length; i++) {

@@ -10,7 +10,11 @@ Target: Ableton Live 12.4, Max 9.1.4, macOS.
   `.venv/`, `.claude/`).
 - The `.amxd` is generated: edit `build.py` / the `.js` files, then rebuild with
   `.venv/bin/python <device>/build.py`. Commit the rebuilt `.amxd` with the sources.
-- JS logic for `[js]` objects is ES5 (Max's legacy `js`). Test it outside Max with Node and a
-  fake `LiveAPI` (see `mapper/test/`): `node <device>/test/*.test.js`.
+- Each device must be **a single `.amxd` file** the user can drag into Live: JS logic is kept in
+  a `.js` source file and embedded at build time as `[v8 @embed 1]` (see `mapper/build.py`).
+  Keep the JS ES5-compatible. Test it outside Max with Node and a fake `LiveAPI`
+  (see `mapper/test/`): `node <device>/test/*.test.js`.
+- The Cycling '74 reference (docs.cycling74.com) is reachable from this environment: check
+  objects and APIs there rather than from memory.
 - MaxPyLang comes from GitHub, not PyPI (the PyPI release is older than its docs): see
   `requirements.txt`.

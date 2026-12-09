@@ -46,7 +46,14 @@ var picker = [];   // outlet 2 (to live.map)
 var notified = 0;
 function box(name) {
     return {
-        message: function (sel, v) { uiState[name] = String(v); },
+        message: function (sel, v) {
+            uiState[name] = String(v);
+            // a dial receiving a float outputs it, like in Max: back into the mapper
+            var k = /^knob_(\d+)$/.exec(name);
+            if (k && sel === "float") sandbox.knob(Number(k[1]), v);
+        },
+        getattr: function () { return [0.9, 0.9, 0.9, 1]; },
+        setattr: function (a, v) { uiState[name + "." + a] = (v && v.join) ? v.join(" ") : String(v); },
         set hidden(v) { uiState[name + ".hidden"] = v; }
     };
 }
@@ -59,11 +66,11 @@ var sandbox = {
     notifyclients: function () { notified++; },
     arrayfromargs: function (a) { return Array.prototype.slice.call(a); },
     post: function () {},
-    patcher: { getnamed: box }
 };
 vm.createContext(sandbox);
 var src = fs.readFileSync(path.join(__dirname, "..", "mapper.js"), "utf8");
-vm.runInContext(src.replace(/this\.patcher/g, "patcher"), sandbox);
+vm.runInContext(src, sandbox);
+sandbox.patcher = { getnamed: box };  // what `this.patcher` is when Max calls bang()
 var m = sandbox;
 
 function last(r, kind) {
@@ -86,7 +93,7 @@ assert.strictEqual(tasks.length, 1, "repeated bangs (preset load, save) create o
 m.knob(0, 50);
 m.map(0, 1);
 assert.deepStrictEqual(picker, [1], "Map starts live.map");
-assert.strictEqual(uiState["slot_name_0"], "click a parameter...");
+assert.strictEqual(uiState["slot_name_0"], "click a parameter in Live...");
 click(41);
 assert.deepStrictEqual(last(0, "id"), [0, "id", 41]);
 assert.deepStrictEqual(last(0), [0, 0.5]);
@@ -134,7 +141,9 @@ assert.deepStrictEqual(last(8, "id"), [8, "id", 12]);
 m.count(0);
 assert.deepStrictEqual(last(8, "id"), [8, "id", 0]);
 assert.strictEqual(uiState["knob_2.hidden"], 1);
-assert.strictEqual(uiState["edit_title"], "Knob 1", "edit selection falls back to knob 1");
+assert.strictEqual(uiState["edit_title"], "Knob 1 targets", "edit selection falls back to knob 1");
+assert.strictEqual(uiState["sel_0.text"], "edit 2", "edit button shows the number of targets");
+assert.strictEqual(uiState["sel_1.text"], "edit");
 m.count(3);
 assert.deepStrictEqual(last(8, "id"), [8, "id", 12]);
 assert.strictEqual(uiState["knob_15.hidden"], 0);
@@ -143,11 +152,11 @@ assert.strictEqual(uiState["knob_15.hidden"], 0);
 m.sel(2);
 m.clear(0);
 assert.deepStrictEqual(last(8, "id"), [8, "id", 0]);
-assert.strictEqual(uiState["slot_name_0"], "-");
+assert.strictEqual(uiState["slot_name_0"], "empty: click Map");
 
 // ---- save / reload through pattr
 var saved = m.getvalueof();
-assert.deepStrictEqual(JSON.parse(saved), [
+assert.deepStrictEqual(JSON.parse(saved).t, [
     [0, 0, "live_set tracks 0 devices 2 parameters 5", 0, 1],
     [0, 1, "live_set tracks 0 devices 0 parameters 1", 1, 0.2]
 ]);
@@ -174,8 +183,51 @@ assert.deepStrictEqual(last(12, "id"), [12, "id", 12], "knob 4 slot 1 mapped");
 m.setvalueof(saved);
 delete live[21];
 tasks[0].run();
-var after = JSON.parse(m.getvalueof());
+var after = JSON.parse(m.getvalueof()).t;
 assert.strictEqual(after.length, 2);
 assert.strictEqual(after[1][2], "", "path dropped");
+
+// ---- presets
+m.setvalueof(JSON.stringify([]));            // old format (targets only, empty): no presets
+assert.strictEqual(uiState["preset_0.activetextcolor"], "0.9 0.9 0.9 0.3", "empty preset dimmed");
+m.setvalueof(saved);
+m.knob(0, 10); m.knob(5, 70);
+m.pbtn(2);                                    // empty slot, Store off: nothing
+assert.strictEqual(uiState["preset_2"], "0");
+m.store(1);
+assert.strictEqual(uiState["preset_store"], "1");
+m.pbtn(2);                                    // Store on: save into preset 3
+assert.strictEqual(uiState["preset_store"], "0", "Store turns off after saving");
+assert.strictEqual(uiState["preset_2"], "1", "saved preset is the current one");
+assert.strictEqual(uiState["preset_2.activetextcolor"], "0.9 0.9 0.9 1", "filled preset not dimmed");
+assert.strictEqual(uiState["preset_param"], "3");
+
+m.knob(0, 90); m.knob(5, 0);
+m.store(1); m.pbtn(4);                        // preset 5 = 90 / 0
+out = [];
+m.pbtn(2);                                    // recall preset 3
+assert.strictEqual(uiState["knob_0"], "10");
+assert.strictEqual(uiState["knob_5"], "70");
+assert.deepStrictEqual(last(0), [0, 0.1], "recall drives the targets");
+assert.strictEqual(uiState["preset_param"], "3");
+
+m.preset(5);                                  // Preset parameter (automation / MIDI)
+assert.strictEqual(uiState["knob_0"], "90");
+m.preset(8);                                  // empty: ignored
+assert.strictEqual(uiState["knob_0"], "90");
+
+var withPresets = JSON.parse(m.getvalueof());
+assert.deepStrictEqual(withPresets.p[2].slice(0, 6), [10, 0, 0, 0, 0, 70]);
+assert.strictEqual(withPresets.p[0], null);
+
+// reload: presets come back; the Preset value restored before init does not recall
+vm.runInContext("ready = false; pendingState = null; currentPreset = -1; for (var p = 0; p < PRESETS; p++) presets[p] = null;", sandbox);
+m.setvalueof(JSON.stringify(withPresets));
+m.knob(0, 33);
+m.preset(3);
+m.bang();
+assert.strictEqual(uiState["preset_2"], "1", "current preset restored");
+assert.strictEqual(uiState["preset_4.activetextcolor"], "0.9 0.9 0.9 1");
+assert.ok(Math.abs(last(0)[1] - 0.33) < 1e-9, "knob value from the Set kept at load");
 
 console.log("mapper.js: all tests passed");

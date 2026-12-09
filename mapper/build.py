@@ -13,7 +13,7 @@ HERE = Path(__file__).resolve().parent
 os.chdir(HERE)  # maxpylang reads mapper.js from the current folder to size the js object
 
 DEVICE = "Mapper.amxd"
-MAX_KNOBS, SLOTS, COLS = 16, 4, 8
+MAX_KNOBS, SLOTS, COLS, PRESETS = 16, 4, 8, 8
 DEVICE_WIDTH = 692
 
 patch = mp.MaxPatch()
@@ -78,50 +78,86 @@ def to_mapper(src, prefix, x, y):
     connections.extend([(src.outs[0], pre.ins[0]), (pre.outs[0], mapper.ins[0])])
 
 
-# --- knob count selector -----------------------------------------------------
-count = ui("live.tab", [4, 4, 120, 16], varname="knob_count")
+# --- header: knob count, presets --------------------------------------------------
+count = ui("live.tab", [4, 4, 84, 16], varname="knob_count",
+           annotation="Number of knobs shown: 2, 4, 8 or 16. Hidden knobs release their "
+                      "targets and keep their mapping for when they are shown again.")
 count.parameter("Knob Count", options=["2", "4", "8", "16"], initial=2)
 hide_param(count, 1)
 to_mapper(count, "count", 20, 300)
 
+PX = 100  # preset row
+for p in range(PRESETS):
+    b = ui("live.text", [PX + p * 22, 4, 20, 16], varname=f"preset_{p}", mode=1,
+           text=str(p + 1), texton=str(p + 1),
+           annotation=f"Preset {p + 1}: click to recall the knob values saved here. "
+                      "To save the current knob values here, turn Store on, then click. "
+                      "Dimmed: empty.")
+    b.parameter(f"Preset Button {p + 1}")
+    hide_param(b)
+    to_mapper(b, f"pbtn {p}", 20 + p * 110, 120)
+
+store = ui("live.text", [PX + PRESETS * 22 + 2, 4, 40, 16], varname="preset_store", mode=1,
+           text="Store", texton="Store",
+           annotation="Store: turn on, then click a preset button to save the current knob values there.")
+store.parameter("Store")
+hide_param(store)
+to_mapper(store, "store", 900, 120)
+
+preset_param = ui("live.numbox", [PX + PRESETS * 22 + 46, 4, 30, 16], varname="preset_param",
+                  annotation="Preset: the current preset (1-8). Automate it or map it to a MIDI "
+                             "control to switch presets; empty presets are skipped.")
+preset_param.parameter("Preset", 1, PRESETS, initial=1, integer=True, unit="int")
+to_mapper(preset_param, "preset", 1010, 120)
+
 # --- knobs -------------------------------------------------------------------
 for k in range(MAX_KNOBS):
     row, col = divmod(k, COLS)
-    x, y = 4 + col * 48, 24 + row * 72
-    dial = ui("live.dial", [x, y, 44, 48], varname=f"knob_{k}")
+    x, y = 4 + col * 48, 26 + row * 70
+    dial = ui("live.dial", [x, y, 44, 48], varname=f"knob_{k}",
+              annotation=f"Knob {k + 1}: controls the Live parameters mapped to it. "
+                         "Click edit below to choose them.")
     dial.parameter(f"Knob {k + 1}", 0, 100, initial=0, unit="percent")
     to_mapper(dial, f"knob {k}", 20 + k * 110, 200)
 
-    edit = ui("live.text", [x + 4, y + 50, 36, 14], varname=f"sel_{k}", mode=1, text="edit", texton="edit")
+    edit = ui("live.text", [x, y + 49, 44, 14], varname=f"sel_{k}", mode=1, text="edit", texton="edit",
+              annotation=f"Show the targets of knob {k + 1} in the panel on the right. "
+                         "The number is how many parameters it controls.")
     edit.parameter(f"Edit {k + 1}")
     hide_param(edit)
     to_mapper(edit, f"sel {k}", 20 + k * 110, 240)
 
 # --- editor for the selected knob ----------------------------------------------
 EX = 400
-ui("live.comment", [EX, 4, 120, 18], varname="edit_title", text="Knob 1")
-ui("live.comment", [EX + 190, 4, 40, 18], text="Min %")
-ui("live.comment", [EX + 230, 4, 40, 18], text="Max %")
+ui("live.line", [EX - 10, 4, 5, 156], orientation=0)
+ui("live.comment", [EX, 4, 186, 18], varname="edit_title", text="Knob 1 targets")
+ui("live.comment", [EX + 190, 4, 40, 18], text="Min")
+ui("live.comment", [EX + 230, 4, 40, 18], text="Max")
 for s in range(SLOTS):
-    y = 26 + s * 34
-    m = ui("live.text", [EX, y, 36, 16], varname=f"slot_map_{s}", mode=1, text="Map", texton="...")
+    y = 26 + s * 32
+    m = ui("live.text", [EX, y, 36, 16], varname=f"slot_map_{s}", mode=1, text="Map", texton="...",
+           annotation="Map: turn on, then click any parameter in Live (device knob, rack macro, "
+                      "volume, send...). It then follows this knob.")
     m.parameter(f"Map {s + 1}")
     hide_param(m)
     to_mapper(m, f"map {s}", 20 + s * 110, 560)
 
-    ui("live.comment", [EX + 40, y, 146, 16], varname=f"slot_name_{s}", text="-")
+    ui("live.comment", [EX + 40, y, 146, 16], varname=f"slot_name_{s}", text="empty: click Map")
 
-    lo = ui("live.numbox", [EX + 190, y, 36, 16], varname=f"slot_min_{s}")
+    lo = ui("live.numbox", [EX + 190, y, 36, 16], varname=f"slot_min_{s}",
+            annotation="Min: the target's value when the knob is at 0 %. Min above Max reverses the knob.")
     lo.parameter(f"Min {s + 1}", 0, 100, initial=0, unit="percent")
     hide_param(lo)
     to_mapper(lo, f"rmin {s}", 20 + s * 110, 600)
 
-    hi = ui("live.numbox", [EX + 230, y, 36, 16], varname=f"slot_max_{s}")
+    hi = ui("live.numbox", [EX + 230, y, 36, 16], varname=f"slot_max_{s}",
+            annotation="Max: the target's value when the knob is at 100 %.")
     hi.parameter(f"Max {s + 1}", 0, 100, initial=100, unit="percent")
     hide_param(hi)
     to_mapper(hi, f"rmax {s}", 20 + s * 110, 640)
 
-    c = ui("live.text", [EX + 272, y, 16, 16], varname=f"slot_clear_{s}", mode=0, text="x")
+    c = ui("live.text", [EX + 272, y, 16, 16], varname=f"slot_clear_{s}", mode=0, text="x",
+           annotation="Remove this target: the parameter is released and works normally again.")
     c.parameter(f"Clear {s + 1}")
     hide_param(c)
     to_mapper(c, f"clear {s}", 20 + s * 110, 680)
@@ -139,8 +175,22 @@ for r in range(n):
 patch.connect(*connections)
 patch.save(DEVICE, device_type="audio_effect")
 
-# Device view: open in presentation, fixed width.
+# Post-process the saved device:
+# - open in presentation, fixed width;
+# - embed mapper.js in the device: the [js mapper.js] box (used above so maxpylang knows its
+#   inlets and outlets) becomes [v8 @embed 1] holding the code, as Max 9 saves it. The .amxd
+#   is then a single file: no .js next to it, no Freeze needed.
 data = load_amxd(DEVICE)
 data["patcher"].update(openinpresentation=1, devicewidth=float(DEVICE_WIDTH))
+code = (HERE / "mapper.js").read_text()
+for entry in data["patcher"]["boxes"]:
+    box = entry["box"]
+    if str(box.get("text", "")).startswith("js ") and box["text"].endswith("mapper.js"):
+        box.update(text="v8 @embed 1", filename="none",
+                   saved_object_attributes={"embed": 1, "parameter_enable": 0},
+                   textfile={"text": code, "filename": "none", "flags": 1, "embed": 1, "autowatch": 1})
+        break
+else:
+    raise RuntimeError("js mapper.js box not found")
 save_amxd(data, DEVICE, device_type="audio_effect")
 print("built", HERE / DEVICE)
