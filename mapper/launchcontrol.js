@@ -47,6 +47,8 @@
 //   - Page Up: Lock. The LC3 stays on this Mapper whatever track is selected in Live (Track
 //     < > and Shift + Track still move it, and the Lock goes along). Page Up again: unlocked,
 //     the LC3 follows the selection again (Sticky or not). Dim green, bright when locked.
+//   - Shift + Page Up: Live shows this Mapper (its track and the device selected).
+//   - Track < >: light blue; deeper blue while Shift is held.
 //   - Page Down: edit mode. The screen shows EDIT and the knob; touching an encoder picks the
 //     knob; bottom buttons 1-4 map its slots 1-4 (then click a parameter in Live: the button
 //     blinks meanwhile; lit in the knob's colour when mapped), 5-8 clear them (red when
@@ -61,7 +63,7 @@
 //   the 8 buttons under the encoders: CC 37-44 on channel 1 (127 pressed, 0 released).
 //   Track < / >: CC 103 / 102, Page Up / Down: CC 106 / 107 (not in the guide, found in
 //   Live), taken on channels 1 and 16. Mode and Function are the LC3's own (Mode + Function
-//   changes its mode): not registered; their LEDs are turned off (MODE_LED_CCS).
+//   changes its mode): not used. Mode has no CC (its LED is the LC3's own).
 //   screen: SysEx F0 00 20 29 02 16, then 04 <target> <config> (configure a display) and
 //   06 <target> <field> <text> (set a text field). Encoder displays use target = their CC.
 //   LED colour: SysEx ... 01 53 <CC> <R> <G> <B> (0-127 each). Encoders take their knob's colour.
@@ -109,8 +111,8 @@ var PRESETS = 8;
 // Track < > buttons: not in Novation's guide (its controls map is a picture without these
 // numbers): the numbers of Novation's other DAW-mode controllers, which work in Live.
 var TRACK_LEFT_CC = 103, TRACK_RIGHT_CC = 102;
-var NAV_DIM = [3, 12, 30];       // Track buttons: dim light blue when there is another Mapper
-var NAV_ON = [24, 70, 127];      // pressed, or Shift held and a pinned Mapper to go to
+var NAV_DIM = [3, 12, 30];       // Track buttons: light blue, always
+var NAV_SHIFT = [0, 20, 127];    // Shift held (Shift + Track: to Pin A / Pin B): deeper blue
 var PAGE_DIM = [20, 5, 0];       // Page Down: dim orange, always (edit mode is there)
 var PAGE_ON = [127, 40, 0];      // edit mode on
 var LOCK_DIM = [6, 26, 8];       // Page Up: dim light green, always (Lock is there)
@@ -131,9 +133,6 @@ var TRACK_CHANNELS = [0, 15];
 // Page Up / Down: not in Novation's guide either (its picture gives no number); found in
 // Live. Taken on the same channels as Track.
 var PAGE_UP_CC = 106, PAGE_DOWN_CC = 107;
-// Mode and Function: their numbers are not known (not in the guide); the free numbers between
-// Track and Page, turned off at each paint (an LED that does not exist ignores it).
-var MODE_LED_CCS = [104, 105];
 // LED colours, RGB 0-127
 var GREY = [85, 85, 85];         // knob colour until mapper.js sends one (default grey)
 var ORANGE = [127, 84, 16];      // current preset (the device's accent)
@@ -440,7 +439,6 @@ function paint() {
     if (editMode) showEdit(); else showIdle();
     showNav();
     showPage();
-    for (i = 0; i < MODE_LED_CCS.length; i++) led(MODE_LED_CCS[i], OFF);
 }
 
 // The LC3 is let go without a word: its LEDs and DAW mode stay as they are, the next Mapper
@@ -796,17 +794,12 @@ function showPage() {
     led(PAGE_DOWN_CC, editMode ? PAGE_ON : PAGE_DIM);
 }
 
-// Track < >: dim light blue when there is another Mapper to go to; Shift held: bright where a
-// pinned Mapper (not this one) is to go to (Shift + Track < / >)
+// Track < >: two colours only, the same whatever the Mapper: light blue, deeper blue while
+// Shift is held (Shift + Track < / >: Pin A / Pin B)
 function showNav() {
-    var nav = mapperIds().length > 1 ? NAV_DIM : OFF;
-    var left = nav, right = nav;
-    if (shiftHeld) {
-        if (pinId(0) && pinId(0) !== myDeviceId) left = NAV_ON;
-        if (pinId(1) && pinId(1) !== myDeviceId) right = NAV_ON;
-    }
-    led(TRACK_LEFT_CC, left);
-    led(TRACK_RIGHT_CC, right);
+    var c = shiftHeld ? NAV_SHIFT : NAV_DIM;
+    led(TRACK_LEFT_CC, c);
+    led(TRACK_RIGHT_CC, c);
 }
 
 function setEdit(on) {
@@ -949,7 +942,10 @@ function isMine() {
 }
 
 function selectionChanged() {
-    wanted = false;               // the LC3 follows the selection again
+    // the LC3 follows the selection again; not after Shift + Page Up (focus) brought Live here
+    var keep = focusing && linked && selectedTrackId() === myTrackId;
+    focusing = false;
+    wanted = keep;
     if (ready && myTrackId && selectedTrackId() === myTrackId)
         post("Mapper LC3: this track selected: " + (linked ? "already linked" : "linking") + "\n");
     if (ready) evaluate();
@@ -1088,8 +1084,12 @@ function auxPressed(code) {
         var cc = code & 0x7F, onTrackCh = TRACK_CHANNELS.indexOf(code >> 7) >= 0;
         var dir = !onTrackCh ? 0 : cc === TRACK_RIGHT_CC ? 1 : cc === TRACK_LEFT_CC ? -1 : 0;
         var page = !onTrackCh ? 0 : cc === PAGE_UP_CC ? 1 : cc === PAGE_DOWN_CC ? -1 : 0;
-        if (Number(args[1]) <= 0) { if (dir) showNav(); return; }   // released: Track dim again
-        if (dir) led(cc, NAV_ON);
+        if (Number(args[1]) <= 0) return;                            // released
+        if (page > 0 && shiftHeld) {      // Shift + Page Up: show this Mapper in Live
+            if (!focusTask) focusTask = new Task(safe(focus), this);
+            focusTask.schedule(0);
+            return;
+        }
         if (page > 0) { setLock(!lockOn); return; }
         if (page < 0) { setEdit(!editMode); return; }
         if (!dir) return;
@@ -1115,6 +1115,22 @@ function navigate() {
     var next = ids[(at + dir + ids.length) % ids.length];
     post("Mapper LC3: Track " + (dir > 0 ? ">" : "<") + ": LC3 handed to the Mapper " + next + "\n");
     handOver(next);
+}
+
+// Shift + Page Up: Live shows the Mapper that has the LC3: its track selected, the device
+// selected and the device view open. The LC3 stays on it (even if not the track's first Mapper).
+var focusTask = null;
+var focusing = false;
+
+function focus() {
+    if (!linked || !myTrackId) return;
+    focusing = true;
+    var view = new LiveAPI("live_set view");
+    if (selectedTrackId() !== myTrackId) view.set("selected_track", "id", myTrackId);
+    else focusing = false;                   // no selection change to come
+    view.call("select_device", "id", myDeviceId);
+    new LiveAPI("live_app view").call("show_view", "Detail/DeviceChain");
+    post("Mapper LC3: Shift + Page Up: this Mapper shown in Live\n");
 }
 
 function pinText(i) { return i ? "Pin B" : "Pin A"; }

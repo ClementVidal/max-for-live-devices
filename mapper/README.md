@@ -82,6 +82,8 @@ Live > Settings > Link, Tempo & MIDI :
 - **Page Up (Lock)** : le LC3 reste sur ce Mapper, quelle que soit la piste sélectionnée.
   Track < > et Shift + Track le déplacent encore (le Lock suit). Page Up à nouveau : il suit
   de nouveau la sélection.
+- **Shift + Page Up** : Live montre le Mapper qui a le LC3 (sa piste et le device
+  sélectionnés). Le LC3 y reste.
 
 **Pin A / Pin B** : deux raccourcis. On épingle un Mapper (Settings ⚙), puis Shift + Track <
 (Pin A) ou Shift + Track > (Pin B) y saute depuis n'importe où. Un Pin A et un Pin B par Set.
@@ -101,13 +103,12 @@ réglage pour tout le Set.
 - **8 boutons du bas** : rappellent les presets 1 à 8 (orange = courant, gris = enregistré,
   éteint = vide ; avec Store activé, ils enregistrent). **Shift maintenu** : ils clignotent en
   rouge, et un bouton enregistre les knobs dans son preset.
-- **Track < >** : bleu clair faible quand il y a un autre Mapper, vif à l'appui ; Shift
-  maintenu, vif du côté d'un Mapper épinglé.
+- **Track < >** : bleu clair ; bleu plus profond tant que Shift est maintenu (Shift + Track :
+  Pin A / Pin B). Toujours les mêmes, quel que soit le Mapper.
 - **Page Up** : Lock. Vert faible, vert vif quand verrouillé.
 - **Page Down** : mode édition. Orange faible, vif en mode édition.
 - **Mode** et **Function** ne sont pas utilisés : le LC3 s'en sert lui-même (Mode + Function
-  change son mode, ce qui casse le lien). Leur LED est éteinte (numéros supposés : CC 104 /
-  105, à vérifier).
+  change son mode, ce qui casse le lien). Mode n'a pas de CC : sa LED est gérée par le LC3.
 
 ### Mode édition (Page Down) : mapper depuis le LC3
 
@@ -215,11 +216,8 @@ Le guide de programmation (v1.1) donne les encodeurs (CC 13-28, canal 16), les 8
 autres contrôleurs Novation en mode DAW, déclaré sur les canaux 1 et 16 :
 - **Track < >** : CC 103 / 102, confirmés dans Live.
 - **Page Up / Down** : CC 106 / 107, relevés dans Live.
-- **Mode / Function** : inconnus. Leurs LED sont éteintes sur CC 104 / 105 (les numéros libres
-  entre Track et Page), sans certitude.
 
 ### Pas encore vérifié dans Live
 
 - Le rendu exact des couleurs LED choisies (Page, Track, slots du mode édition).
-- L'extinction de la LED Mode (CC 104 / 105 supposés).
 - L'affichage des banks sur le Push.

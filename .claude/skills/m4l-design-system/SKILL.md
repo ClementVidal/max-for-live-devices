@@ -230,8 +230,7 @@ at rest and bright when active, so a glance tells what a button does and whether
 | Item colour (encoder) | its colour at 12 % (value 0 %) | full at 100 % |
 | Mode button (Page Down: edit mode) | orange `20 5 0` | `127 40 0` |
 | Lock (Page Up: stay on this device) | light green `6 26 8` | `0 127 16` |
-| Buttons the device does not use (Mode, Function) | off | |
-| Navigation (Track < >) | light blue `3 12 30` (only if there is somewhere to go) | `24 70 127` (pressed / Shift toward a target) |
+| Navigation (Track < >) | light blue `3 12 30`, always | deeper blue `0 20 127` while Shift is held (its Shift function) |
 | Current item of a set (preset) | | orange `127 84 16` |
 | Filled item (preset saved) | white `24 24 28` | |
 | Assigned slot (edit mode) | | the item's colour at full brightness (grey -> white) |
@@ -308,6 +307,10 @@ This is the single source of truth for how devices look. When you build or chang
 - 2026-12-09, **Mapper**: Page Up / Down found in Live (CC 106 / 107): only Page Up's LED is
   lit now (it was lit on both guessed numbers until the first press).
 - 2026-12-09, **Mapper**: Page Up = Lock (new role, light green: the LC3 stays on this Mapper
-  whatever track is selected), Page Down = edit mode (orange moved there). Unused hardware
-  buttons (Mode, Function) are turned off rather than left in the controller's own colour.
-  Sticky on by default. Settings hints say what a setting is for in one short line.
+  whatever track is selected), Page Down = edit mode (orange moved there). Sticky on by
+  default. Settings hints say what a setting is for in one short line.
+- 2026-12-09, **Mapper**: Track < > have two colours only, the same on every Mapper: light
+  blue, deeper blue while Shift is held (a modifier shows on the buttons it changes). No
+  per-target or pressed colour: the user read them as changing with the selected device.
+  Mode has no CC on the LC3 (its LED is the controller's). Shift + Page Up shows the linked
+  Mapper in Live.

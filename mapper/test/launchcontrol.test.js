@@ -9,6 +9,7 @@ var assert = require("assert");
 var live = {
     1: { type: "Application", path: "live_app", control_surfaces: [0, 50] },
     2: { type: "SongView", path: "live_set view" },
+    3: { type: "AppView", path: "live_app view" },
     10: { type: "Track", name: "Bass", devices: [30], parent: 0 },
     11: { type: "Track", name: "Drums", devices: [], parent: 0 },
     30: { type: "MaxDevice", name: "Mapper", parent: 10, path: "live_set tracks 1 devices 0" },
@@ -22,6 +23,7 @@ var nextId = 100;
 var grabCalls = 0;             // grab_control / release_control: each rebuilds Live's MIDI map
 var observers = [];
 var posts = [];
+var viewCalls = [];            // Live's views: set / call on the Song and Application views
 
 function LiveAPI(a, b) {
     var cb = typeof a === "function" ? a : null;
@@ -60,8 +62,18 @@ LiveAPI.prototype.get = function (prop) {
     }
     throw new Error("unexpected get " + prop);
 };
+LiveAPI.prototype.set = function (prop) {
+    var a = Array.prototype.slice.call(arguments, 1);
+    assert.strictEqual(this.id, "2", "only the Song view is set");
+    viewCalls.push(["set", prop].concat(a));
+    if (prop === "selected_track") {
+        selected = Number(a[a.length - 1]);
+        observers.forEach(function (o) { if (o.property === "selected_track") o.notify(); });
+    }
+};
 LiveAPI.prototype.call = function (fn) {
     var a = Array.prototype.slice.call(arguments, 1);
+    if (this.id === "2" || this.id === "3") { viewCalls.push([fn].concat(a)); return; }
     assert.strictEqual(this.id, "50", "calls go to the MaxForLive surface");
     if (fn === "send_midi") { midi.push(a); return; }
     if (fn === "get_control") return registered[a[0]] ? ["id", registered[a[0]].id] : ["id", 0];
@@ -421,11 +433,9 @@ m.takeover(30);
 runTasks();
 assert.strictEqual(linkedCount(), 16, "takes the LC3 when handed it");
 assert.ok(!midi.some(function (b) { return b.join() === [0x9F, 0x0C, 0x7F].join(); }), "already in DAW mode");
-assert.strictEqual(leds(102).pop(), "3 12 30", "Track buttons lit dim light blue: there are other Mappers");
+assert.strictEqual(leds(102).pop(), "3 12 30", "Track buttons light blue");
 assert.strictEqual(leds(106).pop(), "6 26 8", "Page Up (CC 106, Lock) dim green, always");
 assert.strictEqual(leds(107).pop(), "20 5 0", "Page Down (CC 107, edit mode) dim orange, always");
-assert.ok(leds(104).length && leds(104).every(function (c) { return c === "0 0 0"; }) &&
-    leds(105).every(function (c) { return c === "0 0 0"; }), "Mode / Function LEDs: off");
 // nobody takes it within a second: this Mapper takes it back (the LC3 is not left dark)
 sent = [];
 pressCC(102, 127); runTasks();
@@ -583,23 +593,52 @@ assert.deepStrictEqual(sent, [["mapper_lc3_handover", "takeover", 60]], "Track >
 notifyControl("Mapper_Ch16_CC102", 0);
 shared.owner = 0; shared.handTo = 0; m.takeover(30); runTasks();
 assert.ok(linkedNow());
-// Track LEDs: Shift held, bright where a pinned Mapper (not this one) is to go to
+// Track LEDs: two colours, whatever the pins: light blue, deeper blue with Shift held
 shared.pin1 = 60; runTasks();
 midi = [];
 notifyControl("Mapper_Shift", 127); flushMidi();
-assert.strictEqual(leds(102).pop(), "24 70 127", "Shift: Track > bright, Pin B is Mapper 60");
-assert.strictEqual(leds(103).pop(), "3 12 30", "Track < dim: Pin A is this Mapper");
+assert.strictEqual(leds(102).pop(), "0 20 127", "Shift: Track > deeper blue");
+assert.strictEqual(leds(103).pop(), "0 20 127", "Shift: Track < the same (Pin A is this Mapper)");
 notifyControl("Mapper_Shift", 0); flushMidi();
-assert.strictEqual(leds(102).pop(), "3 12 30", "Shift released: dim again");
+assert.strictEqual(leds(102).pop(), "3 12 30", "Shift released: light blue again");
+assert.strictEqual(leds(103).pop(), "3 12 30");
 shared.pin1 = 0; runTasks();
-// a Track press lights it, its release dims it
+// a Track press changes no colour
 midi = [];
 vm.runInContext("navTask = { schedule: function () {} }", sandbox);   // (no hand-over here)
-pressCC(103, 127); flushMidi();
-assert.strictEqual(leds(103).pop(), "24 70 127", "pressed: bright");
-pressCC(103, 0); flushMidi();
-assert.strictEqual(leds(103).pop(), "3 12 30", "released: dim");
+pressCC(103, 127); pressCC(103, 0); flushMidi();
+assert.strictEqual(leds(103).length, 0, "pressed: no colour change");
 vm.runInContext("navTask = null", sandbox);
+// Shift + Page Up: Live shows this Mapper (its track, the device); the LC3 stays here
+selected = 11; observers[0].notify(); runTasks();
+shared.lock = 1; vm.runInContext("lockOn = true", sandbox);           // (kept while on track 11)
+shared.owner = 0; m.takeover(30); runTasks();
+shared.lock = 0; vm.runInContext("lockOn = false", sandbox);
+assert.ok(linkedNow());
+viewCalls = [];
+notifyControl("Mapper_Shift", 127);
+pressCC(106, 127); pressCC(106, 0); runTasks(); runTasks();
+notifyControl("Mapper_Shift", 0);
+assert.strictEqual(selected, 10, "its track selected");
+assert.ok(viewCalls.some(function (c) { return c.join(" ") === "select_device id 30"; }), "the device selected");
+assert.ok(viewCalls.some(function (c) { return c.join(" ") === "show_view Detail/DeviceChain"; }), "device view shown");
+assert.ok(!shared.lock, "Shift + Page Up does not lock");
+assert.ok(linkedNow(), "still linked");
+// ... even when it is not its track's first Mapper (the selection alone would release it)
+selected = 11; observers[0].notify(); runTasks();
+shared.lock = 1; vm.runInContext("lockOn = true", sandbox);
+shared.owner = 0; m.takeover(30); runTasks();
+shared.lock = 0; vm.runInContext("lockOn = false", sandbox);
+live[10].devices = [31, 30];
+notifyControl("Mapper_Shift", 127);
+pressCC(106, 127); pressCC(106, 0); runTasks(); runTasks();
+notifyControl("Mapper_Shift", 0);
+assert.strictEqual(selected, 10);
+assert.ok(linkedNow(), "focused: kept, though Mapper 31 comes first on the track");
+observers[0].notify(); runTasks();
+assert.ok(!linkedNow(), "the next selection change: the track's first Mapper again");
+live[10].devices = [30];
+observers[0].notify(); runTasks();
 // Shift + Track < on the Pin A Mapper: stays
 sent = [];
 notifyControl("Mapper_Shift", 127);
