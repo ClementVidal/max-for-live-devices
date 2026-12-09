@@ -15,6 +15,7 @@
 //                        Launch Control button): recall, or save if Store is on
 //   store v              Store button toggled
 //   ctl k v              launchcontrol.js: an encoder moved, set knob k to v (0..100)
+//   colorpop             colour button clicked: open / close the colour pop-over
 //   pickcolor i          colour swatch i (0-15) clicked: colour of the knob being edited
 //
 // Outlets:
@@ -80,13 +81,16 @@ var LAYOUT = {
     // editor card objects, x relative to the card's left edge
     editor: {
         editor_card: [0, 6, 270, 156],
-        edit_title: [10, 12, 56, 14],
+        edit_title: [10, 12, 150, 14],
+        color_btn: [224, 10, 36, 16],   // the knob's colour; opens the pop-over
+        color_pop: [150, 30, 110, 110], // pop-over background, over the slots
         knob_name: [10, 28, 250, 20],
         hdr_target: [10, 54, 80, 12],
         hdr_min: [184, 54, 30, 12],
         hdr_max: [216, 54, 30, 12]
     },
-    swatchX: 68, swatchY: 14, swatch: 10, swatchPitch: 12,   // colour picker, title row
+    // pop-over swatches: 4 x 4, x relative to the card
+    swatchX: 157, swatchY: 37, swatch: 20, swatchPitch: 24, swatchCols: 4,
     slotY: 70, slotH: 22,
     slot: {                    // per slot row, y relative to the row
         slot_map_: [10, 0, 34, 18],
@@ -117,7 +121,8 @@ function layoutFor(n) {
         r[e] = [cx + a[0], a[1], a[2], a[3]];
     }
     for (var i = 0; i < PALETTE.length; i++) {
-        r["color_" + i] = [cx + L.swatchX + i * L.swatchPitch, L.swatchY, L.swatch, L.swatch];
+        r["color_" + i] = [cx + L.swatchX + (i % L.swatchCols) * L.swatchPitch,
+                           L.swatchY + Math.floor(i / L.swatchCols) * L.swatchPitch, L.swatch, L.swatch];
     }
     for (var s = 0; s < SLOTS; s++) {
         for (var p in L.slot) {
@@ -289,24 +294,29 @@ function refreshEditor() {
     refreshKnobNames();
 }
 
-// The knob's colour stands out: bigger, a light border, the others dimmed; the card title
-// takes the colour too.
-var SWATCH_DIM = 0.35;   // opacity of the colours not chosen
+// Colour: a button in the knob's colour opens a pop-over of the 16 colours; the knob's
+// colour has a light border there. The card title takes the colour too.
+var popOpen = false;
 
 function refreshSwatches() {
-    var L = LAYOUT, cx = cardX(knobCount);
+    var c = paletteRGB(colors[editKnob]);
+    uiAttr("color_btn", "bgcolor", c);
+    uiAttr("color_btn", "activebgcolor", c);
+    uiAttr("edit_title", "textcolor", c);
+    var hide = popOpen ? 0 : 1;
+    var pop = ui("color_pop");
+    if (pop) pop.hidden = hide;
     for (var i = 0; i < PALETTE.length; i++) {
-        var on = i === colors[editKnob];
-        var c = paletteRGB(i);
-        if (!on) c[3] = SWATCH_DIM;
-        var x = cx + L.swatchX + i * L.swatchPitch, y = L.swatchY, w = L.swatch;
         var o = ui("color_" + i);
-        if (o) o.setboxattr("presentation_rect", on ? [x - 1, y - 1, w + 2, w + 2] : [x, y, w, w]);
-        uiAttr("color_" + i, "bgcolor", c);
-        uiAttr("color_" + i, "activebgcolor", c);
-        uiAttr("color_" + i, "bordercolor", on ? THEME.text : THEME.none);
+        if (o) o.hidden = hide;
+        uiAttr("color_" + i, "bordercolor", i === colors[editKnob] ? THEME.text : THEME.none);
     }
-    uiAttr("edit_title", "textcolor", paletteRGB(colors[editKnob]));
+}
+
+function closePop() {
+    if (!popOpen) return;
+    popOpen = false;
+    refreshSwatches();
 }
 
 function refreshKnobColors() {
@@ -426,6 +436,7 @@ function sel(k) {
     if (k < 0 || k >= knobCount) return;
     editKnob = k;
     setListening(-1);
+    popOpen = false;
     refreshEditor();
 }
 
@@ -440,8 +451,15 @@ function rename() {
     notifyclients();
 }
 
+function colorpop() {
+    popOpen = !popOpen;
+    refreshSwatches();
+}
+
 function pickcolor(i) {
-    if (i < 0 || i >= PALETTE.length || i === colors[editKnob]) return;
+    if (i < 0 || i >= PALETTE.length) return;
+    popOpen = false;
+    if (i === colors[editKnob]) { refreshSwatches(); return; }
     colors[editKnob] = i;
     refreshEditor();
     refreshKnobColors();
@@ -450,6 +468,7 @@ function pickcolor(i) {
 
 function map(s, v) {
     if (s < 0 || s >= SLOTS) return;
+    popOpen = false;
     setListening(v ? s : -1);
     refreshEditor();
 }

@@ -47,13 +47,15 @@ DIAL, NAME = [8, 0, 44, 46], [2, 49, 56, 16]
 CARD_GAP, CARD_W, MARGIN = 6, 270, 6
 EDITOR = {
     "editor_card": [0, 6, 270, 156],
-    "edit_title": [10, 12, 56, 14],
+    "edit_title": [10, 12, 150, 14],
+    "color_btn": [224, 10, 36, 16],    # the knob's colour; opens the pop-over
+    "color_pop": [150, 30, 110, 110],  # pop-over background, over the slots
     "knob_name": [10, 28, 250, 20],
     "hdr_target": [10, 54, 80, 12],
     "hdr_min": [184, 54, 30, 12],
     "hdr_max": [216, 54, 30, 12],
 }
-SWATCH_X, SWATCH_Y, SWATCH, SWATCH_PITCH = 68, 14, 10, 12   # colour picker, title row
+SWATCH_X, SWATCH_Y, SWATCH, SWATCH_PITCH, SWATCH_COLS = 157, 37, 20, 24, 4   # pop-over grid
 SLOT_Y, SLOT_H = 70, 22
 SLOT = {
     "slot_map_": [10, 0, 34, 18],
@@ -83,7 +85,8 @@ def layout_for(n):
     for name, (x, y, w, h) in EDITOR.items():
         rects[name] = [cx + x, y, w, h]
     for i in range(len(PALETTE)):
-        rects[f"color_{i}"] = [cx + SWATCH_X + i * SWATCH_PITCH, SWATCH_Y, SWATCH, SWATCH]
+        rects[f"color_{i}"] = [cx + SWATCH_X + (i % SWATCH_COLS) * SWATCH_PITCH,
+                               SWATCH_Y + (i // SWATCH_COLS) * SWATCH_PITCH, SWATCH, SWATCH]
     for s in range(SLOTS):
         for prefix, (x, y, w, h) in SLOT.items():
             rects[f"{prefix}{s}"] = [cx + x, SLOT_Y + s * SLOT_H + y, w, h]
@@ -126,7 +129,7 @@ STYLE = {
     "numbox": dict(fontname=FONT, fontsize=9.0, appearance=0,
                    activebgcolor=SURF, textcolor=TEXT, activeslidercolor=ACCENT_BG,
                    bordercolor=NONE, focusbordercolor=ACCENT, tricolor=DIM, activetricolor=ACCENT),
-    "swatch": dict(rounded=2.0, bordercolor=NONE, focusbordercolor=NONE),
+    "swatch": dict(rounded=3.0, bordercolor=NONE, focusbordercolor=NONE),
     "slot_text": dict(textcolor=DIM, fontname=FONT, fontsize=9.5),
 }
 
@@ -272,14 +275,17 @@ name_field = ui("textedit", None, varname="knob_name", raw=dict(
     bgcolor=SURF, bordercolor=BORDER, textcolor=TEXT, fontname=FONT, fontsize=10.0,
     annotation="Knob name: type a new name, then press Enter. Empty resets it."))
 to_mapper(name_field, "rename", 1120, 120)
-for i, h in enumerate(PALETTE):
-    c = hex_rgba(h)
-    sw = ui("live.text", None, varname=f"color_{i}", style="swatch",
-            raw=dict(mode=0, text="", texton="", bgcolor=c, activebgcolor=c, bgoncolor=c, activebgoncolor=c,
-                     annotation="Knob colour: the knob's arc here and its encoder's LED on the Launch Control 3."))
-    sw.parameter(f"Color {i + 1}")
-    hide_param(sw)
-    to_mapper(sw, f"pickcolor {i}", 20 + i * 70, 720)
+DEFAULT_COLOR = hex_rgba(PALETTE[15])   # grey (= mapper.js DEFAULT_COLOR)
+cbtn = ui("live.text", None, varname="color_btn", style="swatch",
+          raw=dict(mode=0, text="\u25be", texton="\u25be", fontname=FONT, fontsize=9.0,
+                   textcolor=BG, activetextcolor=BG, textoffcolor=BG, activetextoncolor=BG,
+                   bgcolor=DEFAULT_COLOR, activebgcolor=DEFAULT_COLOR, bordercolor=BORDER,
+                   bgoncolor=TEXT, activebgoncolor=TEXT,
+                   annotation="Knob colour: click to choose it. It colours the knob's arc here and "
+                              "its encoder's LED on the Launch Control 3."))
+cbtn.parameter("Color")
+hide_param(cbtn)
+to_mapper(cbtn, "colorpop", 1230, 120)
 label(None, "TARGET", varname="hdr_target")
 label(None, "MIN", varname="hdr_min")
 label(None, "MAX", varname="hdr_max")
@@ -313,6 +319,20 @@ for s in range(SLOTS):
     c.parameter(f"Clear {s + 1}")
     hide_param(c)
     to_mapper(c, f"clear {s}", 20 + s * 110, 680)
+
+# ---------------------------------------------------------------- colour pop-over
+# Placed after the slots so it is drawn over them; hidden until the colour button opens it.
+ui("panel", None, varname="color_pop", raw=dict(
+    bgcolor=SURF, bgfillcolor={"type": "color", "color": SURF}, border=1, bordercolor=BORDER,
+    rounded=5.0, hidden=1))
+for i, h in enumerate(PALETTE):
+    c = hex_rgba(h)
+    sw = ui("live.text", None, varname=f"color_{i}", style="swatch",
+            raw=dict(mode=0, text="", texton="", bgcolor=c, activebgcolor=c, bgoncolor=c, activebgoncolor=c,
+                     hidden=1, annotation="Click to give this colour to the knob."))
+    sw.parameter(f"Color {i + 1}")
+    hide_param(sw)
+    to_mapper(sw, f"pickcolor {i}", 20 + i * 70, 720)
 
 # ---------------------------------------------------------------- 64 live.remote~ (one per knob x slot)
 n = MAX_KNOBS * SLOTS

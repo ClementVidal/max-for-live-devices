@@ -35,10 +35,10 @@ En survolant n'importe quel contrôle, l'Info View de Live (en bas à gauche) ex
 - **Le champ de nom** : taper un nouveau nom puis Entrée. Il s'affiche sous le knob (24
   caractères max). Un nom vide remet `Knob N`. Le nom est sauvé avec le Set ; le paramètre
   Live garde son nom `Knob N` (Live ne permet pas de renommer un paramètre à la volée).
-- **Les 16 pastilles** à droite de `KNOB n` : la couleur du knob (palette des clips de Live,
-  gris par défaut). La pastille choisie est plus grande et entourée, les autres sont atténuées,
-  et le titre prend la couleur. Elle colore l'arc du knob et la LED de son encodeur sur le
-  Launch Control 3. Sauvée avec le Set.
+- **Le bouton de couleur** à droite de `KNOB n` : il montre la couleur du knob (gris par
+  défaut). Un clic ouvre, dans le device, une grille de 16 couleurs (palette des clips de Live) ;
+  un clic sur une couleur l'attribue au knob et referme la grille. La couleur colore l'arc du
+  knob, le titre, et la LED de son encodeur sur le Launch Control 3. Sauvée avec le Set.
 - **Map** : l'activer, puis cliquer un paramètre dans Live. La ligne affiche
   `Device › Paramètre` (ou `Piste › Send A` pour le mixer). `—` = emplacement libre.
 - **Min / Max** : valeur de la cible quand le knob est à 0 % / 100 %. Min > Max inverse le sens.

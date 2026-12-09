@@ -280,17 +280,29 @@ m.setvalueof(JSON.stringify({ t: [], p: [], n: ["", "Drive"] }));
 m.bang();
 assert.strictEqual(uiState["sel_1.text"], "Drive", "names come back with the Set");
 
-// ---- knob colours: swatches set the edited knob's colour (arc + LC3)
+// ---- knob colours: the colour button opens a pop-over in the device; a swatch sets the colour
 m.sel(3);
+assert.strictEqual(uiState["color_pop.hidden"], 1, "pop-over closed");
+assert.strictEqual(uiState["color_0.hidden"], 1);
+m.colorpop();
+assert.strictEqual(uiState["color_pop.hidden"], 0, "colour button opens it");
+assert.strictEqual(uiState["color_15.hidden"], 0);
+assert.strictEqual(uiState["color_15.bordercolor"], "0.88 0.89 0.91 1", "current colour (grey) outlined");
 m.pickcolor(9);
+assert.strictEqual(uiState["color_pop.hidden"], 1, "picking closes it");
 assert.strictEqual(uiState["color_9.bordercolor"], "0.88 0.89 0.91 1", "picked swatch outlined");
 assert.strictEqual(uiState["color_2.bordercolor"], "0 0 0 0");
-var cx8 = vm.runInContext("cardX(knobCount)", sandbox);   // editor card x for the current count
-assert.deepStrictEqual(rects["color_9"], [cx8 + 68 + 9 * 12 - 1, 13, 12, 12], "picked swatch is bigger");
-assert.deepStrictEqual(rects["color_2"], [cx8 + 68 + 2 * 12, 14, 10, 10]);
-assert.ok(/ 0\.35$/.test(uiState["color_2.bgcolor"]), "other swatches dimmed");
-assert.ok(/ 1$/.test(uiState["color_9.bgcolor"]));
+assert.strictEqual(uiState["color_btn.bgcolor"], uiState["knob_3.activedialcolor"], "button shows the colour");
 assert.strictEqual(uiState["edit_title.textcolor"], uiState["knob_3.activedialcolor"], "title in the knob's colour");
+m.colorpop(); m.colorpop();
+assert.strictEqual(uiState["color_pop.hidden"], 1, "the button closes it too");
+m.colorpop(); m.sel(2);
+assert.strictEqual(uiState["color_pop.hidden"], 1, "editing another knob closes it");
+m.colorpop(); m.map(0, 1); m.map(0, 0);
+assert.strictEqual(uiState["color_pop.hidden"], 1, "Map closes it");
+m.sel(3);
+var cx8 = vm.runInContext("cardX(knobCount)", sandbox);
+assert.deepStrictEqual(rects["color_5"], [cx8 + 157 + 1 * 24, 37 + 1 * 24, 20, 20], "4 x 4 grid");
 assert.strictEqual(uiState["knob_3.activedialcolor"], [0x10 / 255, 0xA4 / 255, 0xEE / 255, 1].join(" "));
 assert.deepStrictEqual(lc3.filter(function (o) { return o[0] === "knobcolor" && o[1] === 3; }).pop(),
     ["knobcolor", 3, 8, 82, 119], "colour sent to the LC3 in 0-127");

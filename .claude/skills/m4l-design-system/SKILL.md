@@ -129,12 +129,15 @@ parameter so it can be MIDI-mapped to a pad. Square 19 × 17, `SURF`, text `TEXT
 `ACCENT`, `activetextcolor` `BG`. Don't use a toggle for "current item": a mapped pad would
 toggle it off.
 
-**Colour picker (16 × `live.text` mode 0)**: one swatch per palette colour, 10 × 10, pitch 12,
-rounded 2, all four background colours set to the swatch colour, no text. The chosen one must
-stand out (set from JS): 12 × 12 (1 px bigger on each side), `bordercolor TEXT`, full opacity;
-the others 10 × 10, no border, colour at 35 % opacity. The card title takes the chosen colour. In a card it sits on the title row, right of a
-short title (Mapper: x 68..258, y 14). The item's colour then replaces `ACCENT` on its own
-control (dial arc: `dialcolor` and `activedialcolor`).
+**Colour picker (button + pop-over, in the device)**: never a floating window. A colour button
+(`live.text` mode 0, 36 × 16, rounded 3, `bordercolor BORDER`, background = the item's colour
+set from JS, a `▾` in `BG`) at the right end of the card's title row. A click shows a pop-over
+drawn over the card: a `panel` (`SURF`, border 1 `BORDER`, rounded 5, `background 0`, placed
+after the card's controls so it is on top), holding the 16 colours as `live.text` mode 0
+swatches, 20 × 20, pitch 24, 4 × 4, rounded 3. All are saved `hidden 1` and shown / hidden from
+JS. The item's colour has `bordercolor TEXT`. Picking a colour, the button again, or any other
+action in the card (select another item, Map) closes it. The item's colour then replaces
+`ACCENT` on its own control (dial arc: `dialcolor`, `activedialcolor`) and the card title.
 
 **Destructive mode (`live.text`, e.g. Store)**: like a button but `ARMED` when on, `TEXT` on it.
 
@@ -202,3 +205,5 @@ This is the single source of truth for how devices look. When you build or chang
   palette ("Item colours", "Colour picker"); the card title shrinks to 56 px to make room.
 - 2026-12-09, **Mapper**: white replaced by grey (`AAAAAA`), grey is the default; the chosen
   swatch is emphasised (bigger, border, others dimmed, title in its colour). Not yet checked in Live.
+- 2026-12-09, **Mapper**: the swatch row became a colour button + in-device pop-over (4 × 4,
+  20 px swatches): the user wanted bigger swatches and no floating window. Not yet checked in Live.
