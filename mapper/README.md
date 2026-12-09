@@ -60,7 +60,7 @@ Réglage, une fois, dans Live > Settings > Link, Tempo & MIDI :
 Le script Novation n'est pas utilisé : Mapper déclare lui-même les 16 encodeurs (CC 13-28,
 canal 16) auprès de la surface MaxForLive, met le LC3 en mode DAW, et écrit l'écran en SysEx
 (guide de programmation Novation v1.1). S'il y a plusieurs Mapper sur la piste, le premier prend
-le contrôleur.
+le contrôleur. Pendant le lien, les encodeurs utilisés sont allumés en vert.
 
 Comportements :
 - Une cible mappée est « prise » (grisée dans Live) et suit le knob, sans créer d'étapes

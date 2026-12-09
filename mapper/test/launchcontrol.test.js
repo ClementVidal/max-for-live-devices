@@ -20,6 +20,7 @@ var grabbed = {};
 var registered = {};           // name -> {id, status, cc}
 var nextId = 100;
 var observers = [];
+var posts = [];
 
 function LiveAPI(a, b) {
     var cb = typeof a === "function" ? a : null;
@@ -87,7 +88,7 @@ var sandbox = {
     LiveAPI: LiveAPI, Task: Task, JSON: JSON, Math: Math, Number: Number, String: String,
     outlet: function (n) { toMapper.push(Array.prototype.slice.call(arguments, 1)); },
     arrayfromargs: function (a) { return Array.prototype.slice.call(a); },
-    post: function () {}
+    post: function (t) { posts.push(t); }
 };
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "launchcontrol.js"), "utf8"), sandbox);
@@ -132,6 +133,11 @@ assert.strictEqual(text(13, 0), "Filter Sweep", "name on the LC3 screen");
 assert.strictEqual(text(13, 1), "50 %");
 assert.strictEqual(text(22, 0), "Dlai", "knob 6 of 8 = row 2, column 2: CC 22");
 assert.strictEqual(ui.lc3_status, "LC3: linked");
+assert.ok(midi.some(function (b) { return b.join() === [0xB6, 0x1E, 0x02].join(); }), "DAW Control mode");
+assert.ok(midi.some(function (b) { return b.join() === [0xB6, 0x48, 0x00].join(); }), "row 2 absolute");
+var leds = sysexes(0x01).filter(function (b) { return b[7] === 0x53; });
+assert.strictEqual(leds.length, 8, "one LED per linked encoder");
+assert.deepStrictEqual(leds[0].slice(8, 12), [13, 0, 127, 24], "green");
 assert.ok(midi.every(function (b) { return b.every(function (x) { return x >= 0 && x <= 255; }); }));
 assert.ok(sysexes(0x06).every(function (b) { return b.slice(1, -1).every(function (x) { return x < 128; }); }),
     "SysEx data bytes are 7-bit");
@@ -168,6 +174,8 @@ observers[0].notify();
 assert.strictEqual(Object.keys(grabbed).length, 16, "nothing changes inside the notification");
 runTasks();
 assert.strictEqual(Object.keys(grabbed).length, 0, "released");
+assert.strictEqual(sysexes(0x01).filter(function (b) { return b[7] === 0x53 && b[9] === 0 && b[10] === 0 && b[11] === 0; }).length, 16,
+    "LEDs off");
 assert.ok(midi.some(function (b) { return b.join() === [0x9F, 0x0C, 0x00].join(); }), "DAW mode off");
 assert.strictEqual(ui.lc3_status, "LC3: idle");
 var before = toMapper.length;

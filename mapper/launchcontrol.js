@@ -20,6 +20,9 @@
 //   same CC back sets the encoder's position (no jump when it is turned next).
 //   screen: SysEx F0 00 20 29 02 16, then 04 <target> <config> (configure a display) and
 //   06 <target> <field> <text> (set a text field). Encoder displays use target = their CC.
+//   LED colour: SysEx ... 01 53 <CC> <R> <G> <B> (0-127 each).
+//   feature controls, CC on channel 7: 1Eh = surface mode (02h DAW Control),
+//   45h / 48h = row 1 / row 2 relative output (00h: off, absolute).
 
 autowatch = 0;
 inlets = 1;
@@ -33,7 +36,12 @@ var SYSEX = [0xF0, 0x00, 0x20, 0x29, 0x02, 0x16];
 var CFG_NAME_VALUE = 0x61;       // show on change (bit 6) and touch (bit 5), arrangement 1
 var CFG_DEFAULT = 0x64;          // same triggers, arrangement 4 (name + numeric value)
 var STATIONARY = 0x35;
-var LINK_DELAY = 150;            // ms: lets another Mapper release the encoders first
+var LINK_DELAY = 150;
+var FEATURE = 0xB6;              // Control Change, channel 7
+var MODE_CC = 0x1E, MODE_DAW_CONTROL = 0x02;
+var ROW_RELATIVE = [0x45, 0x48];
+var GREEN = [0, 127, 24];        // encoder LED while linked
+var OFF = [0, 0, 0];            // ms: lets another Mapper release the encoders first
 
 var THEME = { dim: [0.47, 0.49, 0.54, 1], accent: [1.0, 0.66, 0.26, 1], error: [1.0, 0.43, 0.39, 1] };
 
@@ -101,6 +109,8 @@ function sysex(body) {
 function configure(target, config) { sysex([0x04, target, config]); }
 
 function setText(target, field, text) { sysex([0x06, target, field].concat(textBytes(text))); }
+
+function led(enc, rgb) { sysex([0x01, 0x53, ENC_CC + enc].concat(rgb)); }
 
 function valueText(v) { return Math.round(v) + " %"; }
 
@@ -172,6 +182,10 @@ function link() {
     surface = findSurface();
     if (!surface) { status("LC3: set MaxForLive", THEME.error); return; }
     send(DAW_NOTE.concat([0x7F]));
+    send([FEATURE, MODE_CC, MODE_DAW_CONTROL]);          // DAW Control mode
+    send([FEATURE, ROW_RELATIVE[0], 0x00]);              // both rows absolute
+    send([FEATURE, ROW_RELATIVE[1], 0x00]);
+    var ccs = [];
     for (var k = 0; k < knobCount; k++) {
         var e = encoderFor(k, knobCount);
         var control = encoderControl(e);
@@ -182,7 +196,9 @@ function link() {
         l.observer.property = "value";
         links.push(l);
         showKnob(l);
+        ccs.push(ENC_CC + e);
     }
+    post("Mapper LC3: linked " + links.length + " knobs to encoder CCs " + ccs.join(" ") + " (channel 16)\n");
     var track = new LiveAPI("id " + myTrackId);
     configure(STATIONARY, 0x02);                  // 3 lines: title, name, value
     setText(STATIONARY, 0, "MAPPER");
@@ -200,6 +216,7 @@ function unlink() {
         if (l.observer) l.observer.property = "";
         surface.call("release_control", controlName(l.enc));
         configure(ENC_CC + l.enc, CFG_DEFAULT);
+        led(l.enc, OFF);
     }
     links = [];
     send(DAW_NOTE.concat([0x00]));               // back to standalone: the LC3 works as usual
@@ -211,6 +228,7 @@ function showKnob(l) {
     var v = values[l.k];
     send([ENC_STATUS, ENC_CC + l.enc, Math.round(v * 1.27)]);   // encoder position
     configure(ENC_CC + l.enc, CFG_NAME_VALUE);
+    led(l.enc, GREEN);
     setText(ENC_CC + l.enc, 0, ascii(names[l.k], 24));
     setText(ENC_CC + l.enc, 1, valueText(v));
 }
@@ -221,6 +239,10 @@ function encoderMoved(l) {
         if (a[0] !== "value") return;
         if (!l.primed) { l.primed = true; return; }   // the value at observe time, not a move
         var cc = Number(a[1]);
+        if (!l.seen) {   // diagnostics: one line per encoder, in the Max window
+            l.seen = true;
+            post("Mapper LC3: encoder " + (l.enc + 1) + " (CC " + (ENC_CC + l.enc) + ") -> knob " + (l.k + 1) + "\n");
+        }
         l.lastIn = cc;
         outlet(0, "ctl", l.k, cc / 1.27);
     };
