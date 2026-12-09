@@ -745,29 +745,33 @@ shared.lock = 0; runTasks(); runTasks();     // unlocked there
 assert.ok(vm.runInContext("lockOn", sandbox) === false);
 shared.owner = 0; runTasks(); runTasks();
 assert.ok(linkedNow(), "unlocked: this track's LC3 Mapper takes it");
-// Track < > / Shift + Track < > move the LC3 elsewhere: that ends the Lock
+// Track < > / Shift + Track < > move the LC3 elsewhere: the Lock goes along (still on)
 pressCC(106, 127); pressCC(106, 0); runTasks();
 assert.strictEqual(shared.lock, 1, "locked");
 sent = [];
 pressCC(102, 127); pressCC(102, 0); runTasks();
 assert.deepStrictEqual(sent, [["mapper_lc3_handover", "takeover", 60]], "Track >: handed over");
-assert.strictEqual(shared.lock, 0, "Track >: unlocked");
-assert.ok(posts.some(function (t) { return /unlocked: the LC3 moved/.test(t); }));
+assert.strictEqual(shared.lock, 1, "Track >: still locked, now on LC3 Mapper 60");
+// meanwhile this track's own LC3 Mapper does not take it (locked, on its way to 60)
+selected = 10; observers[0].notify(); runTasks();
+assert.ok(!linkedNow(), "locked, handed to 60: this track's LC3 Mapper keeps off");
 shared.owner = 60; shared.handTo = 0; runTasks();
 shared.owner = 0; m.takeover(30); runTasks();
 assert.ok(linkedNow());
-assert.ok(vm.runInContext("lockOn", sandbox) === false, "taken back: not locked");
-pressCC(106, 127); pressCC(106, 0); runTasks();
+assert.ok(vm.runInContext("lockOn", sandbox) === true, "handed back: still locked");
+assert.strictEqual(ui.lc3_status, "LC3: locked");
 shared.pin1 = 60; runTasks();
 sent = [];
 shiftOn(); pressCC(102, 127); pressCC(102, 0); runTasks();
 assert.deepStrictEqual(sent, [["mapper_lc3_handover", "takeover", 60]], "Shift + Track >: to Pin B");
-assert.strictEqual(shared.lock, 0, "Shift + Track >: unlocked");
+assert.strictEqual(shared.lock, 1, "Shift + Track >: still locked");
 shared.pin1 = 0;
 shared.owner = 60; shared.handTo = 0; runTasks();
 shared.owner = 0; m.takeover(30); runTasks();
 notifyControl("Mapper_Shift", 0);
 assert.ok(linkedNow());
+pressCC(106, 127); pressCC(106, 0); runTasks();
+assert.strictEqual(shared.lock, 0, "Page Up: unlocked");
 selected = 11; observers[0].notify(); runTasks();
 shared.owner = 0;
 

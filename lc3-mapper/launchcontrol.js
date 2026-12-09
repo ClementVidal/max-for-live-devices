@@ -46,7 +46,8 @@
 //   - Shift + Track < / > hand the LC3 to the LC3 Mapper pinned "Pin A" / "Pin B" (one each per Set,
 //     in its Settings).
 //   - Page Up: Lock. The LC3 stays on this LC3 Mapper whatever track is selected in Live (Track
-//     < > and Shift + Track < > still move it, and then unlock it). Page Up again: unlocked,
+//     < > and Shift + Track < > still move it: the Lock then goes to the LC3 Mapper they reach,
+//     it stays on). Page Up again: unlocked,
 //     the LC3 follows the selection again (Sticky or not). Dim green, bright when locked.
 //   - Shift + Page Up: Live shows this LC3 Mapper (its track and the device selected). Page Up
 //     turns light violet while Shift is held.
@@ -400,7 +401,7 @@ function link() {
     send([FEATURE, ROW_RELATIVE[1], 0x00]);
     send([FEATURE, TOUCH_EVENTS, 0x7F]);                 // tell us when an encoder is touched
     g.owner = myDeviceId;
-    lockOn = !!g.lock;                                   // (a hand-over unlocks: off)
+    lockOn = !!g.lock;                                   // a Lock goes along a hand-over
     if (!dawWasOn) {
         wait(FIRST_MS);                                  // the LC3 redraws its surface
         send([FEATURE, MODE_CC, DAW_CONTROL]);           // again, in case it was not taken then
@@ -945,6 +946,7 @@ function tryLink() {
     if (linked || !(wanted || isMine())) return;
     var g = sharedState(), delay = 0;
     if (!wanted && g.lock && g.owner && g.owner !== myDeviceId) return;   // locked on another
+    if (!wanted && g.lock && g.handTo && g.handTo !== myDeviceId) return; // locked, on its way to another
     if (linkTries < MAX_TRIES) {
         if (g.owner && g.owner !== myDeviceId) delay = RETRY_MS;      // not released yet
         else if (g.busyBy !== myDeviceId && g.busyUntil > Date.now()) delay = Math.min(MAX_BUSY_MS, g.busyUntil - Date.now());
@@ -1186,17 +1188,12 @@ function goPin() {
     handOver(target);
 }
 
-// Track < > and Shift + Track < > move the LC3 to another LC3 Mapper: that ends the Lock (the
-// LC3 then follows the selection again)
+// Track < > and Shift + Track < > move the LC3 to another LC3 Mapper. The Lock is the LC3's
+// (shared): it stays on, and now holds the LC3 on that LC3 Mapper
 function handOver(next) {
-    var g = sharedState();
-    if (lockOn) {
-        lockOn = false;
-        g.lock = 0;
-        post("LC3 Mapper: unlocked: the LC3 moved to another LC3 Mapper\n");
-    }
     wanted = false;
     unlink();                                // the LC3 stays in DAW mode for it
+    var g = sharedState();
     g.handTo = next;                         // read by its poll if the message does not arrive
     messnamed(RECEIVER, "takeover", next);
     handedTo = next;
