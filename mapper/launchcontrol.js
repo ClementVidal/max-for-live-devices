@@ -53,7 +53,7 @@ var GREY = [24, 24, 28];         // preset with values saved
 var OFF = [0, 0, 0];
 // Outgoing MIDI goes through a queue, a few messages at a time: sent in one burst, the LC3
 // dropped some (LEDs left in its default colours).
-var PUMP_MS = 10, PER_TICK = 4;
+var PUMP_MS = 10, PER_TICK = 12;
 var SETTLE_MS = 250;             // after DAW mode on, the LC3 redraws its surface: wait
 
 var THEME = { dim: [0.47, 0.49, 0.54, 1], accent: [1.0, 0.66, 0.26, 1], error: [1.0, 0.43, 0.39, 1] };
@@ -243,7 +243,7 @@ function link() {
     send(DAW_NOTE.concat([0x7F]));
     send([FEATURE, ROW_RELATIVE[0], 0x00]);              // both rows absolute
     send([FEATURE, ROW_RELATIVE[1], 0x00]);
-    wait(SETTLE_MS);
+    wait(SETTLE_MS);                                     // the LC3 redraws its surface
     var ccs = [];
     for (var k = 0; k < knobCount; k++) {
         var e = encoderFor(k, knobCount);
@@ -253,20 +253,28 @@ function link() {
         var l = { k: k, enc: e, control: control, lastIn: -1, sent: -1, seen: false };
         links.push(l);
         observe(e, control);
-        showKnob(l);
         ccs.push(ENC_CC + e);
     }
-    post("Mapper LC3: linked " + links.length + " knobs to encoder CCs " + ccs.join(" ") + " (channel 16)\n");
+    linkButtons();
+    post("Mapper LC3: linked " + links.length + " knobs to encoder CCs " + ccs.join(" ") +
+         " (channel 16), presets to button CCs 37-44 (channel 1)\n");
+    // What shows first: LEDs and positions, then the screens
+    var i;
+    for (i = 0; i < links.length; i++) {
+        led(ENC_CC + links[i].enc, GREEN);
+        setPosition(links[i], Math.round(values[links[i].k] * 1.27));
+    }
+    showPresets();
+    for (i = 0; i < links.length; i++) showName(links[i]);
     var track = new LiveAPI("id " + myTrackId);
     configure(STATIONARY, 0x02);                  // 3 lines: title, name, value
     setText(STATIONARY, 0, "MAPPER");
     setText(STATIONARY, 1, ascii(track.get("name"), 24));
     setText(STATIONARY, 2, knobCount + " knobs");
     configure(STATIONARY, 0x7F);                  // bring it up
-    linkButtons();
     // the LEDs once more, in case the LC3 redrew its own colours over them
     wait(SETTLE_MS);
-    for (var i = 0; i < links.length; i++) led(ENC_CC + links[i].enc, GREEN);
+    for (i = 0; i < links.length; i++) led(ENC_CC + links[i].enc, GREEN);
     showPresets();
     linked = true;
     status("LC3: linked", THEME.accent);
@@ -291,13 +299,10 @@ function unlink() {
     status("LC3: idle", THEME.dim);
 }
 
-function showKnob(l) {
-    var v = values[l.k];
-    setPosition(l, Math.round(v * 1.27));
+function showName(l) {
     configure(ENC_CC + l.enc, CFG_NAME_VALUE);
-    led(ENC_CC + l.enc, GREEN);
     setText(ENC_CC + l.enc, 0, ascii(names[l.k], 24));
-    setText(ENC_CC + l.enc, 1, valueText(v));
+    setText(ENC_CC + l.enc, 1, valueText(values[l.k]));
 }
 
 // Set the encoder's position; the LC3 may send it back: that is not a move.
@@ -381,6 +386,7 @@ function linkButtons() {
 function buttonPressed(p) {
     return function (args) {
         if (args[0] !== "value" || !linked) return;
+        post("Mapper LC3: button " + (p + 1) + " (CC " + (BTN_CC + p) + ") value " + args[1] + "\n");
         if (Number(args[1]) > 0) outlet(0, "pbtn", p);   // on press, not on release
     };
 }
