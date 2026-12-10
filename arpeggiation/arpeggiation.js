@@ -32,7 +32,7 @@
 //   thru d v             Settings: Slide (2) / Pressure (3) go on to the instrument even
 //                         when they drive a modulation
 //   ptrack v             Settings: the instrument gets the fingers' bend (Pitch tracking)
-//   rchance v            Ratchet chance, %
+//   rchance v / rspan v / rgate v   Ratchet chance, span (% of the step), repeat gate (%)
 //   gear v               the Settings view is open (1) or closed (0)
 //   rstep v / rtime i / vplay v
 //   sel m v               modulation m's name clicked: show it in the panel
@@ -88,7 +88,9 @@ var settings = {
     thru: [false, false, false, false],  // by MPE dimension (1 pitch, 2 slide, 3 pressure)
     rel: true, dz: 0.05,                 // MPE reading, for every modulation
     pitchTrack: false,                   // the instrument gets the fingers' bend
-    ratchetChance: 100                   // % of the steps that should ratchet and do
+    ratchetChance: 100,                  // % of the steps that should ratchet and do
+    ratchetSpan: 100,                    // % of the step the burst lasts
+    ratchetGate: 75                      // length of each repeat, % of the time between repeats
 };
 var mods = [];
 for (var i = 0; i < MODS.length; i++)
@@ -337,20 +339,23 @@ function step(buffered) {
     var repeats = clamp(Math.round(modValue(RATCHET, note)), 0, MAX_RATCHET);
     if (repeats && Math.random() * 100 >= settings.ratchetChance) repeats = 0;   // not this time
 
+    // the burst lasts Span % of the step: Fit spreads the repeats over it, a fixed time is cut by it
+    var span = stepLen * settings.ratchetSpan / 100;
     var t = RATCHET_TIMES[settings.ratchetTime][1];
-    var sub = t ? t * quarterMs() : stepLen / (repeats + 1);
+    var sub = t ? t * quarterMs() : span / (repeats + 1);
     if (!repeats) sub = stepLen;
-    var len = Math.max(1, gate * sub);
+    var len = Math.max(1, gate * sub);                      // the first note: the Gate
+    var repLen = Math.max(1, settings.ratchetGate / 100 * sub);   // the repeats: Repeat Gate
     var base = clockMs() + (buffered ? leadMs() : 0);
 
     // the key's expression goes now, so it lands before the note
     if (note.down) sendExpression(note.ch, chans[note.ch]);
     for (var r = 0; r <= repeats; r++) {
         var at = r * sub;
-        if (r > 0 && at >= stepLen - 0.5) break;      // repeats that don't fit are cut
+        if (r > 0 && at >= span - 0.5) break;         // repeats that don't fit are cut
         var pitch = item.pitch + r * settings.ratchetStep;
         if (pitch < 0 || pitch > 127) continue;
-        planNote(buffered, base, offset + at, note.ch, pitch, vel, len);
+        planNote(buffered, base, offset + at, note.ch, pitch, vel, r ? repLen : len);
     }
 }
 
@@ -528,7 +533,8 @@ var DEVICE_WIDTH = 564, SETTINGS_WIDTH = 900;   // = build.py
 var settingsOpen = false;
 var EXTRAS = {                     // controls only shown for one modulation
     1: ["vplay", "vplay_lbl"],
-    2: ["rstep", "rstep_lbl", "rstep_hint", "rtime", "rtime_lbl", "rchance", "rchance_lbl", "rchance_hint"]
+    2: ["rstep", "rstep_lbl", "rstep_hint", "rtime", "rtime_lbl", "rchance", "rchance_lbl",
+        "rspan", "rspan_lbl", "rgate", "rgate_lbl"]
 };
 
 function hintFor(m) {
@@ -614,6 +620,8 @@ function readSettings() {
     settings.dz = val("dz", settings.dz * 100) / 100;
     settings.pitchTrack = !!val("ptrack", settings.pitchTrack ? 1 : 0);
     settings.ratchetChance = val("rchance", settings.ratchetChance);
+    settings.ratchetSpan = val("rspan", settings.ratchetSpan);
+    settings.ratchetGate = val("rgate", settings.ratchetGate);
     for (var d = 2; d <= 3; d++) settings.thru[d] = !!val("set_thru_" + d, settings.thru[d] ? 1 : 0);
     settingsOpen = !!val("gear", 0);
     for (var m = 0; m < MODS.length; m++) {
@@ -705,6 +713,8 @@ function ptrack(v) {
 }
 
 function rchance(v) { settings.ratchetChance = clamp(Number(v), 0, 100); }
+function rspan(v) { settings.ratchetSpan = clamp(Number(v), 10, 100); }
+function rgate(v) { settings.ratchetGate = clamp(Number(v), 1, 200); }
 
 function gear(v) {
     settingsOpen = !!v;

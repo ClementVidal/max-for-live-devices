@@ -359,6 +359,33 @@ test("ratchet chance: below 100 %, some ratcheting steps play a single note", fu
     assert.strictEqual(d.midi.filter(function (m) { return m[1] === 0x91; }).length, 5);
 });
 
+test("ratchet span squeezes the burst, repeat gate sets the repeats' length", function () {
+    var d = makeDevice().init();
+    d.js.knob(2, 100);                 // 3 repeats
+    d.js.rstep(12);
+    d.js.rspan(50);                    // the burst lasts half the step: 62.5 ms
+    d.js.rgate(40);                    // repeats: 40 % of 15.625 ms
+    d.noteOn(2, 48);
+    d.advance(120);
+    var ons = noteOns(d.midi), offs = noteOffs(d.midi);
+    assert.deepStrictEqual(ons.map(function (n) { return n.t; }), [0, 15.625, 31.25, 46.875]);
+    var len = {};
+    offs.forEach(function (o) { len[o.pitch] = o.t; });
+    ons.forEach(function (n) { len[n.pitch] -= n.t; });
+    assert.ok(Math.abs(len[48] - 0.748 * 15.625) < 1e-6);   // the first note: the Gate (74.8 %)
+    [60, 72, 84].forEach(function (p) { assert.ok(Math.abs(len[p] - 6.25) < 1e-6, p + ": " + len[p]); });
+});
+
+test("ratchet span cuts the fixed-time repeats that start after it", function () {
+    var d = makeDevice().init();
+    d.js.knob(2, 100);                 // 3 repeats
+    d.js.rtime(2);                     // 1/32 = 62.5 ms at 120 BPM: repeats at 62.5, 125...
+    d.js.rspan(40);                    // 50 ms: only the first note fits
+    d.noteOn(2, 48);
+    d.advance(120);
+    assert.strictEqual(noteOns(d.midi).length, 1);
+});
+
 test("ratchet with a fixed time cuts the repeats that don't fit", function () {
     var d = makeDevice().init();
     d.js.knob(2, 100);
@@ -652,7 +679,7 @@ test("the built device has every object the JS names, and MPE on", function () {
                   "vplay", "vplay_lbl", "rstep_lbl", "rstep_hint", "rtime_lbl", "mod_title", "mod_hint", "card_meter",
                   "gear", "lbl_src", "lbl_min", "lbl_max", "set_title", "rel", "dz", "set_rel_lbl", "set_dz_lbl",
                   "set_thru_lbl", "set_thru_2", "set_thru_3", "set_thru_hint", "set_ptrack_lbl", "ptrack",
-                  "set_ptrack_hint", "rchance", "rchance_lbl", "rchance_hint",
+                  "set_ptrack_hint", "rchance", "rchance_lbl", "rspan", "rspan_lbl", "rgate", "rgate_lbl",
                   "set_prange_lbl",
                   "help_card", "help_title", "help_version"];
     for (var h = 0; h < 9; h++) needed.push("help_key_" + h, "help_text_" + h);

@@ -418,3 +418,6 @@ This is the single source of truth for how devices look. When you build or chang
   its hint), MPE Thru for Slide and Pressure only, then Reading, Dead Zone and Pitch Range in one
   row with no hint (the help card explains them; their annotations too). Ratchet panel gets a
   third row (Chance, numbox + inline `DIM` hint "of ratcheting a step"). Not yet checked in Live.
+- 2026-12-10, **Arpeggiation**: Ratchet panel third row holds three numboxes side by side
+  (Chance, Span, Repeat Gate at x 10, 68, 124, labels above); the inline Chance hint went
+  (no room; the annotation explains it). Not yet checked in Live.

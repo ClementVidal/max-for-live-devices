@@ -345,8 +345,20 @@ rchance = ui("live.numbox", card(10, 120, 48, 18), varname="rchance", style="num
                                  "some steps play a single note instead, at random."))
 rchance.parameter("Ratchet Chance", 0, 100, initial=100, unit="percent")
 to_js(rchance, "rchance")
-label(card(62, 123, 110, 14), "of ratcheting a step", varname="rchance_hint", style=None, hidden=1,
-      textcolor=DIM, fontname=FONT, fontsize=9.0)
+label(card(68, 108, 52, 12), "SPAN", varname="rspan_lbl", hidden=1)
+rspan = ui("live.numbox", card(68, 120, 48, 18), varname="rspan", style="numbox", hidden=1,
+           raw=dict(annotation="Span: how much of the step the burst lasts. With Time on Fit, the "
+                               "repeats are spread over it (50 %: squeezed into the first half of "
+                               "the step); with a fixed time, repeats that start after it are cut."))
+rspan.parameter("Ratchet Span", 10, 100, initial=100, unit="percent")
+to_js(rspan, "rspan")
+label(card(124, 108, 104, 12), "REPEAT GATE", varname="rgate_lbl", hidden=1)
+rgate = ui("live.numbox", card(124, 120, 48, 18), varname="rgate", style="numbox", hidden=1,
+           raw=dict(annotation="Repeat gate: length of each repeated note, in % of the time between "
+                               "repeats (short: staccato rolls; 100 %: legato). The first note "
+                               "keeps the Gate."))
+rgate.parameter("Ratchet Gate", 1, 200, initial=75, unit="percent")
+to_js(rgate, "rgate")
 
 label(card(100, 12, 128, 14), "Knob: Min to Max", varname="mod_hint", style=None,
       textcolor=DIM, fontname=FONT, fontsize=9.0, textjustification=2)

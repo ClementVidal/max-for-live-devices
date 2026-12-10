@@ -57,6 +57,11 @@ Cliquer le nom d'une modulation l'affiche dans le **panneau de droite** :
     fixe, celles qui dépassent la fin du pas sont coupées.
     **Chance** (100 % par défaut) : la probabilité qu'un pas qui devrait ratcher le fasse.
     Sinon, il joue une seule note. À 50 %, un pas sur deux environ, au hasard.
+    **Span** (100 % par défaut) : la part du pas que dure la rafale. Avec Time sur Fit, les
+    répétitions se répartissent sur cette part (à 50 %, toutes dans la première moitié du
+    pas, puis silence) ; avec une durée fixe, celles qui commencent après sont coupées.
+    **Repeat Gate** (75 % par défaut) : durée de chaque répétition, en % de l'écart entre deux
+    répétitions (court : roulement staccato ; 100 % : legato). La première note garde le Gate.
   - **Probability** : chance, en %, que le pas joue.
 
 ### Settings (l'engrenage ⚙ à droite du titre)
