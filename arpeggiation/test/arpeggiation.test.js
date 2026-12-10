@@ -574,7 +574,24 @@ test("deleting the device releases every note and stops the clocks", function ()
 
 // Names Max's JS defines and a script can't redeclare (docs.cycling74.com, "JavaScript in Max").
 // Declaring one (e.g. a `function max`) stops the whole script from loading: nothing works.
-var MAX_GLOBALS = ["max", "patcher", "box", "messagename", "jsarguments", "inlet"];
+// docs.cycling74.com/apiref/js/ (globals, global functions) and /apiref/js/jsthis/ (read-only).
+var MAX_GLOBALS = ["max", "patcher", "box", "messagename", "jsarguments", "inlet", "console",
+                   "mgraphics", "sketch", "post", "cpost", "error", "messnamed", "setTimeout",
+                   "setInterval", "setImmediate", "clearTimeout", "clearInterval", "clearImmediate",
+                   "queueMicrotask", "fetch", "require", "compile"];
+// Other names Max gives a meaning to: only the handlers below may be defined.
+var MAX_NAMES = ["autowatch", "editfontsize", "inlets", "outlets", "outlettypes", "multitouch",
+                 "anything", "arrayfromargs", "assist", "declareattribute", "embedmessage",
+                 "getvalueof", "setvalueof", "hittest", "list", "loadbang", "msg_array",
+                 "msg_dictionary", "msg_float", "msg_string", "notifyclients", "outlet",
+                 "outlet_array", "outlet_dictionary", "outlet_string", "paint", "refresh", "save"];
+test("no top-level name of the script is one of Max's", function () {
+    var clash = [];
+    SRC.replace(/^(?:function|var)\s+([A-Za-z_$][\w$]*)/gm, function (_, n) {
+        if (MAX_GLOBALS.indexOf(n) >= 0 || MAX_NAMES.indexOf(n) >= 0) clash.push(n);
+    });
+    assert.deepStrictEqual(clash, []);
+});
 test("the script loads where Max's own globals can't be redeclared", function () {
     var ctx = {};
     MAX_GLOBALS.forEach(function (n) {
