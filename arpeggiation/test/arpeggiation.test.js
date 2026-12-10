@@ -111,6 +111,7 @@ function makeDevice(lag) {
                 else pipe(a[0], a[1], a[2], a[3]);
             }
             else if (n === 5) delayTime = a[0];
+            else if (n === 6 && a[0] === "setwidth") uiState.width = a[1];
         }
     };
     vm.createContext(sandbox);
@@ -533,7 +534,11 @@ test("the gear swaps the modulation panel for the Settings view", function () {
     var d = makeDevice().init();
     assert.strictEqual(d.ui["set_thru_1.hidden"], 1);
     assert.strictEqual(d.ui["prange.hidden"], 1);
+    assert.strictEqual(d.ui.width, 564);
     d.js.gear(1);
+    assert.strictEqual(d.ui.width, 900);           // widened for the help card
+    assert.strictEqual(d.ui["help_card.hidden"], 0);
+    assert.strictEqual(d.ui["help_text_8.hidden"], 0);
     assert.strictEqual(d.ui["set_thru_1.hidden"], 0);
     assert.strictEqual(d.ui["prange.hidden"], 0);
     assert.strictEqual(d.ui["src_0.hidden"], 1);
@@ -543,6 +548,8 @@ test("the gear swaps the modulation panel for the Settings view", function () {
     d.js.sel(1, 1);                    // a modulation's name brings its panel back
     assert.strictEqual(d.ui.gear, 0);
     assert.strictEqual(d.ui["set_thru_1.hidden"], 1);
+    assert.strictEqual(d.ui["help_card.hidden"], 1);
+    assert.strictEqual(d.ui.width, 564);
     assert.strictEqual(d.ui["src_1.hidden"], 0);
     assert.strictEqual(d.ui["vplay.hidden"], 0);
     d.js.gear(1);
@@ -561,18 +568,24 @@ test("the built device has every object the JS names, and MPE on", function () {
                   "vplay", "vplay_lbl", "rstep_lbl", "rstep_hint", "rtime_lbl", "mod_title", "mod_hint", "card_meter",
                   "gear", "lbl_src", "lbl_min", "lbl_max", "lbl_read", "lbl_dz", "set_title",
                   "set_thru_lbl", "set_thru_1", "set_thru_2", "set_thru_3", "set_thru_hint",
-                  "set_prange_lbl", "set_prange_hint"];
+                  "set_prange_lbl", "set_prange_hint",
+                  "help_card", "help_title", "help_version"];
+    for (var h = 0; h < 9; h++) needed.push("help_key_" + h, "help_text_" + h);
+    assert.ok(!names.help_key_9, "help rows: update HELP_ROWS in arpeggiation.js");
+    assert.ok(/MAIIRE/.test(json.patcher.description));
     for (var m = 0; m < 4; m++)
         needed.push("knob_" + m, "src_" + m, "rel_" + m, "dz_" + m, "min_" + m, "max_" + m, "sel_" + m, "meter_" + m);
     needed.forEach(function (n) { assert.ok(names[n], "missing " + n); });
     var code = json.patcher.boxes.filter(function (b) { return b.box.text === "v8 @embed 1"; })[0];
     assert.strictEqual(code.box.textfile.text, SRC, "embedded JS is not up to date: rebuild");
-    // everything fits in Live's device height and in the device width
-    var width = json.patcher.devicewidth;
+    // everything fits in Live's device height and in the device width (help: the Settings width)
+    assert.ok(/DEVICE_WIDTH = 564, SETTINGS_WIDTH = 900/.test(SRC));
+    assert.strictEqual(json.patcher.devicewidth, 564);
     json.patcher.boxes.forEach(function (b) {
         var r = b.box.presentation_rect;
         if (!r || b.box.background) return;
         assert.ok(r[1] + r[3] <= 165, b.box.varname + " below the device");
+        var width = /^help_/.test(b.box.varname || "") ? 900 : 564;
         assert.ok(r[0] + r[2] <= width, (b.box.varname || b.box.text) + " past the device width");
     });
 });

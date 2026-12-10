@@ -51,6 +51,25 @@ ARP_X, MOD_X, GRID_Y, CELL_W, CELL_H = 122, 194, 8, 60, 78
 DIAL, METER, NAME = [8, 0, 44, 46], [12, 47, 36, 3], [2, 53, 56, 16]
 CARD_X, CARD_W, MARGIN = 320, 238, 6
 DEVICE_WIDTH = CARD_X + CARD_W + MARGIN
+# Settings view: a help card right of the card, the device widens to show it (SETTINGS_WIDTH in
+# arpeggiation.js). Help rows: what it is (TEXT) and what it does (DIM), one every 13 px.
+HELP_X, HELP_W = DEVICE_WIDTH, 330
+SETTINGS_WIDTH = HELP_X + HELP_W + MARGIN
+HELP_Y, HELP_PITCH = 30, 13
+HELP = [
+    ("Mode, Octaves", "Order of the held notes, octaves climbed"),
+    ("Hold, Retrig", "Keep notes when released; restart on a key"),
+    ("Rate, Swing", "Step length (Live's tempo); swing the offbeats"),
+    ("Knob alone", "Sets the modulation from Min to Max"),
+    ("Knob + MPE", "Scales the expression: 0 % none, 100 % all"),
+    ("Modulation name", "Edit it: MPE source, Min, Max, reading"),
+    ("Relative", "Pitch, Slide count from where the note began"),
+    ("Dead zone", "The start of the expression does nothing"),
+    ("Live stopped", "The arp starts on the key, at Live's tempo"),
+]
+VERSION = "1.0"
+DESCRIPTION = (f"Arpeggiation {VERSION}, by MAIIRE. An MPE arpeggiator: each finger's Pitch, Slide and "
+               "Pressure can drive the gate, velocity, ratchets and probability of the notes it plays.")
 
 
 def cell(x0, i):
@@ -131,8 +150,8 @@ def ui(box, rect, varname=None, style=None, raw=None, background=0, hidden=0):
     return place(box, rect[0] + 1000, rect[1] + 20, raw=full)
 
 
-def panel(rect, color, rounded=0.0):
-    return ui("panel", rect, background=1, raw=dict(
+def panel(rect, color, rounded=0.0, varname=None, hidden=0):
+    return ui("panel", rect, varname=varname, hidden=hidden, background=1, raw=dict(
         bgcolor=color, bgfillcolor={"type": "color", "color": color},
         border=0, bordercolor=NONE, rounded=rounded))
 
@@ -177,7 +196,7 @@ serial = place("iter", 560, 740)
 midi_out = place("midiout", 20, 780)
 connections += [
     (midi_in.outs[0], arp.ins[0]), (arp.outs[0], midi_out.ins[0]),
-    (this_device.outs[0], arp.ins[0]),
+    (this_device.outs[0], arp.ins[0]), (arp.outs[6], this_device.ins[0]),
     (arp.outs[1], sync_clock.ins[0]), (arp.outs[2], free_clock.ins[0]),
     (sync_clock.outs[0], beat.ins[0]), (free_clock.outs[0], beat.ins[0]),
     (beat.outs[2], flush.ins[0]), (flush.outs[1], step_notes.ins[0]), (flush.outs[0], step_notes.ins[0]),
@@ -198,11 +217,13 @@ connections += [
 panel([0, 0, 1400, 172], BG)
 panel([0, 0, SIDE_W, 172], SIDE)
 panel(card(0, 6, CARD_W, 156), CARD, rounded=6.0)
+panel([HELP_X, 6, HELP_W, 156], CARD, rounded=6.0, varname="help_card", hidden=1)
 panel([ARP_X + CELL_W + 6, 12, 1, 140], SURF)          # between the arp and the modulations
 
 # ---------------------------------------------------------------- sidebar
 # 10 pt: "ARPEGGIATION" at 12 pt (about 92 px) would run into the gear
-label([10, 9, 80, 18], "ARPEGGIATION", style=None, textcolor=ACCENT, fontname=FONT_BOLD, fontsize=10.0)
+label([10, 9, 80, 18], "ARPEGGIATION", style=None, textcolor=ACCENT, fontname=FONT_BOLD, fontsize=10.0,
+      annotation=DESCRIPTION)
 gear = ui("live.text", [90, 8, 18, 18], varname="gear", style="icon",
           raw=dict(mode=1, text="\u2699", texton="\u2699",
                    annotation="Settings: the device's global options (MPE Thru, Pitch range). "
@@ -356,6 +377,14 @@ label(card(10, 62, 218, 26), "Off: an expression that drives a modulation stays 
 label(card(10, 96, 218, 12), "PITCH RANGE", varname="set_prange_lbl", hidden=1)
 label(card(10, 128, 218, 12), "Bend, in semitones, for full Pitch.", varname="set_prange_hint",
       style="slot_text", hidden=1)
+label([HELP_X + 10, 12, HELP_W - 20, 14], "ARPEGGIATION: HOW IT WORKS", varname="help_title",
+      style=None, hidden=1, textcolor=ACCENT, fontname=FONT_BOLD, fontsize=9.0)
+for i, (key, text) in enumerate(HELP):
+    y = HELP_Y + i * HELP_PITCH
+    label([HELP_X + 10, y, 98, 12], key, varname=f"help_key_{i}", style="slot_text", hidden=1, textcolor=TEXT)
+    label([HELP_X + 108, y, 216, 12], text, varname=f"help_text_{i}", style="slot_text", hidden=1)
+label([HELP_X + 10, 148, HELP_W - 20, 12], f"Arpeggiation {VERSION}, by MAIIRE", varname="help_version",
+      style="slot_text", hidden=1)
 prange = ui("live.numbox", card(10, 108, 48, 18), varname="prange", style="numbox", hidden=1,
             raw=dict(annotation="Pitch range: how far a note must bend (in semitones, either way) for "
                                 "the Pitch source to reach its maximum."))
@@ -367,7 +396,8 @@ patch.save(DEVICE, device_type="midi_effect")
 
 # Post-process: open in presentation, width, MPE on, and embed arpeggiation.js as [v8 @embed 1].
 data = load_amxd(DEVICE)
-data["patcher"].update(openinpresentation=1, devicewidth=float(DEVICE_WIDTH), is_mpe=1)
+data["patcher"].update(openinpresentation=1, devicewidth=float(DEVICE_WIDTH), is_mpe=1,
+                       description=DESCRIPTION)
 code = (HERE / "arpeggiation.js").read_text()
 for entry in data["patcher"]["boxes"]:
     box = entry["box"]

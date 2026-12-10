@@ -41,10 +41,11 @@
 //   3: "k status pitch vel offset" / "clear" -> [coll] (the next beat's notes)
 //   4: "status pitch vel offset" / "clear"   -> [pipe] (notes to play now + offset)
 //   5: ms -> right inlet of the [delay] that sends "pre"
+//   6: "setwidth w" -> [live.thisdevice] (the Settings view is wider: help card)
 
 autowatch = 0;
 inlets = 1;
-outlets = 6;
+outlets = 7;
 
 // ---------------------------------------------------------------- constants
 
@@ -507,7 +508,11 @@ var PER_MOD = ["src_", "rel_", "dz_", "min_", "max_"];
 var PANEL = ["mod_title", "mod_hint", "lbl_src", "lbl_min", "lbl_max", "lbl_read", "lbl_dz"];
 // The Settings view (gear), in place of the modulation panel
 var SETTINGS_VIEW = ["set_title", "set_thru_lbl", "set_thru_1", "set_thru_2", "set_thru_3",
-                     "set_thru_hint", "set_prange_lbl", "prange", "set_prange_hint"];
+                     "set_thru_hint", "set_prange_lbl", "prange", "set_prange_hint",
+                     "help_card", "help_title", "help_version"];
+var HELP_ROWS = 9;                 // help_key_i / help_text_i, = len(HELP) in build.py
+for (var hr = 0; hr < HELP_ROWS; hr++) SETTINGS_VIEW.push("help_key_" + hr, "help_text_" + hr);
+var DEVICE_WIDTH = 564, SETTINGS_WIDTH = 900;   // = build.py
 var settingsOpen = false;
 var EXTRAS = {                     // controls only shown for one modulation
     1: ["vplay", "vplay_lbl"],
@@ -538,6 +543,7 @@ function refreshPanel() {
     uiText("mod_title", MODS[selected].title);
     uiText("mod_hint", hintFor(selected));
     uiShow("card_meter", panel && mods[selected].src > 0);
+    sendWidth();
     meterDirty = true;
 }
 
@@ -682,6 +688,9 @@ function gear(v) {
     settingsOpen = !!v;
     refreshPanel();
 }
+
+// Not saved by Live: sent at every init and whenever the view changes.
+function sendWidth() { outlet(6, "setwidth", settingsOpen ? SETTINGS_WIDTH : DEVICE_WIDTH); }
 
 function sel(m, v) {
     if (!mods[m]) return;

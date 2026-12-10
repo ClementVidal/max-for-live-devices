@@ -93,6 +93,12 @@ All numbers are presentation pixels. Live's device height is fixed: keep everyth
   then each setting as a section label, its control(s) 12 px under it and a `slot_text` hint
   right under them (2 px), 12 px before the next label. A setting that belongs to the device,
   not to one item (Arpeggiation's MPE Thru, Pitch range), goes here, never in the item panel.
+  A **help card** sits right of the card (330 wide, same y), and the device widens to show it
+  (`setwidth` on `live.thisdevice`, sent again at every init): title `<DEVICE>: HOW IT WORKS`,
+  then one row every 13 px from y 30, what it is at x 10 (98 wide, `slot_text` in `TEXT`) and
+  what it does at x 108 (216 wide, `slot_text`, `DIM`), one short line each, up to 9 rows;
+  `<Device> <VERSION>, by MAIIRE` at y 148. Static text from `HELP` in `build.py`. The
+  patcher's `description` (and the title's `annotation`) says what the device does.
 - **Device width** = last element's right edge + 6. Set `devicewidth` in the patcher for the
   default state, and when content changes size, move objects with
   `setboxattr("presentation_rect", …)` from JS and send `setwidth W` to `live.thisdevice`
@@ -226,4 +232,7 @@ This is the single source of truth for how devices look. When you build or chang
   of the title, components "Icon button", "Setting toggle"), one toggle per MPE dimension:
   per modulation, two modulations on one dimension could disagree. Pitch range moved there
   too. The per-modulation Thru toggle is gone (the source menu is full width again). Not yet
+  checked in Live.
+- 2026-12-10, **Arpeggiation**: help card right of the Settings card (the device widens from
+  564 to 900 while the Settings are open), version 1.0 and device description. Not yet
   checked in Live.

@@ -67,8 +67,10 @@ Cliquer le nom d'une modulation l'affiche dans le **panneau de droite** :
   - **Probability** : chance, en %, que le pas joue.
 ### Settings (l'engrenage ⚙ à droite du titre)
 
-L'engrenage remplace le panneau de droite par les réglages globaux du device. Cliquer à
-nouveau l'engrenage, ou le nom d'une modulation, ramène le panneau.
+L'engrenage remplace le panneau de droite par les réglages globaux du device, et ouvre à
+leur droite une **aide** : ce que fait chaque partie du device, en une ligne (le device
+s'élargit le temps de l'afficher). Cliquer à nouveau l'engrenage, ou le nom d'une modulation,
+ramène le panneau.
 
 - **MPE Thru — Pitch / Slide / Pressure** : un réglage par expression, pour tout le device.
   Désactivé (par défaut), une expression qui pilote une modulation **n'est pas envoyée à
