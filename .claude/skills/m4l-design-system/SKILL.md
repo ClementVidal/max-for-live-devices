@@ -67,7 +67,7 @@ showed pink). Fixed LED colours (states, below) are LED levels already: no conve
 
 - Font: `Ableton Sans Medium`; bold: `Ableton Sans Bold`. Nothing else.
 - Sizes (pt): device title **12 bold** `ACCENT`, all caps (10 when it is longer than 6 letters and must
-  fit left of the gear: `LC3 MAPPER`); section label **8 bold** `DIM`, all
+  fit left of the gear: `LC3 MAPPER`, `ARPEGGIATION`); section label **8 bold** `DIM`, all
   caps (`KNOBS`, `PRESETS`, `TARGET`, `MIN`, `MAX`); card title **9 bold** `ACCENT`, caps
   (`KNOB 1`); controls and names **9**; list text (target names) **9.5**; text field **10**;
   remove `×` **10 bold**.
@@ -92,6 +92,12 @@ All numbers are presentation pixels. Live's device height is fixed: keep everyth
   every 22 px (controls h 18).
 - **Small controls**: button/tab height 17 (sidebar) or 18 (rows); square buttons 19 × 17 with
   2 px gaps (21 px pitch); numbox 30 × 18 in rows; remove button 14 × 14.
+- **Wider sidebar**: when the title doesn't fit in 84 px at 12 pt, widen the sidebar
+  (Arpeggiation: 114, content width 94) and start the main area 8 px after it.
+- **Item panel**: when each item (knob, modulation) has its own settings, the card shows the
+  selected item's controls. Give each item its own controls (real Live parameters), placed at
+  the same rect, all but the selected one saved `hidden 1`, and show/hide them from JS. Card
+  title = the item's name in caps; a one-line `DIM` hint explains the current behaviour.
 - **Device width** = last element's right edge + 6. Set `devicewidth` in the patcher for the
   default state, and when content changes size, move objects with
   `setboxattr("presentation_rect", …)` from JS and send `setwidth W` to `live.thisdevice`
@@ -107,6 +113,13 @@ All numbers are presentation pixels. Live's device height is fixed: keep everyth
   12 px high right under it (`slot_text`, `DIM`, at y + 20). Keep the hint much closer to its
   own toggle than to the next one (2 px under it, 20 px before the next): with even gaps the
   user read each hint as the description of the toggle below it.
+  With an **item panel** (Arpeggiation), the Settings take the card's place instead (same card,
+  same width): the item panel's controls are hidden from JS; the gear again, or selecting an
+  item, brings the panel back and turns the gear off. Each setting is a section label, its
+  control(s) 12 px under it, a `slot_text` hint 2 px under them, 12 px before the next label.
+  A setting of the device, not of one item (MPE Thru, Pitch range), goes here, never in the
+  item panel. The help card then sits right of the card and the device widens (564 to 900);
+  its title reads `<DEVICE>: HOW IT WORKS`, up to 9 rows above the version line (y 148).
 - Objects shown later (more knobs) are saved with `hidden 1` and shown from JS, so nothing
   overlaps before the JS runs.
 
@@ -170,7 +183,8 @@ Map) closes it and shows the card's controls again. The item's colour then repla
 
 **Icon button (`live.text` mode 1, e.g. the Settings gear `⚙`)**: a glyph, no background
 (`bgcolor`/`bgoncolor` `NONE`), 12 pt, `DIM`, `ACCENT` while on; no border, no focus border;
-18 × 18. The gear sits right of the device title (title shortened to 64 px), at (76, 8).
+18 × 18. The gear sits right of the device title (title shortened to 64 px), at (76, 8)
+(Arpeggiation: title 80 px at 10 pt, gear at (90, 8)).
 Not a Live parameter users see (`parameter_invisible 2`). Check the glyph in Live: Ableton
 Sans may lack it (then Max falls back on another font).
 
@@ -183,7 +197,8 @@ line each (a second line: an empty control cell). Up to 10 rows. Static text, fr
 
 **Setting toggle (`live.text` mode 1, in the Settings card)**: the Button / toggle style,
 110 × 18, with a one-line hint under it in `slot_text`. Two toggles of one setting (e.g.
-Pin A / Pin B) sit side by side, 6 px apart, and share one hint. A setting shared by every device of
+Pin A / Pin B; Arpeggiation's MPE Thru: Pitch, Slide, Pressure, 70 × 18 each) sit side by
+side, 6 px apart, and share one hint. A setting shared by every device of
 the Set is saved in each device and kept in step from JS. No "learn" toggles for a fixed
 hardware control: find its number once and hard-code it (the user found Learn Function
 pointless and asked to remove it).
@@ -214,6 +229,22 @@ high in its own box (seen in Live). The `textedit`: `TEXT` 10 pt;
 `keymode 1` (Enter sends), `outputmode 1`, `lines 1`, `tabmode 1`, `wordwrap 0`,
 `nosymquotes 1`. Its output starts with the word `text`: drop it (`prepend` + JS).
 Max 24 characters; empty resets to the default.
+
+**Menu (`live.menu`)**: like a button: `SURF` background, `TEXT`, triangle `DIM` / `ACCENT`
+active, no border, `focusbordercolor ACCENT`; open menu `SURF` with the hovered item `ACCENT`
+(`highlightcolor`, `menubghighlightcolor`). Height 17 (sidebar) or 18 (panel). Use it instead
+of a tab when the choices don't fit side by side or are more than 4 (Arpeggiation Mode,
+MPE Source, Ratchet Time).
+
+**Value meter (`multislider`)**: a 3 px horizontal bar showing a live input (an MPE
+expression), `setstyle 1`, `orientation 0`, `ignoreclick 1`, `setminmax 0 1`, `bgcolor SURF`,
+`slidercolor ACCENT`. Set from JS with `set`, throttled (~40 ms). Under a dial: 36 × 3 at
+(12, 47) in its cell, name moved to (2, 53). Hidden when nothing drives it.
+
+**Static dial label**: a dial whose name never changes or gets clicked takes a centered
+`live.comment` in `DIM`, 9 pt, at the name's place (Arpeggiation Rate, Swing).
+
+**Group separator**: a 1 px `SURF` panel, y 12..152, between two groups of dials.
 
 **Section label / list text (`live.comment`)**: see Typography. List text that reflects state
 (a target name, a prompt) is set from JS with `set` and its `textcolor`.
@@ -364,3 +395,18 @@ This is the single source of truth for how devices look. When you build or chang
   blue with Shift).
 - 2026-12-09, **LC3 Mapper 1.2**: the Lock is a state of the LC3: moving it with Track < > or
   Shift + Track < > keeps it on and moves it to the LC3 Mapper reached (Page Up stays bright green).
+- 2026-12-09, **Arpeggiation**: components Menu, Value meter, Static dial label, Group
+  separator; layout rules Wider sidebar and Item panel. Not yet checked in Live.
+- 2026-12-10, **Arpeggiation**: a small toggle (`live.text` mode 1, 28 × 18, "Thru") next to a
+  narrowed menu (64 wide); set `active 0` from JS while it has no effect (no source).
+- 2026-12-10, **Arpeggiation**: a two-state toggle can name both states (`text` off,
+  `texton` on: "Absolute" / "Relative"); a short `DIM` hint can sit right-aligned in the card
+  title row (`textjustification 2`) when the card has no room for a hint line.
+- 2026-12-10, **Arpeggiation**: Thru moved from each modulation to a Settings view (gear right
+  of the title, components "Icon button", "Setting toggle"), one toggle per MPE dimension:
+  per modulation, two modulations on one dimension could disagree. Pitch range moved there
+  too. The per-modulation Thru toggle is gone (the source menu is full width again). Not yet
+  checked in Live.
+- 2026-12-10, **Arpeggiation**: help card right of the Settings card (the device widens from
+  564 to 900 while the Settings are open), version 1.0 and device description. Not yet
+  checked in Live.
