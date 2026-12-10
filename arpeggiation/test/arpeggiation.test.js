@@ -253,12 +253,64 @@ test("pitch: bend away from the note in either direction, full at Pitch Range", 
     var d = makeDevice().init();
     d.js.vplay(0);
     d.js.src(1, 1);
+    d.js.dz(1, 0);
     d.js.min(1, 0); d.js.max(1, 120);
     d.noteOn(2, 60);
     var down6 = 8192 - Math.round(6 / 48 * 8192);   // 6 semitones down, half of the 12 range
     d.send(0xE1, down6 & 127, down6 >> 7);
     steps(d, 1);
     assert.strictEqual(noteOns(d.midi)[0].vel, 60);
+});
+
+test("relative: Slide counts from where the note started; absolute: its raw value", function () {
+    var d = makeDevice().init();
+    d.js.vplay(0);
+    d.js.src(1, 2);                    // Velocity <- Slide, relative by default
+    d.js.dz(1, 0);
+    d.js.min(1, 0); d.js.max(1, 127);
+    d.send(0xB1, 74, 64);              // the finger lands mid-key (sent before the note on)
+    d.noteOn(2, 60);
+    steps(d, 1);
+    assert.strictEqual(noteOns(d.midi)[0].vel, 1);            // no travel: no modulation
+    d.send(0xB1, 74, 32);              // 32 down: half of the 64 that gives the maximum
+    steps(d, 2);                       // (the next step was already prepared)
+    assert.strictEqual(noteOns(d.midi)[2].vel, 64);           // 63.5
+    d.js.rel(1, 0);                    // absolute: 32 / 127
+    steps(d, 2);
+    assert.strictEqual(noteOns(d.midi)[4].vel, 32);
+});
+
+test("relative Pitch counts from the bend the note started with", function () {
+    var d = makeDevice().init();
+    d.js.vplay(0);
+    d.js.src(1, 1); d.js.dz(1, 0);
+    d.js.min(1, 0); d.js.max(1, 120);
+    var up3 = 8192 + Math.round(3 / 48 * 8192);
+    d.send(0xE1, up3 & 127, up3 >> 7); // the note starts bent 3 semitones up
+    d.noteOn(2, 60);
+    steps(d, 1);
+    assert.strictEqual(noteOns(d.midi)[0].vel, 1);
+    d.js.rel(1, 0);                    // absolute: 3 of 12 semitones
+    steps(d, 2);
+    assert.strictEqual(noteOns(d.midi)[2].vel, 30);
+});
+
+test("dead zone: the first part of the travel does nothing, the rest covers the range", function () {
+    var d = makeDevice().init();
+    d.js.vplay(0);
+    d.js.src(1, 3);                    // Velocity <- Pressure
+    d.js.dz(1, 20);
+    d.js.min(1, 0); d.js.max(1, 100);
+    d.noteOn(2, 60);
+    d.send(0xD1, 25);                  // ~20 %: inside the dead zone
+    steps(d, 1);
+    assert.strictEqual(noteOns(d.midi)[0].vel, 1);
+    d.send(0xD1, 127);
+    steps(d, 2);                       // (the next step was already prepared)
+    assert.strictEqual(noteOns(d.midi)[2].vel, 100);
+    d.send(0xD1, Math.round(0.6 * 127));   // 60 %: (0.6 - 0.2) / 0.8 = half way
+    steps(d, 2);
+    assert.strictEqual(noteOns(d.midi)[4].vel, 50);
 });
 
 test("an MPE dimension drives one modulation only", function () {
@@ -438,7 +490,11 @@ test("the panel shows the selected modulation", function () {
     d.js.src(2, 1);
     assert.strictEqual(d.ui["meter_2.hidden"], 0);
     assert.strictEqual(d.ui["thru_2.active"], 1);
-    assert.ok(/Pitch/.test(d.ui.mod_hint));
+    assert.strictEqual(d.ui["rel_2.active"], 1);
+    d.js.src(2, 3);                    // Pressure: always absolute
+    assert.strictEqual(d.ui["rel_2.active"], 0);
+    assert.strictEqual(d.ui["dz_2.active"], 1);
+    assert.ok(/Pressure/.test(d.ui.mod_hint));
 });
 
 test("the built device has every object the JS names, and MPE on", function () {
@@ -451,7 +507,7 @@ test("the built device has every object the JS names, and MPE on", function () {
     var needed = ["mode", "octaves", "hold", "retrig", "rate", "swing", "prange", "rstep", "rtime",
                   "vplay", "vplay_lbl", "rstep_lbl", "rstep_hint", "rtime_lbl", "mod_title", "mod_hint", "card_meter"];
     for (var m = 0; m < 4; m++)
-        needed.push("knob_" + m, "src_" + m, "thru_" + m, "min_" + m, "max_" + m, "sel_" + m, "meter_" + m);
+        needed.push("knob_" + m, "src_" + m, "thru_" + m, "rel_" + m, "dz_" + m, "min_" + m, "max_" + m, "sel_" + m, "meter_" + m);
     needed.forEach(function (n) { assert.ok(names[n], "missing " + n); });
     var code = json.patcher.boxes.filter(function (b) { return b.box.text === "v8 @embed 1"; })[0];
     assert.strictEqual(code.box.textfile.text, SRC, "embedded JS is not up to date: rebuild");

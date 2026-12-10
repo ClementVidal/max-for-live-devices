@@ -9,7 +9,8 @@
 //   value = Min + (Max - Min) * knob * mpe
 // where knob is 0..1 and mpe is 0..1 (1 when no MPE source is attached: the knob alone sets the
 // value). Each MPE dimension drives at most one modulation. Expressions are read at the start of
-// each step, from the note that step plays. An expression that drives a modulation is not sent
+// each step, from the note that step plays (Relative / Absolute reading and a dead zone per
+// modulation: see mpeValue). An expression that drives a modulation is not sent
 // on to the instrument, unless that modulation's Thru is on.
 //
 // Timing: JS runs in Max's low-priority thread, so it never decides when a note starts. A clock
@@ -26,7 +27,7 @@
 //   pre                   the [delay] after a beat: prepare the next step
 //   mode i / oct i / hold v / retrig v / rate i / swing v / prange v
 //   knob m v              modulation m's knob, v in 0..100
-//   src m i / min m v / max m v / thru m v
+//   src m i / min m v / max m v / thru m v / rel m v / dz m v (dead zone, %)
 //   rstep v / rtime i / vplay v
 //   sel m v               modulation m's name clicked: show it in the panel
 //
@@ -80,7 +81,8 @@ var settings = {
 };
 var mods = [];
 for (var i = 0; i < MODS.length; i++)
-    mods.push({ knob: MODS[i].knob / 100, src: 0, lo: MODS[i].lo, hi: MODS[i].hi, thru: false });
+    mods.push({ knob: MODS[i].knob / 100, src: 0, lo: MODS[i].lo, hi: MODS[i].hi, thru: false,
+                rel: true, dz: 0.05 });
 var selected = 0;
 
 // ---------------------------------------------------------------- MIDI state
@@ -146,28 +148,39 @@ function stepMs() { return RATES[settings.rate][2] * quarterMs(); }
 // How long before a beat its step is prepared: room for this thread to be late.
 function leadMs() { return Math.min(MAX_LEAD, stepMs() / 2); }
 
-// An MPE dimension of a note, normalized to 0..1. Pitch is the bend away from the note,
-// in either direction, reaching 1 at `pitchRange` semitones.
+// The MPE input of modulation m for a note, 0..1.
+//  - Pitch: the bend away from the note's pitch (relative: from the bend the note started
+//    with), in either direction, reaching 1 at `pitchRange` semitones.
+//  - Slide: CC74 / 127 (relative: the distance from where the note started, 1 at 64 away).
+//  - Pressure: channel pressure / 127, always absolute.
+// Then the dead zone: the first `dz` of the travel gives 0, the rest is spread over 0..1.
 function expressionOf(note) {
     if (note.down || !note.expr) return chans[note.ch];
     return note.expr;
 }
 
-function mpeValue(note, src) {
-    var e = expressionOf(note);
+function mpeValue(note, m) {
+    var md = mods[m], src = md.src;
+    if (!src) return 1;
+    var e = expressionOf(note), base = md.rel && note.base ? note.base : null;
+    var x;
     if (src === 1) {
-        var semis = Math.abs(e.bend - 8192) / 8192 * MPE_BEND_RANGE;
-        return clamp(semis / Math.max(1, settings.pitchRange), 0, 1);
+        var semis = Math.abs(e.bend - (base ? base.bend : 8192)) / 8192 * MPE_BEND_RANGE;
+        x = semis / Math.max(1, settings.pitchRange);
+    } else if (src === 2) {
+        x = base ? Math.abs(e.slide - base.slide) / 64 : e.slide / 127;
+    } else {
+        x = e.press / 127;
     }
-    if (src === 2) return clamp(e.slide / 127, 0, 1);
-    if (src === 3) return clamp(e.press / 127, 0, 1);
-    return 1;
+    x = clamp(x, 0, 1);
+    var dz = clamp(md.dz, 0, 0.99);
+    return x <= dz ? 0 : (x - dz) / (1 - dz);
 }
 
 // The value of modulation m for a note: Min + (Max - Min) * knob * mpe
 function modValue(m, note) {
     var md = mods[m];
-    var t = md.knob * (md.src ? mpeValue(note, md.src) : 1);
+    var t = md.knob * mpeValue(note, m);
     return md.lo + (md.hi - md.lo) * t;
 }
 
@@ -426,7 +439,9 @@ function keyDown(ch, pitch, vel) {
     if (settings.hold && !anyDown()) notes = [];
     var k = findNote(ch, pitch);
     if (k >= 0) notes.splice(k, 1);
-    var n = { pitch: pitch, ch: ch, vel: vel, order: orderCounter++, down: true, expr: null };
+    var e = chans[ch];             // MPE sends a note's expression before its note on
+    var n = { pitch: pitch, ch: ch, vel: vel, order: orderCounter++, down: true, expr: null,
+              base: { bend: e.bend, slide: e.slide, press: e.press } };
     notes.push(n);
     lastTouched = n;
     if (settings.retrig) { stepIndex = 0; stepCount = 0; }
@@ -465,7 +480,7 @@ function uiText(name, text, color) {
 }
 
 // Controls of the panel that belong to one modulation (varname prefix + index)
-var PER_MOD = ["src_", "thru_", "min_", "max_"];
+var PER_MOD = ["src_", "thru_", "rel_", "dz_", "min_", "max_"];
 var EXTRAS = {                     // controls only shown for one modulation
     1: ["vplay", "vplay_lbl"],
     2: ["rstep", "rstep_lbl", "rstep_hint", "rtime", "rtime_lbl"]
@@ -473,8 +488,8 @@ var EXTRAS = {                     // controls only shown for one modulation
 
 function hintFor(m) {
     var src = mods[m].src;
-    if (!src) return "Knob sets the value from Min to Max";
-    return "Knob scales " + SOURCES[src] + (mods[m].thru ? ", also sent to the synth" : ", kept from the synth");
+    if (!src) return "Knob: Min to Max";
+    return "Knob × " + SOURCES[src];
 }
 
 function refreshPanel() {
@@ -485,6 +500,9 @@ function refreshPanel() {
         uiShow("meter_" + m, mods[m].src > 0);
         var th = ui("thru_" + m);
         if (th) th.setattr("active", mods[m].src > 0 ? 1 : 0);   // Thru does nothing without a source
+        var rl = ui("rel_" + m), dzb = ui("dz_" + m);
+        if (rl) rl.setattr("active", mods[m].src === 1 || mods[m].src === 2 ? 1 : 0);
+        if (dzb) dzb.setattr("active", mods[m].src > 0 ? 1 : 0);
     }
     for (var e in EXTRAS)
         for (var j = 0; j < EXTRAS[e].length; j++) uiShow(EXTRAS[e][j], Number(e) === selected);
@@ -503,7 +521,7 @@ function updateMeters() {
     var note = lastTouched;
     for (var m = 0; m < MODS.length; m++) {
         if (!mods[m].src) continue;
-        var v = note ? mpeValue(note, mods[m].src) : 0;
+        var v = note ? mpeValue(note, m) : 0;
         uiSet("meter_" + m, v);
         if (m === selected) uiSet("card_meter", v);
     }
@@ -554,6 +572,8 @@ function readSettings() {
         mods[m].lo = val("min_" + m, mods[m].lo);
         mods[m].hi = val("max_" + m, mods[m].hi);
         mods[m].thru = !!val("thru_" + m, mods[m].thru ? 1 : 0);
+        mods[m].rel = !!val("rel_" + m, mods[m].rel ? 1 : 0);
+        mods[m].dz = val("dz_" + m, mods[m].dz * 100) / 100;
     }
 }
 
@@ -614,6 +634,9 @@ function src(m, i) {
     applyThru();
     refreshPanel();
 }
+
+function rel(m, v) { if (mods[m]) { mods[m].rel = !!v; meterDirty = true; } }
+function dz(m, v) { if (mods[m]) { mods[m].dz = clamp(Number(v), 0, 50) / 100; meterDirty = true; } }
 
 function thru(m, v) {
     if (!mods[m]) return;

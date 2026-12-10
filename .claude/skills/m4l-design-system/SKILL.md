@@ -201,3 +201,6 @@ This is the single source of truth for how devices look. When you build or chang
   separator; layout rules Wider sidebar and Item panel. Not yet checked in Live.
 - 2026-12-10, **Arpeggiation**: a small toggle (`live.text` mode 1, 28 × 18, "Thru") next to a
   narrowed menu (64 wide); set `active 0` from JS while it has no effect (no source).
+- 2026-12-10, **Arpeggiation**: a two-state toggle can name both states (`text` off,
+  `texton` on: "Absolute" / "Relative"); a short `DIM` hint can sit right-aligned in the card
+  title row (`textjustification 2`) when the card has no room for a hint line.

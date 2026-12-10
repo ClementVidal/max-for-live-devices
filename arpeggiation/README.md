@@ -44,6 +44,16 @@ Cliquer le nom d'une modulation l'affiche dans le **panneau de droite** :
   modulation **n'est pas envoyée à l'instrument**. Par exemple, Pitch pilote le Ratchet sans
   désaccorder les notes : l'instrument reçoit un bend neutre. Activé, l'instrument la reçoit
   aussi. Grisé tant qu'aucune source n'est choisie.
+- **Reading — Relative / Absolute** (Relative par défaut) : en Relative, Pitch et Slide se
+  comptent **depuis la valeur qu'avait la note à son début**. Une note démarre donc sans
+  modulation, où que le doigt se pose ; c'est en bougeant qu'on module.
+  - Pitch : l'écart au bend de départ, dans un sens ou l'autre (maximum à Pitch Range).
+  - Slide : l'écart au slide de départ, dans un sens ou l'autre (maximum à 64 d'écart).
+  - En Absolute : Pitch = écart à la hauteur de la touche, Slide = valeur brute / 127.
+  - Pressure est toujours absolue (le bouton est grisé).
+- **Dead Zone** (5 % par défaut, jusqu'à 50 %) : le début de la course de l'expression ne
+  fait rien (doigt posé, petit tremblement), puis le reste couvre toute la plage. Par
+  exemple, à 20 %, une pression de 60 % donne la moitié de la modulation.
 - **Min / Max** : plage de la modulation. Min > Max inverse le sens.
   - **Gate** : durée de la note en % du pas (au-delà de 100 %, les notes se chevauchent).
   - **Velocity** : 0 à 127. **× Played** (activé par défaut) multiplie par la vélocité jouée :

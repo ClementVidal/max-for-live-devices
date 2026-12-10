@@ -253,24 +253,26 @@ for m, md in enumerate(MODS):
     to_js(name, f"sel {m}")
 
 # ---------------------------------------------------------------- panel (selected modulation)
-label(card(10, 12, 150, 14), "GATE", varname="mod_title", style=None,
+label(card(10, 12, 90, 14), "GATE", varname="mod_title", style=None,
       textcolor=ACCENT, fontname=FONT_BOLD, fontsize=9.0)
-label(card(10, 34, 96, 12), "MPE SOURCE")
-label(card(124, 34, 48, 12), "MIN")
-label(card(180, 34, 48, 12), "MAX")
-ui("multislider", card(10, 70, 96, 3), varname="card_meter", style="meter", hidden=1,
+label(card(10, 30, 96, 12), "MPE SOURCE")
+label(card(124, 30, 48, 12), "MIN")
+label(card(180, 30, 48, 12), "MAX")
+label(card(10, 72, 96, 12), "READING")
+label(card(124, 72, 104, 12), "DEAD ZONE")
+ui("multislider", card(10, 63, 96, 3), varname="card_meter", style="meter", hidden=1,
    raw=dict(annotation="MPE input of the last key played."))
 
 for m, md in enumerate(MODS):
     hidden = 0 if m == 0 else 1
-    s = ui("live.menu", card(10, 48, 64, 18), varname=f"src_{m}", style="menu", hidden=hidden,
+    s = ui("live.menu", card(10, 42, 64, 18), varname=f"src_{m}", style="menu", hidden=hidden,
            raw=dict(annotation=f"MPE dimension driving {md['name']}. Each one drives a single "
                                "modulation: choosing it here releases it elsewhere."))
     s.parameter(f"{md['name']} Source", options=SOURCES, initial=0)
     hide_param(s, 1)
     to_js(s, f"src {m}")
 
-    th = ui("live.text", card(78, 48, 28, 18), varname=f"thru_{m}", style="button", hidden=hidden,
+    th = ui("live.text", card(78, 42, 28, 18), varname=f"thru_{m}", style="button", hidden=hidden,
             raw=dict(mode=1, text="Thru", texton="Thru",
                      annotation="Thru off: the MPE source drives this modulation only, the instrument "
                                 "doesn't get it (no detuning from Pitch, for example). On: it gets it too."))
@@ -278,8 +280,24 @@ for m, md in enumerate(MODS):
     hide_param(th, 1)
     to_js(th, f"thru {m}")
 
+    rel = ui("live.text", card(10, 84, 96, 18), varname=f"rel_{m}", style="button", hidden=hidden,
+             raw=dict(mode=1, text="Absolute", texton="Relative", activetextoncolor=BG,
+                      annotation="Relative: Pitch and Slide count from where the note started, so a "
+                                 "note starts unmodulated wherever the finger lands. Absolute: their "
+                                 "raw value. Pressure is always absolute."))
+    rel.parameter(f"{md['name']} Relative", initial=1)
+    hide_param(rel, 1)
+    to_js(rel, f"rel {m}")
+
+    dz = ui("live.numbox", card(124, 84, 48, 18), varname=f"dz_{m}", style="numbox", hidden=hidden,
+            raw=dict(annotation="Dead zone: the first part of the expression does nothing (a resting "
+                                "finger, a slight wobble), then the rest covers the full range."))
+    dz.parameter(f"{md['name']} Dead Zone", 0, 50, initial=5, unit="percent")
+    hide_param(dz, 1)
+    to_js(dz, f"dz {m}")
+
     for key, x, dflt, word in (("min", 124, md["dlo"], "Min"), ("max", 180, md["dhi"], "Max")):
-        nb = ui("live.numbox", card(x, 48, 48, 18), varname=f"{key}_{m}", style="numbox", hidden=hidden,
+        nb = ui("live.numbox", card(x, 42, 48, 18), varname=f"{key}_{m}", style="numbox", hidden=hidden,
                 raw=dict(annotation=f"{md['name']} {word}: the value at knob {'0' if key == 'min' else '100'} %"
                                     " (with an MPE source: at full expression). Min above Max reverses it."))
         nb.parameter(f"{md['name']} {word}", md["lo"], md["hi"], initial=dflt, unit=md["unit"],
@@ -287,8 +305,8 @@ for m, md in enumerate(MODS):
         to_js(nb, f"{key} {m}")
 
 # Velocity: scale by the played velocity
-label(card(10, 84, 110, 12), "PLAYED VELOCITY", varname="vplay_lbl", hidden=1)
-vplay = ui("live.text", card(10, 98, 96, 18), varname="vplay", style="button", hidden=1,
+label(card(10, 108, 110, 12), "PLAYED VELOCITY", varname="vplay_lbl", hidden=1)
+vplay = ui("live.text", card(10, 120, 96, 18), varname="vplay", style="button", hidden=1,
            raw=dict(mode=1, text="× Played", texton="× Played",
                     annotation="× Played: the velocity is scaled by the one you played (Min 0, Max 127, "
                                "knob 100 % = as played). Off: the velocity is exactly Min to Max."))
@@ -296,22 +314,22 @@ vplay.parameter("Velocity × Played", initial=1)
 to_js(vplay, "vplay")
 
 # Ratchet: pitch step and time between repeats
-label(card(10, 84, 96, 12), "PITCH STEP", varname="rstep_lbl", hidden=1)
-rstep = ui("live.numbox", card(10, 98, 48, 18), varname="rstep", style="numbox", hidden=1,
+label(card(10, 108, 96, 12), "PITCH STEP", varname="rstep_lbl", hidden=1)
+rstep = ui("live.numbox", card(10, 120, 48, 18), varname="rstep", style="numbox", hidden=1,
            raw=dict(annotation="Pitch step: each repeat is transposed by this many semitones from the last."))
 rstep.parameter("Ratchet Pitch", -24, 24, initial=0, unit="semitones", integer=True)
 to_js(rstep, "rstep")
-label(card(62, 101, 56, 14), "per repeat", varname="rstep_hint", style=None, hidden=1,
+label(card(62, 123, 56, 14), "per repeat", varname="rstep_hint", style=None, hidden=1,
       textcolor=DIM, fontname=FONT, fontsize=9.0)
-label(card(124, 84, 104, 12), "TIME", varname="rtime_lbl", hidden=1)
-rtime = ui("live.menu", card(124, 98, 104, 18), varname="rtime", style="menu", hidden=1,
+label(card(124, 108, 104, 12), "TIME", varname="rtime_lbl", hidden=1)
+rtime = ui("live.menu", card(124, 120, 104, 18), varname="rtime", style="menu", hidden=1,
            raw=dict(annotation="Time between repeats. Fit spreads them evenly over the step; repeats "
                                "that don't fit in the step are cut."))
 rtime.parameter("Ratchet Time", options=RATCHET_TIMES, initial=0)
 to_js(rtime, "rtime")
 
-label(card(10, 124, 220, 14), "Knob sets the value from Min to Max", varname="mod_hint", style=None,
-      textcolor=DIM, fontname=FONT, fontsize=9.0)
+label(card(100, 12, 128, 14), "Knob: Min to Max", varname="mod_hint", style=None,
+      textcolor=DIM, fontname=FONT, fontsize=9.0, textjustification=2)
 
 label(card(10, 145, 110, 12), "PITCH RANGE")
 prange = ui("live.numbox", card(180, 141, 48, 18), varname="prange", style="numbox",
