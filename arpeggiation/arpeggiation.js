@@ -29,14 +29,16 @@
 //   knob m v              modulation m's knob, v in 0..100
 //   src m i / lo m v / hi m v (Min, Max)
 //   rel v / dz v          Settings, for every modulation: relative reading, dead zone (%)
-//   thru d v             Settings: MPE dimension d (1 pitch, 2 slide, 3 pressure) goes on
-//                         to the instrument even when it drives a modulation
+//   thru d v             Settings: Slide (2) / Pressure (3) go on to the instrument even
+//                         when they drive a modulation
+//   ptrack v             Settings: the instrument gets the fingers' bend (Pitch tracking)
+//   rchance v            Ratchet chance, %
 //   gear v               the Settings view is open (1) or closed (0)
 //   rstep v / rtime i / vplay v
 //   sel m v               modulation m's name clicked: show it in the panel
 //
 // Outlets:
-//   0: MIDI bytes -> [midiout]
+//   0: unused (MIDI goes out whole through outlet 4, see send())
 //   1: synced clock: "interval 16n", 1 / 0 -> [metro @quantize]
 //   2: free clock:   "interval <ms>", 1 / 0 -> [metro]
 //   3: "k status pitch vel offset" / "clear" -> [coll] (the next beat's notes)
@@ -84,7 +86,9 @@ var settings = {
     mode: 0, octaves: 1, hold: false, retrig: false, rate: 5, swing: 0, pitchRange: 12,
     ratchetStep: 0, ratchetTime: 0, velPlayed: true,
     thru: [false, false, false, false],  // by MPE dimension (1 pitch, 2 slide, 3 pressure)
-    rel: true, dz: 0.05                  // MPE reading, for every modulation
+    rel: true, dz: 0.05,                 // MPE reading, for every modulation
+    pitchTrack: false,                   // the instrument gets the fingers' bend
+    ratchetChance: 100                   // % of the steps that should ratchet and do
 };
 var mods = [];
 for (var i = 0; i < MODS.length; i++)
@@ -192,15 +196,20 @@ function modValue(m, note) {
 
 // ---------------------------------------------------------------- MIDI output
 
+// A MIDI message out, whole, through the [pipe] (no delay): the pipe sends it from Max's
+// high-priority thread, as it sends the notes. Sent byte by byte from here (the low-priority
+// thread), its bytes could interleave with a note's and corrupt both (a note-off landing with
+// the next note-on, at gate 100 %; an MPE bend with a note). Missing bytes are -1, dropped
+// after the pipe by [split 0 255].
 function send(a, b, c) {
-    outlet(0, a);
-    if (b !== undefined) outlet(0, b);
-    if (c !== undefined) outlet(0, c);
+    outlet(4, a, b === undefined ? -1 : b, c === undefined ? -1 : c, 0);
 }
 
-// Is this MPE dimension (1 pitch, 2 slide, 3 pressure) kept from the instrument? Yes when it
-// drives a modulation and its Thru (a device setting, one per dimension) is off.
+// Is this MPE dimension (1 pitch, 2 slide, 3 pressure) kept from the instrument? Pitch: unless
+// Pitch tracking is on (off by default: the notes keep their pitch). Slide and pressure: when
+// they drive a modulation and their Thru (a device setting) is off.
 function blocked(dim) {
+    if (dim === 1) return !settings.pitchTrack;
     if (settings.thru[dim]) return false;
     for (var m = 0; m < mods.length; m++)
         if (mods[m].src === dim) return true;
@@ -326,6 +335,7 @@ function step(buffered) {
     if (settings.velPlayed) vel = vel * note.vel / 127;
     vel = clamp(Math.round(vel), 1, 127);
     var repeats = clamp(Math.round(modValue(RATCHET, note)), 0, MAX_RATCHET);
+    if (repeats && Math.random() * 100 >= settings.ratchetChance) repeats = 0;   // not this time
 
     var t = RATCHET_TIMES[settings.ratchetTime][1];
     var sub = t ? t * quarterMs() : stepLen / (repeats + 1);
@@ -420,10 +430,10 @@ var inSysex = false;
 
 function msg_int(b) {
     b = b & 0xFF;
-    if (b >= 0xF8) { outlet(0, b); return; }                 // realtime: through
-    if (b === 0xF0) { inSysex = true; outlet(0, b); return; }
-    if (inSysex) { outlet(0, b); if (b === 0xF7) inSysex = false; return; }
-    if (b >= 0xF0) { outlet(0, b); runningStatus = 0; return; } // other system: through
+    if (b >= 0xF8) { send(b); return; }                      // realtime: through
+    if (b === 0xF0) { inSysex = true; send(b); return; }
+    if (inSysex) { send(b); if (b === 0xF7) inSysex = false; return; }
+    if (b >= 0xF0) { send(b); runningStatus = 0; return; }   // other system: through
     if (b & 0x80) { runningStatus = b; midiBuf = []; return; }
     if (!runningStatus) return;
     midiBuf.push(b);
@@ -508,9 +518,9 @@ var PER_MOD = ["src_", "min_", "max_"];
 // The rest of the modulation panel, hidden while the Settings view is open
 var PANEL = ["mod_title", "mod_hint", "lbl_src", "lbl_min", "lbl_max"];
 // The Settings view (gear), in place of the modulation panel
-var SETTINGS_VIEW = ["set_title", "set_thru_lbl", "set_thru_1", "set_thru_2", "set_thru_3",
-                     "set_thru_hint", "set_rel_lbl", "rel", "set_dz_lbl", "dz",
-                     "set_prange_lbl", "prange", "set_prange_hint",
+var SETTINGS_VIEW = ["set_title", "set_ptrack_lbl", "ptrack", "set_ptrack_hint",
+                     "set_thru_lbl", "set_thru_2", "set_thru_3", "set_thru_hint",
+                     "set_rel_lbl", "rel", "set_dz_lbl", "dz", "set_prange_lbl", "prange",
                      "help_card", "help_title", "help_version"];
 var HELP_ROWS = 9;                 // help_key_i / help_text_i, = len(HELP) in build.py
 for (var hr = 0; hr < HELP_ROWS; hr++) SETTINGS_VIEW.push("help_key_" + hr, "help_text_" + hr);
@@ -518,7 +528,7 @@ var DEVICE_WIDTH = 564, SETTINGS_WIDTH = 900;   // = build.py
 var settingsOpen = false;
 var EXTRAS = {                     // controls only shown for one modulation
     1: ["vplay", "vplay_lbl"],
-    2: ["rstep", "rstep_lbl", "rstep_hint", "rtime", "rtime_lbl"]
+    2: ["rstep", "rstep_lbl", "rstep_hint", "rtime", "rtime_lbl", "rchance", "rchance_lbl", "rchance_hint"]
 };
 
 function hintFor(m) {
@@ -602,7 +612,9 @@ function readSettings() {
     settings.velPlayed = !!val("vplay", settings.velPlayed ? 1 : 0);
     settings.rel = !!val("rel", settings.rel ? 1 : 0);
     settings.dz = val("dz", settings.dz * 100) / 100;
-    for (var d = 1; d <= 3; d++) settings.thru[d] = !!val("set_thru_" + d, settings.thru[d] ? 1 : 0);
+    settings.pitchTrack = !!val("ptrack", settings.pitchTrack ? 1 : 0);
+    settings.ratchetChance = val("rchance", settings.ratchetChance);
+    for (var d = 2; d <= 3; d++) settings.thru[d] = !!val("set_thru_" + d, settings.thru[d] ? 1 : 0);
     settingsOpen = !!val("gear", 0);
     for (var m = 0; m < MODS.length; m++) {
         mods[m].knob = val("knob_" + m, mods[m].knob * 100) / 100;
@@ -678,13 +690,21 @@ function src(m, i) {
 function rel(v) { settings.rel = !!v; meterDirty = true; }
 function dz(v) { settings.dz = clamp(Number(v), 0, 50) / 100; meterDirty = true; }
 
-// Settings: does this MPE dimension go on to the instrument when it drives a modulation?
+// Settings: do Slide (2) / Pressure (3) go on to the instrument when they drive a modulation?
 function thru(d, v) {
     d = d | 0;
-    if (d < 1 || d > 3) return;
+    if (d < 2 || d > 3) return;
     settings.thru[d] = !!v;
     applyThru();
 }
+
+// Settings: the instrument gets the fingers' bend (the notes follow it), or a neutral bend.
+function ptrack(v) {
+    settings.pitchTrack = !!v;
+    applyThru();
+}
+
+function rchance(v) { settings.ratchetChance = clamp(Number(v), 0, 100); }
 
 function gear(v) {
     settingsOpen = !!v;

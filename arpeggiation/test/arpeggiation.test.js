@@ -60,10 +60,14 @@ function makeDevice(lag) {
     }
 
     // ---- the patch
+    function out(status, pitch, vel) {   // [pack] -> [iter] -> [split 0 255] -> [midiout]
+        [status, pitch, vel].forEach(function (b) { if (b >= 0 && b <= 255) midi.push([now, b]); });
+    }
     function pipe(status, pitch, vel, offset) {
-        var e = at(now + Math.max(0, offset), function () {
+        if (!(offset > 0)) return out(status, pitch, vel);
+        var e = at(now + offset, function () {
             pipeEvents.splice(pipeEvents.indexOf(e), 1);
-            midi.push([now, status], [now, pitch], [now, vel]);
+            out(status, pitch, vel);
         });
         pipeEvents.push(e);
     }
@@ -103,7 +107,7 @@ function makeDevice(lag) {
         post: function () {},
         outlet: function (n) {
             var a = Array.prototype.slice.call(arguments, 1);
-            if (n === 0) midi.push([now, a[0]]);
+            if (n === 0) throw new Error("outlet 0 is unused: MIDI goes out through the pipe");
             else if (n === 1 || n === 2) clockMsg(n, a);
             else if (n === 3) { if (a[0] === "clear") coll = []; else coll[a[0]] = a.slice(1); }
             else if (n === 4) {
@@ -340,6 +344,21 @@ test("ratchet: repeats fit in the step, transposed by the pitch step", function 
     assert.deepStrictEqual(ons.map(function (n) { return n.t; }), [0, 31.25, 62.5, 93.75]);
 });
 
+test("ratchet chance: below 100 %, some ratcheting steps play a single note", function () {
+    var d = makeDevice().init();
+    d.js.knob(2, 100);                 // Ratchet: 3 repeats
+    d.js.rchance(50);
+    d.setRandom(0.7);              // 70 >= 50: no ratchet this step
+    d.noteOn(2, 60);
+    d.advance(100);
+    var ons = d.midi.filter(function (m, i) { return m[1] === 0x91; }).length;
+    assert.strictEqual(ons, 1);
+    d.setRandom(0.2);                  // 20 < 50: ratchets, from the next step prepared
+    d.midi.length = 0;
+    d.advance(250);                    // step at 125 (prepared before: 1 note), at 250: 4
+    assert.strictEqual(d.midi.filter(function (m) { return m[1] === 0x91; }).length, 5);
+});
+
 test("ratchet with a fixed time cuts the repeats that don't fit", function () {
     var d = makeDevice().init();
     d.js.knob(2, 100);
@@ -467,30 +486,37 @@ test("a key that sounds again is cut just before, and keeps its new length", fun
     assert.deepStrictEqual(off.map(function (n) { return n.t; }), [125, 250]);
 });
 
-test("Thru: an expression driving a modulation is kept from the synth unless its Thru setting is on", function () {
-    var d = makeDevice().init();
-    d.js.src(1, 1);                    // Velocity <- Pitch, Pitch Thru off
-    var reset = d.bytes();             // neutral bend sent on every channel
-    assert.deepStrictEqual(reset.slice(0, 3), [0xE0, 0, 64]);
-    d.send(0xE1, 0, 100);              // a bend on channel 2: kept
-    d.send(0xB1, 74, 90);              // slide: not driving anything, passes
+test("Pitch tracking off (default): the bend never reaches the synth; on: it does", function () {
+    var d = makeDevice();
+    d.js.bang();                       // load: a neutral bend on every channel
+    assert.deepStrictEqual(d.bytes().slice(0, 3), [0xE0, 0, 64]);
+    d.send(0xE1, 0, 100);              // a bend on channel 2, driving nothing: kept all the same
+    d.send(0xB1, 74, 90);              // slide, driving nothing: passes
     assert.deepStrictEqual(d.bytes(), [0xB1, 74, 90]);
     d.noteOn(2, 60);
     d.advance(1);
     // before the note: neutral bend, the key's slide and pressure
     assert.deepStrictEqual(d.bytes().slice(0, 8), [0xE1, 0, 64, 0xB1, 74, 90, 0xD1, 0]);
-    d.js.thru(1, 1);                   // Settings, Pitch Thru on: the held bend is sent at once
+    d.js.src(1, 1); d.js.rel(0);       // Velocity <- Pitch: still read, still kept from the synth
+    assert.ok(d.js.mpeValue(d.js._state().notes[0], 1) > 0);
+    d.js.ptrack(1);                    // Pitch tracking on: the held bend is sent at once
     var b = d.bytes();
     assert.deepStrictEqual(b.slice(8, 11), [0xE1, 0, 100]);   // channel 2 (8 bytes per channel)
     d.send(0xE1, 0, 101);
     assert.deepStrictEqual(d.bytes(), [0xE1, 0, 101]);
 });
 
+
 test("other MIDI passes through; expression follows its channel", function () {
     var d = makeDevice().init();
     d.send(0xB0, 1, 33);               // mod wheel
-    d.send(0xE2, 0, 80);               // bend on channel 3
-    assert.deepStrictEqual(d.bytes(), [0xB0, 1, 33, 0xE2, 0, 80]);
+    d.send(0xE2, 0, 80);               // bend on channel 3: kept (Pitch tracking off)
+    d.send(0xD2, 40);                  // pressure on channel 3: 2 bytes, whole
+    assert.deepStrictEqual(d.bytes(), [0xB0, 1, 33, 0xD2, 40]);
+    d.js.ptrack(1);
+    d.bytes();
+    d.send(0xE2, 0, 81);
+    assert.deepStrictEqual(d.bytes(), [0xE2, 0, 81]);
 });
 
 test("the panel shows the selected modulation", function () {
@@ -543,14 +569,15 @@ test("Thru is set per MPE dimension, whichever modulation it drives", function (
 
 test("the gear swaps the modulation panel for the Settings view", function () {
     var d = makeDevice().init();
-    assert.strictEqual(d.ui["set_thru_1.hidden"], 1);
+    assert.strictEqual(d.ui["ptrack.hidden"], 1);
     assert.strictEqual(d.ui["prange.hidden"], 1);
     assert.strictEqual(d.ui.width, 564);
     d.js.gear(1);
     assert.strictEqual(d.ui.width, 900);           // widened for the help card
     assert.strictEqual(d.ui["help_card.hidden"], 0);
     assert.strictEqual(d.ui["help_text_8.hidden"], 0);
-    assert.strictEqual(d.ui["set_thru_1.hidden"], 0);
+    assert.strictEqual(d.ui["ptrack.hidden"], 0);
+    assert.strictEqual(d.ui["set_thru_2.hidden"], 0);
     assert.strictEqual(d.ui["prange.hidden"], 0);
     assert.strictEqual(d.ui["rel.hidden"], 0);       // Reading and Dead Zone live here now
     assert.strictEqual(d.ui["dz.hidden"], 0);
@@ -560,7 +587,7 @@ test("the gear swaps the modulation panel for the Settings view", function () {
     assert.strictEqual(d.ui.sel_0, 0);              // no modulation highlighted
     d.js.sel(1, 1);                    // a modulation's name brings its panel back
     assert.strictEqual(d.ui.gear, 0);
-    assert.strictEqual(d.ui["set_thru_1.hidden"], 1);
+    assert.strictEqual(d.ui["ptrack.hidden"], 1);
     assert.strictEqual(d.ui["help_card.hidden"], 1);
     assert.strictEqual(d.ui.width, 564);
     assert.strictEqual(d.ui["src_1.hidden"], 0);
@@ -624,8 +651,9 @@ test("the built device has every object the JS names, and MPE on", function () {
     var needed = ["mode", "octaves", "hold", "retrig", "rate", "swing", "prange", "rstep", "rtime",
                   "vplay", "vplay_lbl", "rstep_lbl", "rstep_hint", "rtime_lbl", "mod_title", "mod_hint", "card_meter",
                   "gear", "lbl_src", "lbl_min", "lbl_max", "set_title", "rel", "dz", "set_rel_lbl", "set_dz_lbl",
-                  "set_thru_lbl", "set_thru_1", "set_thru_2", "set_thru_3", "set_thru_hint",
-                  "set_prange_lbl", "set_prange_hint",
+                  "set_thru_lbl", "set_thru_2", "set_thru_3", "set_thru_hint", "set_ptrack_lbl", "ptrack",
+                  "set_ptrack_hint", "rchance", "rchance_lbl", "rchance_hint",
+                  "set_prange_lbl",
                   "help_card", "help_title", "help_version"];
     for (var h = 0; h < 9; h++) needed.push("help_key_" + h, "help_text_" + h);
     assert.ok(!names.help_key_9, "help rows: update HELP_ROWS in arpeggiation.js");
@@ -635,7 +663,7 @@ test("the built device has every object the JS names, and MPE on", function () {
     needed.forEach(function (n) { assert.ok(names[n], "missing " + n); });
     // backgrounds last in the file (Max draws the first box in front)
     var order = json.patcher.boxes.map(function (b) { return b.box.varname || b.box.maxclass; });
-    assert.ok(order.indexOf("help_card") > order.indexOf("set_thru_1"), "boxes not reversed: backgrounds in front");
+    assert.ok(order.indexOf("help_card") > order.indexOf("ptrack"), "boxes not reversed: backgrounds in front");
     var code = json.patcher.boxes.filter(function (b) { return b.box.text === "v8 @embed 1"; })[0];
     assert.strictEqual(code.box.textfile.text, SRC, "embedded JS is not up to date: rebuild");
     // everything fits in Live's device height and in the device width (help: the Settings width)

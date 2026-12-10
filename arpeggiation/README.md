@@ -55,6 +55,8 @@ Cliquer le nom d'une modulation l'affiche dans le **panneau de droite** :
     **Pitch step** transpose chaque répétition (par ex. +12 : do, do+1 oct., do+2 oct.).
     **Time** : écart entre les répétitions. Fit les répartit sur le pas ; avec une durée
     fixe, celles qui dépassent la fin du pas sont coupées.
+    **Chance** (100 % par défaut) : la probabilité qu'un pas qui devrait ratcher le fasse.
+    Sinon, il joue une seule note. À 50 %, un pas sur deux environ, au hasard.
   - **Probability** : chance, en %, que le pas joue.
 
 ### Settings (l'engrenage ⚙ à droite du titre)
@@ -64,27 +66,30 @@ leur droite une **aide** : ce que fait chaque partie du device, en une ligne (le
 s'élargit le temps de l'afficher). Cliquer à nouveau l'engrenage, ou le nom d'une modulation,
 ramène le panneau.
 
-- **MPE Thru — Pitch / Slide / Pressure** : un réglage par expression, pour tout le device.
-  Désactivé (par défaut), une expression qui pilote une modulation **n'est pas envoyée à
-  l'instrument**. Par exemple, Pitch pilote le Ratchet sans désaccorder les notes :
-  l'instrument reçoit un bend neutre. Activé, l'instrument la reçoit aussi. Une expression
-  qui ne pilote rien passe toujours.
+- **Pitch Tracking** (désactivé par défaut) : désactivé, l'instrument ne reçoit **jamais** le
+  bend des doigts (il reçoit un bend neutre) : glisser le doigt ne change pas la hauteur des
+  notes. Pitch peut quand même piloter une modulation. Activé, chaque note suit le bend de sa
+  touche.
+- **MPE Thru — Slide / Pressure** : désactivé (par défaut), une expression qui pilote une
+  modulation **n'est pas envoyée à l'instrument** (par exemple, Pressure pilote la Velocity
+  sans que l'instrument réagisse aussi à la pression). Activé, l'instrument la reçoit aussi.
+  Une expression qui ne pilote rien passe toujours.
 - **Reading — Relative / Absolute** (Relative par défaut), pour toutes les modulations : en
-  Relative, Pitch et Slide se comptent **depuis la valeur qu'avait la note à son début**. Une note démarre donc sans
-  modulation, où que le doigt se pose ; c'est en bougeant qu'on module.
+  Relative, Pitch et Slide se comptent **depuis la valeur qu'avait la note à son début**.
+  Une note démarre donc sans modulation, où que le doigt se pose ; c'est en bougeant qu'on module.
   - Pitch : l'écart au bend de départ, dans un sens ou l'autre (maximum à Pitch Range).
   - Slide : l'écart au slide de départ, dans un sens ou l'autre (maximum à 64 d'écart).
   - En Absolute : Pitch = écart à la hauteur de la touche, Slide = valeur brute / 127.
   - Pressure est toujours absolue.
 - **Dead Zone** (5 % par défaut, jusqu'à 50 %), pour toutes les modulations : le début de la
-  course de l'expression ne fait rien (doigt posé, petit tremblement), puis le reste couvre toute la plage. Par
-  exemple, à 20 %, une pression de 60 % donne la moitié de la modulation.
+  course de l'expression ne fait rien (doigt posé, petit tremblement), puis le reste couvre
+  toute la plage. Par exemple, à 20 %, une pression de 60 % donne la moitié de la modulation.
 - **Pitch Range** : combien de demi-tons de bend (vers le haut ou le bas) donnent
   l'expression Pitch maximale. Le bend MPE est supposé à ±48 demi-tons (standard MPE).
 
-Le reste du MIDI (CC, pitch bend, pressure…) traverse le device. Les expressions qui ne
-pilotent rien (ou dont le Thru est activé dans les Settings) continuent d'arriver à l'instrument, sur le canal de
-chaque touche.
+Le reste du MIDI (CC, pressure…) traverse le device. Slide et Pressure, quand elles ne
+pilotent rien (ou que leur Thru est activé), continuent d'arriver à l'instrument, sur le canal
+de chaque touche ; le bend seulement avec Pitch Tracking.
 
 ## Timing
 
@@ -98,6 +103,11 @@ note démarre. Une horloge Max (`metro`) bat la grille dans le fil haute priorit
 Les notes tombent donc pile sur la grille, même si le JS a du retard, sans latence ajoutée.
 L'expression est lue ~30 ms avant le pas. Seuls le premier pas (rien n'a pu être préparé) et
 la fin des notes (note off, envoyée par le JS) peuvent trembler de quelques millisecondes.
+
+Tout le MIDI que le JS envoie (note off, expressions, MIDI qui traverse) passe lui aussi par le
+`pipe`, en messages entiers : il sort du même fil que les notes. Envoyés octet par octet depuis
+le fil basse priorité, ses octets pouvaient s'intercaler entre ceux d'une note et corrompre
+les deux (un note off qui tombe avec le note on suivant, à 100 % de gate par exemple).
 
 ## Limites connues
 

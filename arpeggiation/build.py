@@ -193,9 +193,10 @@ split = place("unpack 0 0 0 0.", 560, 620)       # status pitch vel offset
 notes_pipe = place("pipe 0 0 0 0", 560, 660)      # 3 bytes, delayed by the offset
 bytes_ = place("pack 0 0 0", 560, 700)
 serial = place("iter", 560, 740)
+bytes_only = place("split 0 255", 560, 760)       # drops the -1 padding of short messages
 midi_out = place("midiout", 20, 780)
 connections += [
-    (midi_in.outs[0], arp.ins[0]), (arp.outs[0], midi_out.ins[0]),
+    (midi_in.outs[0], arp.ins[0]),
     (this_device.outs[0], arp.ins[0]), (arp.outs[6], this_device.ins[0]),
     (arp.outs[1], sync_clock.ins[0]), (arp.outs[2], free_clock.ins[0]),
     (sync_clock.outs[0], beat.ins[0]), (free_clock.outs[0], beat.ins[0]),
@@ -210,7 +211,8 @@ connections += [
     (split.outs[1], notes_pipe.ins[1]), (split.outs[0], notes_pipe.ins[0]),
     (notes_pipe.outs[2], bytes_.ins[2]), (notes_pipe.outs[1], bytes_.ins[1]),
     (notes_pipe.outs[0], bytes_.ins[0]),
-    (bytes_.outs[0], serial.ins[0]), (serial.outs[0], midi_out.ins[0]),
+    (bytes_.outs[0], serial.ins[0]), (serial.outs[0], bytes_only.ins[0]),
+    (bytes_only.outs[0], midi_out.ins[0]),
 ]
 
 # ---------------------------------------------------------------- backgrounds
@@ -337,6 +339,14 @@ rtime = ui("live.menu", card(124, 84, 104, 18), varname="rtime", style="menu", h
                                "that don't fit in the step are cut."))
 rtime.parameter("Ratchet Time", options=RATCHET_TIMES, initial=0)
 to_js(rtime, "rtime")
+label(card(10, 108, 96, 12), "CHANCE", varname="rchance_lbl", hidden=1)
+rchance = ui("live.numbox", card(10, 120, 48, 18), varname="rchance", style="numbox", hidden=1,
+             raw=dict(annotation="Chance: how often a step that should ratchet does. Below 100 %, "
+                                 "some steps play a single note instead, at random."))
+rchance.parameter("Ratchet Chance", 0, 100, initial=100, unit="percent")
+to_js(rchance, "rchance")
+label(card(62, 123, 110, 14), "of ratcheting a step", varname="rchance_hint", style=None, hidden=1,
+      textcolor=DIM, fontname=FONT, fontsize=9.0)
 
 label(card(100, 12, 128, 14), "Knob: Min to Max", varname="mod_hint", style=None,
       textcolor=DIM, fontname=FONT, fontsize=9.0, textjustification=2)
@@ -345,23 +355,36 @@ label(card(100, 12, 128, 14), "Knob: Min to Max", varname="mod_hint", style=None
 # Hidden until the gear opens it, in place of the modulation panel (arpeggiation.js).
 label(card(10, 12, 218, 14), "SETTINGS", varname="set_title", style=None, hidden=1,
       textcolor=ACCENT, fontname=FONT_BOLD, fontsize=9.0)
-label(card(10, 30, 218, 12), "MPE THRU", varname="set_thru_lbl", hidden=1)
-for d, dim in enumerate(SOURCES[1:], start=1):
-    t = ui("live.text", card(10 + (d - 1) * 76, 42, 70, 18), varname=f"set_thru_{d}", style="button",
+# Pitch tracking: does the instrument get the fingers' bend at all (off by default)
+label(card(10, 30, 218, 12), "PITCH TRACKING", varname="set_ptrack_lbl", hidden=1)
+ptrack = ui("live.text", card(10, 42, 110, 18), varname="ptrack", style="button", hidden=1,
+            raw=dict(mode=1, text="Pitch tracking", texton="Pitch tracking", activetextcolor=TEXT,
+                     annotation="Pitch tracking. Off (default): the instrument never gets the "
+                                "fingers' bend, the notes keep their pitch (Pitch can still drive a "
+                                "modulation). On: the notes follow the bend of their key."))
+ptrack.parameter("Pitch Tracking", initial=0)
+hide_param(ptrack, 1)
+to_js(ptrack, "ptrack")
+label(card(10, 62, 218, 12), "Off: the notes keep their pitch whatever the bend.",
+      varname="set_ptrack_hint", style="slot_text", hidden=1)
+# Slide and Pressure: does the instrument get them while they drive a modulation
+label(card(10, 80, 218, 12), "MPE THRU", varname="set_thru_lbl", hidden=1)
+for d, dim in ((2, "Slide"), (3, "Pressure")):
+    t = ui("live.text", card(10 + (d - 2) * 76, 92, 70, 18), varname=f"set_thru_{d}", style="button",
            hidden=1, raw=dict(mode=1, text=dim, texton=dim, activetextcolor=TEXT,
                               annotation=f"{dim} Thru. Off: when {dim} drives a modulation, the "
-                                         "instrument doesn't get it (no detuning from Pitch, for "
-                                         f"example). On: the instrument gets {dim} too."))
+                                         f"instrument doesn't get it. On: the instrument gets {dim} "
+                                         "too. Not driving anything, it always passes."))
     t.parameter(f"{dim} Thru")
     hide_param(t, 1)
     to_js(t, f"thru {d}")
-label(card(10, 62, 218, 12), "Off: the instrument doesn't get a source in use.",
+label(card(10, 112, 218, 12), "Off: kept from the instrument while in use.",
       varname="set_thru_hint", style="slot_text", hidden=1)
-# MPE reading, for every modulation: Reading, Dead Zone, Pitch Range side by side, one hint
-label(card(10, 86, 96, 12), "READING", varname="set_rel_lbl", hidden=1)
-label(card(112, 86, 56, 12), "DEAD ZONE", varname="set_dz_lbl", hidden=1)
-label(card(172, 86, 60, 12), "PITCH RANGE", varname="set_prange_lbl", hidden=1)
-rel = ui("live.text", card(10, 98, 96, 18), varname="rel", style="button", hidden=1,
+# MPE reading, for every modulation: Reading, Dead Zone, Pitch Range side by side (help card: hint)
+label(card(10, 128, 96, 12), "READING", varname="set_rel_lbl", hidden=1)
+label(card(112, 128, 56, 12), "DEAD ZONE", varname="set_dz_lbl", hidden=1)
+label(card(172, 128, 60, 12), "PITCH RANGE", varname="set_prange_lbl", hidden=1)
+rel = ui("live.text", card(10, 140, 96, 18), varname="rel", style="button", hidden=1,
          raw=dict(mode=1, text="Absolute", texton="Relative", activetextoncolor=BG,
                   annotation="Relative: Pitch and Slide count from where the note started, so a "
                              "note starts unmodulated wherever the finger lands. Absolute: their "
@@ -369,16 +392,13 @@ rel = ui("live.text", card(10, 98, 96, 18), varname="rel", style="button", hidde
 rel.parameter("Relative", initial=1)
 hide_param(rel, 1)
 to_js(rel, "rel")
-dz = ui("live.numbox", card(112, 98, 48, 18), varname="dz", style="numbox", hidden=1,
+dz = ui("live.numbox", card(112, 140, 48, 18), varname="dz", style="numbox", hidden=1,
         raw=dict(annotation="Dead zone: the first part of each expression does nothing (a resting "
                             "finger, a slight wobble), then the rest covers the full range. For "
                             "every modulation."))
 dz.parameter("Dead Zone", 0, 50, initial=5, unit="percent")
 hide_param(dz, 1)
 to_js(dz, "dz")
-label(card(10, 118, 218, 38), "Relative: Pitch and Slide count from where the note began. "
-      "Dead zone: the start of an expression does nothing. Pitch range: the bend for full Pitch.",
-      varname="set_prange_hint", style="slot_text", hidden=1)
 label([HELP_X + 10, 12, HELP_W - 20, 14], "ARPEGGIATION: HOW IT WORKS", varname="help_title",
       style=None, hidden=1, textcolor=ACCENT, fontname=FONT_BOLD, fontsize=9.0)
 for i, (key, text) in enumerate(HELP):
@@ -387,7 +407,7 @@ for i, (key, text) in enumerate(HELP):
     label([HELP_X + 108, y, 216, 12], text, varname=f"help_text_{i}", style="slot_text", hidden=1)
 label([HELP_X + 10, 148, HELP_W - 20, 12], f"Arpeggiation {VERSION}, by MAIIRE", varname="help_version",
       style="slot_text", hidden=1)
-prange = ui("live.numbox", card(172, 98, 48, 18), varname="prange", style="numbox", hidden=1,
+prange = ui("live.numbox", card(172, 140, 48, 18), varname="prange", style="numbox", hidden=1,
             raw=dict(annotation="Pitch range: how far a note must bend (in semitones, either way) for "
                                 "the Pitch source to reach its maximum."))
 prange.parameter("Pitch Range", 1, 48, initial=12, unit="semitones", integer=True)

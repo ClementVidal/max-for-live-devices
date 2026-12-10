@@ -414,3 +414,7 @@ This is the single source of truth for how devices look. When you build or chang
   view, one for every modulation (the user's choice). Three small settings sit side by side
   (Reading 96, Dead Zone 48, Pitch Range 48 wide) under their labels and share one hint of up
   to 3 lines. The ratchet extras moved up to y 72 / 84 in the item panel. Not yet checked in Live.
+- 2026-12-10, **Arpeggiation**: Settings view regrouped: Pitch Tracking (one 110 × 18 toggle and
+  its hint), MPE Thru for Slide and Pressure only, then Reading, Dead Zone and Pitch Range in one
+  row with no hint (the help card explains them; their annotations too). Ratchet panel gets a
+  third row (Chance, numbox + inline `DIM` hint "of ratcheting a step"). Not yet checked in Live.
