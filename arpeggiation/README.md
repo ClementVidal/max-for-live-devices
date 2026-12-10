@@ -24,7 +24,8 @@ En survolant n'importe quel contrôle, l'Info View de Live (en bas à gauche) ex
 
 **Rate et Swing**
 - **Rate** : durée d'un pas, de 1/4 à 1/64 (D pointé, T triolet). Quand Live joue, les pas
-  tombent sur la grille de Live. Quand Live est à l'arrêt, l'arpège joue quand même, au
+  tombent sur la grille de Live : une note jouée attend le prochain pas. Quand Live est à
+  l'arrêt, il n'y a pas de grille : l'arpège démarre dès l'appui sur la touche, puis suit le
   tempo de Live.
 - **Swing** : retarde un pas sur deux, jusqu'à un demi-pas à 100 % (50 % ≈ swing « 62 % »
   d'une boîte à rythmes, 67 % ≈ ternaire, 100 % = pointé). La note garde sa durée, ses ratchets
@@ -103,6 +104,9 @@ la fin des notes (note off, envoyée par le JS) peuvent trembler de quelques mil
   tard.
 - À vérifier dans Live : que `midiin` reçoit bien chaque note sur son canal MPE avec
   `is_mpe` activé, et que le menu et les barres (`multislider`) s'affichent comme prévu.
+
+Supprimer le device pendant qu'il joue coupe toutes ses notes (pas de note bloquée dans
+l'instrument).
 
 ## Fichiers
 

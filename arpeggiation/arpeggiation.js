@@ -702,6 +702,18 @@ function sel(m, v) {
     refreshPanel();
 }
 
+// The device is deleted (or its Set closed): stop the clocks and release every note now, or
+// the instrument could keep one held. Max calls this before it frees the object.
+function notifydeleted() {
+    if (meterTask) { meterTask.cancel(); meterTask = null; }
+    syncRunning = false;
+    freeRunning = false;
+    outlet(1, 0);
+    outlet(2, 0);
+    notes = [];
+    allNotesOff();
+}
+
 // ---------------------------------------------------------------- for tests
 function _state() {
     return {

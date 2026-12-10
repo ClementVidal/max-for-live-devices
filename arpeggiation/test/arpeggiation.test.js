@@ -557,6 +557,21 @@ test("the gear swaps the modulation panel for the Settings view", function () {
     assert.strictEqual(d.ui["src_1.hidden"], 0);
 });
 
+test("deleting the device releases every note and stops the clocks", function () {
+    var d = makeDevice().init();
+    d.js.gear(0);
+    d.noteOn(2, 60);
+    d.advance(10);                     // a note is sounding
+    assert.strictEqual(d.js._state().sounding.length, 1);
+    d.bytes();
+    d.js.notifydeleted();
+    assert.deepStrictEqual(d.bytes(), [0x81, 60, 0]);
+    assert.strictEqual(d.js._state().sounding.length, 0);
+    assert.ok(!d.js._state().freeRunning && !d.js._state().syncRunning);
+    d.advance(1000);                   // nothing plays afterwards
+    assert.deepStrictEqual(d.bytes(), []);
+});
+
 test("the built device has every object the JS names, and MPE on", function () {
     var amxd = fs.readFileSync(path.join(DIR, "Arpeggiation.amxd"));
     var text = amxd.toString("latin1");
@@ -576,6 +591,9 @@ test("the built device has every object the JS names, and MPE on", function () {
     for (var m = 0; m < 4; m++)
         needed.push("knob_" + m, "src_" + m, "rel_" + m, "dz_" + m, "min_" + m, "max_" + m, "sel_" + m, "meter_" + m);
     needed.forEach(function (n) { assert.ok(names[n], "missing " + n); });
+    // backgrounds last in the file (Max draws the first box in front)
+    var order = json.patcher.boxes.map(function (b) { return b.box.varname || b.box.maxclass; });
+    assert.ok(order.indexOf("help_card") > order.indexOf("set_thru_1"), "boxes not reversed: backgrounds in front");
     var code = json.patcher.boxes.filter(function (b) { return b.box.text === "v8 @embed 1"; })[0];
     assert.strictEqual(code.box.textfile.text, SRC, "embedded JS is not up to date: rebuild");
     // everything fits in Live's device height and in the device width (help: the Settings width)

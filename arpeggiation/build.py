@@ -408,5 +408,8 @@ for entry in data["patcher"]["boxes"]:
         break
 else:
     raise RuntimeError("js arpeggiation.js box not found")
+# Max draws the first box of the file in front (seen in Live 12.4 with LC3 Mapper: a background
+# panel placed first hid everything after it). Boxes are placed above from back to front: reverse.
+data["patcher"]["boxes"].reverse()
 save_amxd(data, DEVICE, device_type="midi_effect")
 print("built", HERE / DEVICE)
