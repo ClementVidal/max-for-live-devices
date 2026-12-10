@@ -199,3 +199,5 @@ This is the single source of truth for how devices look. When you build or chang
   removed.
 - 2026-12-09, **Arpeggiation**: components Menu, Value meter, Static dial label, Group
   separator; layout rules Wider sidebar and Item panel. Not yet checked in Live.
+- 2026-12-10, **Arpeggiation**: a small toggle (`live.text` mode 1, 28 × 18, "Thru") next to a
+  narrowed menu (64 wide); set `active 0` from JS while it has no effect (no source).

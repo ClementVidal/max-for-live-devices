@@ -145,21 +145,47 @@ def to_js(src, prefix):
 
 
 # ---------------------------------------------------------------- MIDI and clocks
+# Timing: the JS (low priority) never decides when a note starts. A clock beats the grid in the
+# high-priority thread; at each beat the [coll] of notes the JS prepared is flushed into a [pipe]
+# (each note at its offset), a [delay] is started that wakes the JS ("pre") a little before the
+# next beat, and the JS is told ("grid"). See arpeggiation.js.
 arp = place("js arpeggiation.js", 20, 400, varname="arp")
 midi_in = place("midiin", 20, 330)
-midi_out = place("midiout", 20, 520)
 this_device = place("live.thisdevice", 200, 330)
-# Synced clock: tempo-relative, quantized to its own value, follows Live's transport.
+# Synced clock: tempo-relative, quantized, follows Live's transport (interval set by the JS).
 sync_clock = place("metro 16n @quantize 16n", 340, 460)
-sync_msg = place("prepend tick", 340, 490)
 # Free clock: in ms, while Live is stopped (the interval follows the tempo, set by the JS).
 free_clock = place("metro 125.", 500, 460)
-free_tick = place("prepend ftick", 500, 490)
+beat = place("t b b b", 340, 500)
+flush = place("t clear dump", 560, 540)          # dump first, then clear
+step_notes = place("coll", 560, 580)
+lead = place("delay 95", 420, 540)
+pre_msg = place("prepend pre", 420, 580)
+grid_msg = place("prepend grid", 340, 580)
+now_notes = place("route clear", 760, 460)
+clear_pipe = place("t clear", 760, 500)
+split = place("unpack 0 0 0 0.", 560, 620)       # status pitch vel offset
+notes_pipe = place("pipe 0 0 0 0", 560, 660)      # 3 bytes, delayed by the offset
+bytes_ = place("pack 0 0 0", 560, 700)
+serial = place("iter", 560, 740)
+midi_out = place("midiout", 20, 780)
 connections += [
     (midi_in.outs[0], arp.ins[0]), (arp.outs[0], midi_out.ins[0]),
     (this_device.outs[0], arp.ins[0]),
-    (arp.outs[1], sync_clock.ins[0]), (sync_clock.outs[0], sync_msg.ins[0]), (sync_msg.outs[0], arp.ins[0]),
-    (arp.outs[2], free_clock.ins[0]), (free_clock.outs[0], free_tick.ins[0]), (free_tick.outs[0], arp.ins[0]),
+    (arp.outs[1], sync_clock.ins[0]), (arp.outs[2], free_clock.ins[0]),
+    (sync_clock.outs[0], beat.ins[0]), (free_clock.outs[0], beat.ins[0]),
+    (beat.outs[2], flush.ins[0]), (flush.outs[1], step_notes.ins[0]), (flush.outs[0], step_notes.ins[0]),
+    (beat.outs[1], lead.ins[0]), (lead.outs[0], pre_msg.ins[0]), (pre_msg.outs[0], arp.ins[0]),
+    (beat.outs[0], grid_msg.ins[0]), (grid_msg.outs[0], arp.ins[0]),
+    (arp.outs[3], step_notes.ins[0]), (arp.outs[5], lead.ins[1]),
+    (arp.outs[4], now_notes.ins[0]), (now_notes.outs[0], clear_pipe.ins[0]),
+    (clear_pipe.outs[0], notes_pipe.ins[0]), (now_notes.outs[1], split.ins[0]),
+    (step_notes.outs[0], split.ins[0]),
+    (split.outs[3], notes_pipe.ins[3]), (split.outs[2], notes_pipe.ins[2]),
+    (split.outs[1], notes_pipe.ins[1]), (split.outs[0], notes_pipe.ins[0]),
+    (notes_pipe.outs[2], bytes_.ins[2]), (notes_pipe.outs[1], bytes_.ins[1]),
+    (notes_pipe.outs[0], bytes_.ins[0]),
+    (bytes_.outs[0], serial.ins[0]), (serial.outs[0], midi_out.ins[0]),
 ]
 
 # ---------------------------------------------------------------- backgrounds
@@ -237,12 +263,20 @@ ui("multislider", card(10, 70, 96, 3), varname="card_meter", style="meter", hidd
 
 for m, md in enumerate(MODS):
     hidden = 0 if m == 0 else 1
-    s = ui("live.menu", card(10, 48, 96, 18), varname=f"src_{m}", style="menu", hidden=hidden,
+    s = ui("live.menu", card(10, 48, 64, 18), varname=f"src_{m}", style="menu", hidden=hidden,
            raw=dict(annotation=f"MPE dimension driving {md['name']}. Each one drives a single "
                                "modulation: choosing it here releases it elsewhere."))
     s.parameter(f"{md['name']} Source", options=SOURCES, initial=0)
     hide_param(s, 1)
     to_js(s, f"src {m}")
+
+    th = ui("live.text", card(78, 48, 28, 18), varname=f"thru_{m}", style="button", hidden=hidden,
+            raw=dict(mode=1, text="Thru", texton="Thru",
+                     annotation="Thru off: the MPE source drives this modulation only, the instrument "
+                                "doesn't get it (no detuning from Pitch, for example). On: it gets it too."))
+    th.parameter(f"{md['name']} Thru")
+    hide_param(th, 1)
+    to_js(th, f"thru {m}")
 
     for key, x, dflt, word in (("min", 124, md["dlo"], "Min"), ("max", 180, md["dhi"], "Max")):
         nb = ui("live.numbox", card(x, 48, 48, 18), varname=f"{key}_{m}", style="numbox", hidden=hidden,

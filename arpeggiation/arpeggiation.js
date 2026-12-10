@@ -9,16 +9,24 @@
 //   value = Min + (Max - Min) * knob * mpe
 // where knob is 0..1 and mpe is 0..1 (1 when no MPE source is attached: the knob alone sets the
 // value). Each MPE dimension drives at most one modulation. Expressions are read at the start of
-// each step, from the note that step plays.
+// each step, from the note that step plays. An expression that drives a modulation is not sent
+// on to the instrument, unless that modulation's Thru is on.
+//
+// Timing: JS runs in Max's low-priority thread, so it never decides when a note starts. A clock
+// ([metro]) beats the grid in the high-priority thread. At each beat the patch flushes a [coll]
+// of prepared notes into a [pipe] (each note at its offset: swing, ratchets), and starts a
+// [delay] that wakes this script ("pre") a little before the next beat to prepare the next step
+// into the [coll]. Note offs are sent from here (a few ms of jitter on a note's length only).
+// When nothing was prepared for a beat (the first one), the step plays at once.
 //
 // Inlet messages (all from the patch):
 //   bang                  live.thisdevice: Live API ready
 //   int                   a MIDI byte from [midiin]
-//   tick                  synced clock (tempo-relative [metro], runs while Live plays)
-//   ftick                 free clock ([metro] in ms, while Live is stopped)
+//   grid                  a beat of the clock (after the patch flushed the [coll])
+//   pre                   the [delay] after a beat: prepare the next step
 //   mode i / oct i / hold v / retrig v / rate i / swing v / prange v
 //   knob m v              modulation m's knob, v in 0..100
-//   src m i / min m v / max m v
+//   src m i / min m v / max m v / thru m v
 //   rstep v / rtime i / vplay v
 //   sel m v               modulation m's name clicked: show it in the panel
 //
@@ -26,10 +34,13 @@
 //   0: MIDI bytes -> [midiout]
 //   1: synced clock: "interval 16n", 1 / 0 -> [metro @quantize]
 //   2: free clock:   "interval <ms>", 1 / 0 -> [metro]
+//   3: "k status pitch vel offset" / "clear" -> [coll] (the next beat's notes)
+//   4: "status pitch vel offset" / "clear"   -> [pipe] (notes to play now + offset)
+//   5: ms -> right inlet of the [delay] that sends "pre"
 
 autowatch = 0;
 inlets = 1;
-outlets = 3;
+outlets = 6;
 
 // ---------------------------------------------------------------- constants
 
@@ -69,7 +80,7 @@ var settings = {
 };
 var mods = [];
 for (var i = 0; i < MODS.length; i++)
-    mods.push({ knob: MODS[i].knob / 100, src: 0, lo: MODS[i].lo, hi: MODS[i].hi });
+    mods.push({ knob: MODS[i].knob / 100, src: 0, lo: MODS[i].lo, hi: MODS[i].hi, thru: false });
 var selected = 0;
 
 // ---------------------------------------------------------------- MIDI state
@@ -84,7 +95,7 @@ var notes = [];
 var orderCounter = 0;
 var lastTouched = null;            // note shown on the meters
 
-var sounding = [];                 // notes this device has on: {ch, pitch}
+var sounding = [];                 // notes planned or on: {ch, pitch, onAt, offAt, task}
 var stepIndex = 0;                 // position in the sequence
 var stepCount = 0;                 // steps since the arp started (swing: odd steps)
 
@@ -94,21 +105,29 @@ var tempo = 120;
 var freeRunning = false;
 var syncRunning = false;
 var ready = false;
+var prepared = false;              // the next beat's notes are in the [coll]
+var collIndex = 0;
+var MAX_LEAD = 30;                 // ms before a beat that the next step is prepared
 
 // ---------------------------------------------------------------- scheduling
-// Notes after the step start (swing, ratchets) and note offs. Uses Max's Task; tests replace
-// `later` to run the queue by hand.
+// Note offs, from here (cancellable: a retriggered note drops the previous one's off).
 
 var pendingTasks = [];
 function later(ms, fn) {
-    if (ms <= 0) { fn(); return; }
     var t = new Task(function () {
         var k = pendingTasks.indexOf(t);
         if (k >= 0) pendingTasks.splice(k, 1);
         fn();
     }, this);
     pendingTasks.push(t);
-    t.schedule(ms);
+    t.schedule(Math.max(0, ms));
+    return t;
+}
+
+function cancelTask(t) {
+    var k = pendingTasks.indexOf(t);
+    if (k >= 0) pendingTasks.splice(k, 1);
+    t.cancel();
 }
 
 function cancelPending() {
@@ -116,12 +135,16 @@ function cancelPending() {
     pendingTasks = [];
 }
 
+function clockMs() { return Date.now(); }
+
 // ---------------------------------------------------------------- math
 
 function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
 function quarterMs() { return 60000 / (tempo > 0 ? tempo : 120); }
 function stepMs() { return RATES[settings.rate][2] * quarterMs(); }
+// How long before a beat its step is prepared: room for this thread to be late.
+function leadMs() { return Math.min(MAX_LEAD, stepMs() / 2); }
 
 // An MPE dimension of a note, normalized to 0..1. Pitch is the bend away from the note,
 // in either direction, reaching 1 at `pitchRange` semitones.
@@ -156,11 +179,42 @@ function send(a, b, c) {
     if (c !== undefined) outlet(0, c);
 }
 
+// Is this MPE dimension (1 pitch, 2 slide, 3 pressure) kept from the instrument? Yes when it
+// drives a modulation whose Thru is off.
+function blocked(dim) {
+    for (var m = 0; m < mods.length; m++)
+        if (mods[m].src === dim && !mods[m].thru) return true;
+    return false;
+}
+
+var NEUTRAL = { bend: 8192, slide: 64, press: 0 };
+
+// A channel's expression as the instrument should get it: neutral where it is blocked.
 function sendExpression(ch, e) {
     var s = ch - 1;
-    send(0xE0 | s, e.bend & 0x7F, (e.bend >> 7) & 0x7F);
-    send(0xB0 | s, 74, e.slide);
-    send(0xD0 | s, e.press);
+    var bend = blocked(1) ? NEUTRAL.bend : e.bend;
+    send(0xE0 | s, bend & 0x7F, (bend >> 7) & 0x7F);
+    send(0xB0 | s, 74, blocked(2) ? NEUTRAL.slide : e.slide);
+    send(0xD0 | s, blocked(3) ? NEUTRAL.press : e.press);
+}
+
+// After a change of source or Thru: reset what is now blocked, resend what is let through.
+var lastBlocked = [false, false, false, false];
+function applyThru(force) {
+    var changed = !!force;
+    for (var d = 1; d <= 3; d++) {
+        var b = blocked(d);
+        if (b !== lastBlocked[d]) changed = true;
+        lastBlocked[d] = b;
+    }
+    if (!changed) return;
+    for (var ch = 1; ch <= 16; ch++) sendExpression(ch, chans[ch]);
+}
+
+// A note event `offset` ms after the beat being prepared (buffered), or after now.
+function emit(buffered, offset, status, pitch, vel) {
+    if (buffered) outlet(3, collIndex++, status, pitch, vel, offset);
+    else outlet(4, status, pitch, vel, offset);
 }
 
 function findSounding(ch, pitch) {
@@ -169,13 +223,24 @@ function findSounding(ch, pitch) {
     return -1;
 }
 
-function noteOn(ch, pitch, vel) {
+// Plan a note: on at base + offset (played by the patch, on time), off `len` ms later (sent
+// from here). `base` is when the beat lands, in clockMs() time.
+function planNote(buffered, base, offset, ch, pitch, vel, len) {
+    var onAt = base + offset;
     var k = findSounding(ch, pitch);
-    if (k >= 0) { send(0x80 | (ch - 1), pitch, 0); sounding.splice(k, 1); }
-    var n = { ch: ch, pitch: pitch };
+    if (k >= 0 && sounding[k].offAt > onAt) {
+        // the same key still sounds then: cut it just before, and drop its own off
+        var old = sounding[k];
+        sounding.splice(k, 1);
+        if (old.task) cancelTask(old.task);
+        emit(buffered, offset, 0x80 | (ch - 1), pitch, 0);
+        offset += 0.2;
+        onAt += 0.2;
+    }
+    var n = { ch: ch, pitch: pitch, onAt: onAt, offAt: onAt + len, task: null };
     sounding.push(n);
-    send(0x90 | (ch - 1), pitch, vel);
-    return n;
+    emit(buffered, offset, 0x90 | (ch - 1), pitch, vel);
+    n.task = later(n.offAt - clockMs(), function () { noteOff(n); });
 }
 
 function noteOff(n) {
@@ -187,6 +252,9 @@ function noteOff(n) {
 
 function allNotesOff() {
     cancelPending();
+    outlet(4, "clear");
+    outlet(3, "clear");
+    prepared = false;
     while (sounding.length) {
         var n = sounding.pop();
         send(0x80 | (n.ch - 1), n.pitch, 0);
@@ -218,7 +286,8 @@ function sequence() {
 
 // ---------------------------------------------------------------- the step
 
-function step() {
+// Plan one step. buffered: into the [coll], for the beat leadMs() from now; else at once.
+function step(buffered) {
     var seq = sequence();
     if (!seq.length) return;
     var item;
@@ -242,27 +311,33 @@ function step() {
     var sub = t ? t * quarterMs() : stepLen / (repeats + 1);
     if (!repeats) sub = stepLen;
     var len = Math.max(1, gate * sub);
-    var refresh = note.down;       // resend the key's expression before the first note
+    var base = clockMs() + (buffered ? leadMs() : 0);
 
+    // the key's expression goes now, so it lands before the note
+    if (note.down) sendExpression(note.ch, chans[note.ch]);
     for (var r = 0; r <= repeats; r++) {
         var at = r * sub;
         if (r > 0 && at >= stepLen - 0.5) break;      // repeats that don't fit are cut
         var pitch = item.pitch + r * settings.ratchetStep;
         if (pitch < 0 || pitch > 127) continue;
-        playAt(offset + at, note.ch, pitch, vel, len, r === 0 && refresh);
+        planNote(buffered, base, offset + at, note.ch, pitch, vel, len);
     }
 }
 
-function playAt(ms, ch, pitch, vel, len, refresh) {
-    later(ms, function () {
-        if (refresh) sendExpression(ch, chans[ch]);
-        var n = noteOn(ch, pitch, vel);
-        later(len, function () { noteOff(n); });
-    });
+// A beat. The patch has just flushed the [coll]: what was prepared for it is playing.
+function grid() {
+    if (!prepared && notes.length) step(false);      // nothing prepared (first beat): now
+    prepared = false;
 }
 
-function tick() { if (playing) step(); }
-function ftick() { if (!playing) step(); }
+// A little before the next beat: prepare its step.
+function pre() {
+    collIndex = 0;
+    outlet(3, "clear");
+    if (!notes.length) return;
+    step(true);
+    prepared = true;
+}
 
 // ---------------------------------------------------------------- clock
 
@@ -271,6 +346,7 @@ function updateClocks() {
     outlet(1, "interval", RATES[settings.rate][1]);
     outlet(1, "quantize", RATES[settings.rate][1]);   // steps land on the grid of their value
     outlet(2, "interval", stepMs());
+    outlet(5, stepMs() - leadMs());
     var wantSync = playing;
     var wantFree = !playing && notes.length > 0;
     if (wantSync !== syncRunning) { syncRunning = wantSync; outlet(1, wantSync ? 1 : 0); }
@@ -296,7 +372,7 @@ function setPlaying(p) {
 
 function setTempo(t) {
     if (t > 0) tempo = t;
-    if (ready) outlet(2, "interval", stepMs());
+    if (ready) { outlet(2, "interval", stepMs()); outlet(5, stepMs() - leadMs()); }
 }
 
 // ---------------------------------------------------------------- MIDI input
@@ -326,9 +402,9 @@ function midiMessage(type, ch, a, b) {
     var st = chans[ch];
     if (type === 0x90 && b > 0) return keyDown(ch, a, b);
     if (type === 0x80 || type === 0x90) return keyUp(ch, a);
-    if (type === 0xE0) { st.bend = a | (b << 7); send(0xE0 | (ch - 1), a, b); }
-    else if (type === 0xB0 && a === 74) { st.slide = b; send(0xB0 | (ch - 1), a, b); }
-    else if (type === 0xD0) { st.press = a; send(0xD0 | (ch - 1), a); }
+    if (type === 0xE0) { st.bend = a | (b << 7); if (!blocked(1)) send(0xE0 | (ch - 1), a, b); }
+    else if (type === 0xB0 && a === 74) { st.slide = b; if (!blocked(2)) send(0xB0 | (ch - 1), a, b); }
+    else if (type === 0xD0) { st.press = a; if (!blocked(3)) send(0xD0 | (ch - 1), a); }
     else if (type === 0xC0) send(0xC0 | (ch - 1), a);
     else send(type | (ch - 1), a, b);                        // other CCs, poly pressure
     meterDirty = true;
@@ -389,7 +465,7 @@ function uiText(name, text, color) {
 }
 
 // Controls of the panel that belong to one modulation (varname prefix + index)
-var PER_MOD = ["src_", "min_", "max_"];
+var PER_MOD = ["src_", "thru_", "min_", "max_"];
 var EXTRAS = {                     // controls only shown for one modulation
     1: ["vplay", "vplay_lbl"],
     2: ["rstep", "rstep_lbl", "rstep_hint", "rtime", "rtime_lbl"]
@@ -398,7 +474,7 @@ var EXTRAS = {                     // controls only shown for one modulation
 function hintFor(m) {
     var src = mods[m].src;
     if (!src) return "Knob sets the value from Min to Max";
-    return "Knob scales " + SOURCES[src] + ": 0 % = Min, 100 % = full range";
+    return "Knob scales " + SOURCES[src] + (mods[m].thru ? ", also sent to the synth" : ", kept from the synth");
 }
 
 function refreshPanel() {
@@ -407,6 +483,8 @@ function refreshPanel() {
         for (var k = 0; k < PER_MOD.length; k++) uiShow(PER_MOD[k] + m, show);
         uiSet("sel_" + m, show ? 1 : 0);
         uiShow("meter_" + m, mods[m].src > 0);
+        var th = ui("thru_" + m);
+        if (th) th.setattr("active", mods[m].src > 0 ? 1 : 0);   // Thru does nothing without a source
     }
     for (var e in EXTRAS)
         for (var j = 0; j < EXTRAS[e].length; j++) uiShow(EXTRAS[e][j], Number(e) === selected);
@@ -448,6 +526,7 @@ function bang() {
     outlet(1, 0);
     outlet(2, 0);
     refreshPanel();
+    applyThru(true);               // the synth may hold any expression: set it straight
     updateClocks();
 }
 
@@ -474,6 +553,7 @@ function readSettings() {
         mods[m].src = val("src_" + m, mods[m].src);
         mods[m].lo = val("min_" + m, mods[m].lo);
         mods[m].hi = val("max_" + m, mods[m].hi);
+        mods[m].thru = !!val("thru_" + m, mods[m].thru ? 1 : 0);
     }
 }
 
@@ -531,6 +611,14 @@ function src(m, i) {
             if (menu) menu.message("set", 0);
         }
     }
+    applyThru();
+    refreshPanel();
+}
+
+function thru(m, v) {
+    if (!mods[m]) return;
+    mods[m].thru = !!v;
+    applyThru();
     refreshPanel();
 }
 

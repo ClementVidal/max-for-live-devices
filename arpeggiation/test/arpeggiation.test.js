@@ -9,24 +9,39 @@ var DIR = path.join(__dirname, "..");
 var SRC = fs.readFileSync(path.join(DIR, "arpeggiation.js"), "utf8");
 
 // ---------------------------------------------------------------- harness
+// Simulates the patch around the JS: the two [metro] clocks, the [coll] flushed at each beat into
+// the [pipe], the [delay] that sends "pre", and Max's low-priority thread: every message from
+// the patch reaches the JS `lag` ms late, while the clocks, [delay] and [pipe] are on time.
 
-function makeDevice() {
-    var now = 0;
-    var queue = [];                    // {at, fn, live}
+var QUARTERS = { "4n": 1, "8nd": 0.75, "8n": 0.5, "8nt": 1 / 3, "16nd": 0.375, "16n": 0.25,
+                 "16nt": 1 / 6, "32n": 0.125, "32nt": 1 / 12, "64n": 0.0625 };
+
+function makeDevice(lag) {
+    lag = lag || 0;
+    var now = 0, seq = 0;
+    var queue = [];                    // {at, seq, fn}
     var midi = [];                     // [time, byte]
     var clocks = { 1: [], 2: [] };
     var observers = {};
     var uiState = {};
     var random = 0;                    // Math.random() result
+    var coll = [];                     // the [coll]: index -> [status, pitch, vel, offset]
+    var pipeEvents = [];               // pending [pipe] outputs (cancelled by "clear")
+    var delayTime = 0, delayEvent = null;
+    var metro = { 1: { on: false, interval: "16n", ev: null }, 2: { on: false, interval: 125, ev: null } };
+    var tempo = 120;
 
-    function Task(fn, obj) { this.fn = fn; this.obj = obj; this.live = true; }
-    Task.prototype.schedule = function (ms) { var t = this; queue.push({ at: now + ms, task: t }); };
+    function at(t, fn) { var e = { at: t, seq: seq++, fn: fn, live: true }; queue.push(e); return e; }
+    function toJs(fn) { at(now + lag, fn); }      // the low-priority thread
+
+    function Task(fn, obj) { this.fn = fn; this.obj = obj; this.ev = null; }
+    Task.prototype.schedule = function (ms) { var t = this; t.ev = at(now + ms, function () { t.fn.call(t.obj); }); };
     Task.prototype.repeat = function () {};
-    Task.prototype.cancel = function () { this.live = false; };
+    Task.prototype.cancel = function () { if (this.ev) this.ev.live = false; };
 
     function LiveAPI(cb, p) { this.cb = cb; this.path = p; }
     Object.defineProperty(LiveAPI.prototype, "property", {
-        set: function (name) { observers[name] = this.cb; this.cb([name, name === "tempo" ? 120 : 0]); }
+        set: function (name) { observers[name] = this.cb; this.cb([name, name === "tempo" ? tempo : 0]); }
     });
 
     function box(name) {
@@ -39,15 +54,58 @@ function makeDevice() {
         };
     }
 
+    // ---- the patch
+    function pipe(status, pitch, vel, offset) {
+        var e = at(now + Math.max(0, offset), function () {
+            pipeEvents.splice(pipeEvents.indexOf(e), 1);
+            midi.push([now, status], [now, pitch], [now, vel]);
+        });
+        pipeEvents.push(e);
+    }
+    function beat() {                  // [t b b b]: flush the coll, start the delay, tell the JS
+        var due = coll; coll = [];
+        due.forEach(function (n) { if (n) pipe(n[0], n[1], n[2], n[3]); });
+        if (delayEvent) delayEvent.live = false;
+        delayEvent = at(now + delayTime, function () { toJs(function () { sandbox.pre(); }); });
+        toJs(function () { sandbox.grid(); });
+    }
+    function metroMs(k) {
+        var m = metro[k];
+        return k === 1 ? QUARTERS[m.interval] * 60000 / tempo : Number(m.interval);
+    }
+    function startMetro(k) {
+        var m = metro[k];
+        if (m.ev) m.ev.live = false;
+        // the synced clock waits for the next beat of its grid; the free one bangs at once
+        var ms = metroMs(k), first = k === 1 ? Math.ceil(now / ms - 1e-9) * ms : now;
+        function tick() { beat(); m.ev = at(now + metroMs(k), tick); }
+        m.ev = at(first, tick);
+    }
+    function clockMsg(k, args) {
+        var m = metro[k];
+        clocks[k].push(args.join(" "));
+        if (args[0] === "interval") { m.interval = args[1]; return; }
+        if (args[0] === "quantize") return;
+        m.on = args[0] === 1;
+        if (m.on) startMetro(k); else if (m.ev) { m.ev.live = false; m.ev = null; }
+    }
+
     var fakeMath = Object.create(Math);
     fakeMath.random = function () { return random; };
     var sandbox = {
         Task: Task, LiveAPI: LiveAPI, Math: fakeMath, Number: Number, String: String, isNaN: isNaN,
+        Date: { now: function () { return now; } },
         post: function () {},
         outlet: function (n) {
-            var rest = Array.prototype.slice.call(arguments, 1);
-            if (n === 0) midi.push([now, rest[0]]);
-            else clocks[n].push(rest.join(" "));
+            var a = Array.prototype.slice.call(arguments, 1);
+            if (n === 0) midi.push([now, a[0]]);
+            else if (n === 1 || n === 2) clockMsg(n, a);
+            else if (n === 3) { if (a[0] === "clear") coll = []; else coll[a[0]] = a.slice(1); }
+            else if (n === 4) {
+                if (a[0] === "clear") { pipeEvents.forEach(function (e) { e.live = false; }); pipeEvents = []; }
+                else pipe(a[0], a[1], a[2], a[3]);
+            }
+            else if (n === 5) delayTime = a[0];
         }
     };
     vm.createContext(sandbox);
@@ -55,17 +113,17 @@ function makeDevice() {
     sandbox.patcher = { getnamed: box };
 
     var dev = {
-        js: sandbox, ui: uiState, midi: midi, clocks: clocks,
-        init: function () { sandbox.bang(); return dev; },
-        // advance the fake clock, running due tasks in time order
+        js: sandbox, ui: uiState, midi: midi, clocks: clocks, coll: function () { return coll; },
+        init: function () { sandbox.bang(); midi.length = 0; return dev; },
+        // run every event before now + ms, in time order
         advance: function (ms) {
             var end = now + ms;
             for (;;) {
-                queue.sort(function (a, b) { return a.at - b.at; });
-                if (!queue.length || queue[0].at > end) break;
+                queue.sort(function (a, b) { return a.at - b.at || a.seq - b.seq; });
+                if (!queue.length || queue[0].at >= end) break;
                 var q = queue.shift();
                 now = q.at;
-                if (q.task.live) q.task.fn.call(q.task.obj);
+                if (q.live) q.fn();
             }
             now = end;
         },
@@ -102,10 +160,10 @@ function noteOffs(midi) {
 function last(cmds) { return cmds.filter(function (c) { return !/^interval/.test(c); }).slice(-1); }
 function pitches(midi) { return noteOns(midi).map(function (n) { return n.pitch; }); }
 
-// Each step at 120 BPM, 1/16 = 125 ms. Steps are driven by ftick (free clock, Live stopped).
-function steps(dev, n) {
-    for (var i = 0; i < n; i++) { dev.js.ftick(); dev.advance(125); }
-}
+// Run n steps (120 BPM, 1/16 = 125 ms). With Live stopped, the free clock starts on the
+// first key, so beats fall at 0, 125, 250... A step prepared ~30 ms before its beat, settings
+// changed at a beat apply from the next one.
+function steps(dev, n) { dev.advance(n * 125); }
 
 var tests = [];
 function test(name, fn) { tests.push([name, fn]); }
@@ -159,8 +217,8 @@ test("velocity: knob alone, scaled by the played velocity, or absolute", functio
     steps(d, 1);
     assert.strictEqual(noteOns(d.midi)[0].vel, 80);           // 0..127 at 100 % x played
     d.js.vplay(0); d.js.knob(1, 50);
-    steps(d, 1);
-    assert.strictEqual(noteOns(d.midi)[1].vel, 64);           // 63.5 rounded
+    steps(d, 2);
+    assert.strictEqual(noteOns(d.midi)[2].vel, 64);           // 63.5 rounded
 });
 
 test("an MPE source scales with the knob: Min + (Max - Min) * knob * mpe", function () {
@@ -175,8 +233,8 @@ test("an MPE source scales with the knob: Min + (Max - Min) * knob * mpe", funct
     assert.strictEqual(noteOns(d.midi)[0].vel, 70);           // 20 + 100 * 0.5 * 1
     d.send(0xD1, 0);
     d.js.knob(1, 100);
-    steps(d, 1);
-    assert.strictEqual(noteOns(d.midi)[1].vel, 20);           // no pressure: Min
+    steps(d, 2);
+    assert.strictEqual(noteOns(d.midi)[2].vel, 20);           // no pressure: Min
 });
 
 test("each note reads its own expression", function () {
@@ -231,8 +289,10 @@ test("ratchet with a fixed time cuts the repeats that don't fit", function () {
     d.noteOn(2, 48);
     steps(d, 1);
     assert.deepStrictEqual(pitches(d.midi), [48]);
-    d.midi.length = 0;
+    d = makeDevice().init();
+    d.js.knob(2, 100);
     d.js.rtime(2);                     // 1/32: one repeat fits
+    d.noteOn(2, 48);
     steps(d, 1);
     assert.deepStrictEqual(pitches(d.midi), [48, 48]);
 });
@@ -244,7 +304,7 @@ test("probability skips steps", function () {
     d.setRandom(0.6);                  // 60 >= 50: skipped
     steps(d, 1);
     d.setRandom(0.4);
-    steps(d, 1);
+    steps(d, 2);
     assert.strictEqual(noteOns(d.midi).length, 1);
 });
 
@@ -260,7 +320,7 @@ test("without Hold, releasing all keys stops the arp and its notes", function ()
     var d = makeDevice().init();
     d.js.knob(0, 100);                 // long gate
     d.noteOn(2, 60);
-    d.js.ftick(); d.advance(10);
+    d.advance(10);
     d.noteOff(2, 60);
     assert.strictEqual(noteOffs(d.midi).length, 1);
     assert.deepStrictEqual(last(d.clocks[2]), ["0"]);
@@ -274,6 +334,7 @@ test("Hold keeps released notes; a new chord replaces them", function () {
     d.noteOff(2, 60); d.noteOff(3, 64);
     steps(d, 2);
     assert.deepStrictEqual(pitches(d.midi), [60, 64]);
+    d.advance(10);                     // the step prepared before the new chord plays
     d.midi.length = 0;
     d.noteOn(4, 67);
     steps(d, 2);
@@ -288,29 +349,72 @@ test("Retrig restarts from the first step on a new note", function () {
     d.js.retrig(1);
     d.noteOn(2, 60); d.noteOn(3, 64); d.noteOn(4, 67);
     steps(d, 2);
+    d.advance(10);                     // beat 250: E, prepared before the new note
     d.noteOn(5, 72);
-    steps(d, 1);
-    assert.deepStrictEqual(pitches(d.midi), [60, 64, 60]);
+    d.advance(125);                    // beat 375: back to the first step (72 without Retrig)
+    assert.deepStrictEqual(pitches(d.midi), [60, 64, 67, 60]);
 });
 
 test("clocks: free clock while stopped, synced clock while Live plays", function () {
     var d = makeDevice().init();
     assert.ok(d.clocks[1].indexOf("interval 16n") >= 0);
     assert.ok(d.clocks[2].indexOf("interval 125") >= 0);
-    d.noteOn(2, 60);
+    d.advance(40);
+    d.noteOn(2, 60);                   // stopped: the arp starts at once
     assert.deepStrictEqual(last(d.clocks[2]), ["1"]);
-    d.play(true);
+    steps(d, 2);
+    assert.deepStrictEqual(noteOns(d.midi).map(function (n) { return n.t; }), [40, 165]);
+    d.midi.length = 0;
+    d.play(true);                      // now 290: the synced clock waits for the 1/16 grid
     assert.deepStrictEqual(last(d.clocks[2]), ["0"]);
     assert.deepStrictEqual(last(d.clocks[1]), ["1"]);
-    d.midi.length = 0;
-    d.js.ftick();                      // ignored while playing
-    d.js.tick(); d.advance(125);
-    assert.deepStrictEqual(pitches(d.midi), [60]);
+    steps(d, 2);
+    assert.deepStrictEqual(noteOns(d.midi).map(function (n) { return n.t; }), [375, 500]);
     d.play(false);
     assert.deepStrictEqual(last(d.clocks[1]), ["0"]);
     assert.deepStrictEqual(last(d.clocks[2]), ["1"]);
     d.js.rate(2);                      // 1/8
     assert.ok(d.clocks[2].indexOf("interval 250") >= 0);
+});
+
+test("notes land on the beat even when the JS thread is late", function () {
+    var d = makeDevice(20).init();     // every message reaches the JS 20 ms late
+    d.js.knob(2, 100);                 // 3 ratchets per step
+    d.noteOn(2, 60);
+    steps(d, 3);
+    var t = noteOns(d.midi).map(function (n) { return n.t; });
+    // the first step can't be prepared: it plays when the JS hears the first beat
+    assert.deepStrictEqual(t, [20, 51.25, 82.5, 113.75, 125, 156.25, 187.5, 218.75, 250, 281.25, 312.5, 343.75]);
+});
+
+test("a key that sounds again is cut just before, and keeps its new length", function () {
+    var d = makeDevice().init();
+    d.js.knob(0, 100); d.js.max(0, 200);   // gate 200 %: notes overlap the next step
+    d.noteOn(2, 60);
+    steps(d, 3);
+    var on = noteOns(d.midi), off = noteOffs(d.midi);
+    assert.deepStrictEqual(on.map(function (n) { return n.t; }), [0, 125.2, 250.2]);
+    // each note cut by the next one; its own off (250 ms later) is dropped, not sent twice
+    assert.deepStrictEqual(off.map(function (n) { return n.t; }), [125, 250]);
+});
+
+test("Thru: an expression driving a modulation is kept from the synth unless Thru is on", function () {
+    var d = makeDevice().init();
+    d.js.src(1, 1);                    // Velocity <- Pitch, Thru off
+    var reset = d.bytes();             // neutral bend sent on every channel
+    assert.deepStrictEqual(reset.slice(0, 3), [0xE0, 0, 64]);
+    d.send(0xE1, 0, 100);              // a bend on channel 2: kept
+    d.send(0xB1, 74, 90);              // slide: not driving anything, passes
+    assert.deepStrictEqual(d.bytes(), [0xB1, 74, 90]);
+    d.noteOn(2, 60);
+    d.advance(1);
+    // before the note: neutral bend, the key's slide and pressure
+    assert.deepStrictEqual(d.bytes().slice(0, 8), [0xE1, 0, 64, 0xB1, 74, 90, 0xD1, 0]);
+    d.js.thru(1, 1);                   // Thru on: the held bend is sent at once
+    var b = d.bytes();
+    assert.deepStrictEqual(b.slice(8, 11), [0xE1, 0, 100]);   // channel 2 (8 bytes per channel)
+    d.send(0xE1, 0, 101);
+    assert.deepStrictEqual(d.bytes(), [0xE1, 0, 101]);
 });
 
 test("other MIDI passes through; expression follows its channel", function () {
@@ -330,8 +434,10 @@ test("the panel shows the selected modulation", function () {
     assert.strictEqual(d.ui["vplay.hidden"], 1);
     d.js.sel(2, 0);                    // clicking the selected one keeps it selected
     assert.strictEqual(d.ui.sel_2, 1);
+    assert.strictEqual(d.ui["thru_2.active"], 0);
     d.js.src(2, 1);
     assert.strictEqual(d.ui["meter_2.hidden"], 0);
+    assert.strictEqual(d.ui["thru_2.active"], 1);
     assert.ok(/Pitch/.test(d.ui.mod_hint));
 });
 
@@ -345,7 +451,7 @@ test("the built device has every object the JS names, and MPE on", function () {
     var needed = ["mode", "octaves", "hold", "retrig", "rate", "swing", "prange", "rstep", "rtime",
                   "vplay", "vplay_lbl", "rstep_lbl", "rstep_hint", "rtime_lbl", "mod_title", "mod_hint", "card_meter"];
     for (var m = 0; m < 4; m++)
-        needed.push("knob_" + m, "src_" + m, "min_" + m, "max_" + m, "sel_" + m, "meter_" + m);
+        needed.push("knob_" + m, "src_" + m, "thru_" + m, "min_" + m, "max_" + m, "sel_" + m, "meter_" + m);
     needed.forEach(function (n) { assert.ok(names[n], "missing " + n); });
     var code = json.patcher.boxes.filter(function (b) { return b.box.text === "v8 @embed 1"; })[0];
     assert.strictEqual(code.box.textfile.text, SRC, "embedded JS is not up to date: rebuild");

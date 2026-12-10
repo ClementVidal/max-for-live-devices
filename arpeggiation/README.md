@@ -40,6 +40,10 @@ dans Live), automatisable et mappable en MIDI.
 Cliquer le nom d'une modulation l'affiche dans le **panneau de droite** :
 - **MPE Source** : None, Pitch, Slide ou Pressure. Chaque expression ne pilote qu'une
   modulation : la choisir ici la retire de celle qui l'avait.
+- **Thru** (à côté de la source) : désactivé par défaut, l'expression qui pilote la
+  modulation **n'est pas envoyée à l'instrument**. Par exemple, Pitch pilote le Ratchet sans
+  désaccorder les notes : l'instrument reçoit un bend neutre. Activé, l'instrument la reçoit
+  aussi. Grisé tant qu'aucune source n'est choisie.
 - **Min / Max** : plage de la modulation. Min > Max inverse le sens.
   - **Gate** : durée de la note en % du pas (au-delà de 100 %, les notes se chevauchent).
   - **Velocity** : 0 à 127. **× Played** (activé par défaut) multiplie par la vélocité jouée :
@@ -53,13 +57,27 @@ Cliquer le nom d'une modulation l'affiche dans le **panneau de droite** :
 - **Pitch Range** : combien de demi-tons de bend (vers le haut ou le bas) donnent
   l'expression Pitch maximale. Le bend MPE est supposé à ±48 demi-tons (standard MPE).
 
-Le reste du MIDI (CC, pitch bend, pressure…) traverse le device. Les expressions continuent
-d'arriver à l'instrument sur le canal de chaque touche.
+Le reste du MIDI (CC, pitch bend, pressure…) traverse le device. Les expressions qui ne
+pilotent rien (ou dont Thru est activé) continuent d'arriver à l'instrument, sur le canal de
+chaque touche.
+
+## Timing
+
+Le JavaScript tourne dans le fil basse priorité de Max : il ne décide jamais du moment où une
+note démarre. Une horloge Max (`metro`) bat la grille dans le fil haute priorité :
+1. environ 30 ms avant chaque pas (moins aux vitesses très rapides), un `delay` réveille le JS,
+   qui prépare les notes du pas (hauteur, vélocité, ratchets, swing) dans un `coll` ;
+2. au moment exact du pas, le `coll` est vidé dans un `pipe`, qui joue chaque note à son
+   décalage (swing, ratchets).
+
+Les notes tombent donc pile sur la grille, même si le JS a du retard, sans latence ajoutée.
+L'expression est lue ~30 ms avant le pas. Seuls le premier pas (rien n'a pu être préparé) et
+la fin des notes (note off, envoyée par le JS) peuvent trembler de quelques millisecondes.
 
 ## Limites connues
 
-- La logique tourne en JavaScript, dans le fil basse priorité de Max : le timing des notes
-  peut trembler de quelques millisecondes quand l'interface de Live est chargée.
+- Si le JS a plus de ~30 ms de retard (Live très chargé), le pas préparé part un pas trop
+  tard.
 - À vérifier dans Live : que `midiin` reçoit bien chaque note sur son canal MPE avec
   `is_mpe` activé, et que le menu et les barres (`multislider`) s'affichent comme prévu.
 
