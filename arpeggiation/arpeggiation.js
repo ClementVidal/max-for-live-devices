@@ -27,7 +27,7 @@
 //   pre                   the [delay] after a beat: prepare the next step
 //   mode i / oct i / hold v / retrig v / rate i / swing v / prange v
 //   knob m v              modulation m's knob, v in 0..100
-//   src m i / min m v / max m v / rel m v / dz m v (dead zone, %)
+//   src m i / lo m v / hi m v (Min, Max) / rel m v / dz m v (dead zone, %)
 //   thru d v             Settings: MPE dimension d (1 pitch, 2 slide, 3 pressure) goes on
 //                         to the instrument even when it drives a modulation
 //   gear v               the Settings view is open (1) or closed (0)
@@ -653,8 +653,10 @@ function rtime(i) { settings.ratchetTime = clamp(i | 0, 0, RATCHET_TIMES.length 
 function vplay(v) { settings.velPlayed = !!v; }
 
 function knob(m, v) { if (mods[m]) mods[m].knob = clamp(Number(v), 0, 100) / 100; }
-function min(m, v) { if (mods[m]) mods[m].lo = Number(v); }
-function max(m, v) { if (mods[m]) mods[m].hi = Number(v); }
+// Min and Max. Not named min/max: `max` is a global of Max's JS (the application) and
+// declaring it stops the whole script from loading.
+function lo(m, v) { if (mods[m]) mods[m].lo = Number(v); }
+function hi(m, v) { if (mods[m]) mods[m].hi = Number(v); }
 
 // Each MPE dimension drives one modulation: taking it releases it elsewhere.
 function src(m, i) {

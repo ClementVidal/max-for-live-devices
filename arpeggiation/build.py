@@ -329,7 +329,8 @@ for m, md in enumerate(MODS):
                                     " (with an MPE source: at full expression). Min above Max reverses it."))
         nb.parameter(f"{md['name']} {word}", md["lo"], md["hi"], initial=dflt, unit=md["unit"],
                      integer=md["integer"])
-        to_js(nb, f"{key} {m}")
+        # "lo"/"hi", not "min"/"max": `max` is a global of Max's JS, it can't be redeclared
+        to_js(nb, f"{'lo' if key == 'min' else 'hi'} {m}")
 
 # Velocity: scale by the played velocity
 label(card(10, 108, 110, 12), "PLAYED VELOCITY", varname="vplay_lbl", hidden=1)

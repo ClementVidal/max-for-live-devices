@@ -231,7 +231,7 @@ test("an MPE source scales with the knob: Min + (Max - Min) * knob * mpe", funct
     var d = makeDevice().init();
     d.js.vplay(0);
     d.js.src(1, 3);                    // Velocity <- Pressure
-    d.js.min(1, 20); d.js.max(1, 120);
+    d.js.lo(1, 20); d.js.hi(1, 120);
     d.noteOn(2, 60, 100);
     d.send(0xD1, 127);                 // pressure full on channel 2
     d.js.knob(1, 50);
@@ -247,7 +247,7 @@ test("each note reads its own expression", function () {
     var d = makeDevice().init();
     d.js.vplay(0);
     d.js.src(1, 2);                    // Velocity <- Slide
-    d.js.min(1, 0); d.js.max(1, 127);
+    d.js.lo(1, 0); d.js.hi(1, 127);
     d.noteOn(2, 60); d.noteOn(3, 64);
     d.send(0xB1, 74, 127);             // slide up on the C only
     d.send(0xB2, 74, 0);
@@ -260,7 +260,7 @@ test("pitch: bend away from the note in either direction, full at Pitch Range", 
     d.js.vplay(0);
     d.js.src(1, 1);
     d.js.dz(1, 0);
-    d.js.min(1, 0); d.js.max(1, 120);
+    d.js.lo(1, 0); d.js.hi(1, 120);
     d.noteOn(2, 60);
     var down6 = 8192 - Math.round(6 / 48 * 8192);   // 6 semitones down, half of the 12 range
     d.send(0xE1, down6 & 127, down6 >> 7);
@@ -273,7 +273,7 @@ test("relative: Slide counts from where the note started; absolute: its raw valu
     d.js.vplay(0);
     d.js.src(1, 2);                    // Velocity <- Slide, relative by default
     d.js.dz(1, 0);
-    d.js.min(1, 0); d.js.max(1, 127);
+    d.js.lo(1, 0); d.js.hi(1, 127);
     d.send(0xB1, 74, 64);              // the finger lands mid-key (sent before the note on)
     d.noteOn(2, 60);
     steps(d, 1);
@@ -290,7 +290,7 @@ test("relative Pitch counts from the bend the note started with", function () {
     var d = makeDevice().init();
     d.js.vplay(0);
     d.js.src(1, 1); d.js.dz(1, 0);
-    d.js.min(1, 0); d.js.max(1, 120);
+    d.js.lo(1, 0); d.js.hi(1, 120);
     var up3 = 8192 + Math.round(3 / 48 * 8192);
     d.send(0xE1, up3 & 127, up3 >> 7); // the note starts bent 3 semitones up
     d.noteOn(2, 60);
@@ -306,7 +306,7 @@ test("dead zone: the first part of the travel does nothing, the rest covers the 
     d.js.vplay(0);
     d.js.src(1, 3);                    // Velocity <- Pressure
     d.js.dz(1, 20);
-    d.js.min(1, 0); d.js.max(1, 100);
+    d.js.lo(1, 0); d.js.hi(1, 100);
     d.noteOn(2, 60);
     d.send(0xD1, 25);                  // ~20 %: inside the dead zone
     steps(d, 1);
@@ -458,7 +458,7 @@ test("notes land on the beat even when the JS thread is late", function () {
 
 test("a key that sounds again is cut just before, and keeps its new length", function () {
     var d = makeDevice().init();
-    d.js.knob(0, 100); d.js.max(0, 200);   // gate 200 %: notes overlap the next step
+    d.js.knob(0, 100); d.js.hi(0, 200);   // gate 200 %: notes overlap the next step
     d.noteOn(2, 60);
     steps(d, 3);
     var on = noteOns(d.midi), off = noteOffs(d.midi);
@@ -570,6 +570,18 @@ test("deleting the device releases every note and stops the clocks", function ()
     assert.ok(!d.js._state().freeRunning && !d.js._state().syncRunning);
     d.advance(1000);                   // nothing plays afterwards
     assert.deepStrictEqual(d.bytes(), []);
+});
+
+// Names Max's JS defines and a script can't redeclare (docs.cycling74.com, "JavaScript in Max").
+// Declaring one (e.g. a `function max`) stops the whole script from loading: nothing works.
+var MAX_GLOBALS = ["max", "patcher", "box", "messagename", "jsarguments", "inlet"];
+test("the script loads where Max's own globals can't be redeclared", function () {
+    var ctx = {};
+    MAX_GLOBALS.forEach(function (n) {
+        Object.defineProperty(ctx, n, { value: {}, writable: false, configurable: false, enumerable: true });
+    });
+    vm.createContext(ctx);
+    vm.runInContext(SRC, ctx);
 });
 
 test("the built device has every object the JS names, and MPE on", function () {
