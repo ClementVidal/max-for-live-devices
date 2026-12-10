@@ -466,9 +466,9 @@ test("a key that sounds again is cut just before, and keeps its new length", fun
     assert.deepStrictEqual(off.map(function (n) { return n.t; }), [125, 250]);
 });
 
-test("Thru: an expression driving a modulation is kept from the synth unless Thru is on", function () {
+test("Thru: an expression driving a modulation is kept from the synth unless its Thru setting is on", function () {
     var d = makeDevice().init();
-    d.js.src(1, 1);                    // Velocity <- Pitch, Thru off
+    d.js.src(1, 1);                    // Velocity <- Pitch, Pitch Thru off
     var reset = d.bytes();             // neutral bend sent on every channel
     assert.deepStrictEqual(reset.slice(0, 3), [0xE0, 0, 64]);
     d.send(0xE1, 0, 100);              // a bend on channel 2: kept
@@ -478,7 +478,7 @@ test("Thru: an expression driving a modulation is kept from the synth unless Thr
     d.advance(1);
     // before the note: neutral bend, the key's slide and pressure
     assert.deepStrictEqual(d.bytes().slice(0, 8), [0xE1, 0, 64, 0xB1, 74, 90, 0xD1, 0]);
-    d.js.thru(1, 1);                   // Thru on: the held bend is sent at once
+    d.js.thru(1, 1);                   // Settings, Pitch Thru on: the held bend is sent at once
     var b = d.bytes();
     assert.deepStrictEqual(b.slice(8, 11), [0xE1, 0, 100]);   // channel 2 (8 bytes per channel)
     d.send(0xE1, 0, 101);
@@ -502,15 +502,52 @@ test("the panel shows the selected modulation", function () {
     assert.strictEqual(d.ui["vplay.hidden"], 1);
     d.js.sel(2, 0);                    // clicking the selected one keeps it selected
     assert.strictEqual(d.ui.sel_2, 1);
-    assert.strictEqual(d.ui["thru_2.active"], 0);
+    assert.strictEqual(d.ui["dz_2.active"], 0);
     d.js.src(2, 1);
     assert.strictEqual(d.ui["meter_2.hidden"], 0);
-    assert.strictEqual(d.ui["thru_2.active"], 1);
     assert.strictEqual(d.ui["rel_2.active"], 1);
     d.js.src(2, 3);                    // Pressure: always absolute
     assert.strictEqual(d.ui["rel_2.active"], 0);
     assert.strictEqual(d.ui["dz_2.active"], 1);
     assert.ok(/Pressure/.test(d.ui.mod_hint));
+});
+
+test("Thru is set per MPE dimension, whichever modulation it drives", function () {
+    var d = makeDevice().init();
+    d.js.thru(2, 1);                   // Slide Thru on
+    d.js.src(0, 2);                    // Gate <- Slide
+    d.bytes();
+    d.send(0xB1, 74, 90);
+    assert.deepStrictEqual(d.bytes(), [0xB1, 74, 90]);   // passes
+    d.js.src(3, 2);                    // Slide moves to Probability: still passes
+    d.bytes();
+    d.send(0xB1, 74, 91);
+    assert.deepStrictEqual(d.bytes(), [0xB1, 74, 91]);
+    d.js.thru(2, 0);                   // off: kept, and the synth's slide is reset at once
+    assert.deepStrictEqual(d.bytes().slice(3, 6), [0xB0, 74, 64]);
+    d.send(0xB1, 74, 92);
+    assert.deepStrictEqual(d.bytes(), []);
+});
+
+test("the gear swaps the modulation panel for the Settings view", function () {
+    var d = makeDevice().init();
+    assert.strictEqual(d.ui["set_thru_1.hidden"], 1);
+    assert.strictEqual(d.ui["prange.hidden"], 1);
+    d.js.gear(1);
+    assert.strictEqual(d.ui["set_thru_1.hidden"], 0);
+    assert.strictEqual(d.ui["prange.hidden"], 0);
+    assert.strictEqual(d.ui["src_0.hidden"], 1);
+    assert.strictEqual(d.ui["mod_title.hidden"], 1);
+    assert.strictEqual(d.ui["lbl_src.hidden"], 1);
+    assert.strictEqual(d.ui.sel_0, 0);              // no modulation highlighted
+    d.js.sel(1, 1);                    // a modulation's name brings its panel back
+    assert.strictEqual(d.ui.gear, 0);
+    assert.strictEqual(d.ui["set_thru_1.hidden"], 1);
+    assert.strictEqual(d.ui["src_1.hidden"], 0);
+    assert.strictEqual(d.ui["vplay.hidden"], 0);
+    d.js.gear(1);
+    d.js.gear(0);
+    assert.strictEqual(d.ui["src_1.hidden"], 0);
 });
 
 test("the built device has every object the JS names, and MPE on", function () {
@@ -521,9 +558,12 @@ test("the built device has every object the JS names, and MPE on", function () {
     var names = {};
     json.patcher.boxes.forEach(function (b) { if (b.box.varname) names[b.box.varname] = b.box; });
     var needed = ["mode", "octaves", "hold", "retrig", "rate", "swing", "prange", "rstep", "rtime",
-                  "vplay", "vplay_lbl", "rstep_lbl", "rstep_hint", "rtime_lbl", "mod_title", "mod_hint", "card_meter"];
+                  "vplay", "vplay_lbl", "rstep_lbl", "rstep_hint", "rtime_lbl", "mod_title", "mod_hint", "card_meter",
+                  "gear", "lbl_src", "lbl_min", "lbl_max", "lbl_read", "lbl_dz", "set_title",
+                  "set_thru_lbl", "set_thru_1", "set_thru_2", "set_thru_3", "set_thru_hint",
+                  "set_prange_lbl", "set_prange_hint"];
     for (var m = 0; m < 4; m++)
-        needed.push("knob_" + m, "src_" + m, "thru_" + m, "rel_" + m, "dz_" + m, "min_" + m, "max_" + m, "sel_" + m, "meter_" + m);
+        needed.push("knob_" + m, "src_" + m, "rel_" + m, "dz_" + m, "min_" + m, "max_" + m, "sel_" + m, "meter_" + m);
     needed.forEach(function (n) { assert.ok(names[n], "missing " + n); });
     var code = json.patcher.boxes.filter(function (b) { return b.box.text === "v8 @embed 1"; })[0];
     assert.strictEqual(code.box.textfile.text, SRC, "embedded JS is not up to date: rebuild");

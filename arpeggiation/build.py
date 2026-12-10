@@ -93,6 +93,12 @@ STYLE = {
     "numbox": dict(fontname=FONT, fontsize=9.0, appearance=0,
                    activebgcolor=SURF, textcolor=TEXT, activeslidercolor=ACCENT_BG,
                    bordercolor=NONE, focusbordercolor=ACCENT, tricolor=DIM, activetricolor=ACCENT),
+    # an icon button without a background: dim, accent while on (the Settings gear)
+    "icon": dict(fontname=FONT, fontsize=12.0, rounded=3.0,
+                 bgcolor=NONE, activebgcolor=NONE, bgoncolor=NONE, activebgoncolor=NONE,
+                 textcolor=DIM, activetextcolor=DIM, textoffcolor=DIM, activetextoncolor=ACCENT,
+                 bordercolor=NONE, focusbordercolor=NONE),
+    "slot_text": dict(textcolor=DIM, fontname=FONT, fontsize=9.5),
     "meter": dict(setstyle=1, orientation=0, ignoreclick=1, size=1, setminmax=[0.0, 1.0],
                   bgcolor=SURF, slidercolor=ACCENT, candicane2=ACCENT, drawpeaks=0),
 }
@@ -195,7 +201,15 @@ panel(card(0, 6, CARD_W, 156), CARD, rounded=6.0)
 panel([ARP_X + CELL_W + 6, 12, 1, 140], SURF)          # between the arp and the modulations
 
 # ---------------------------------------------------------------- sidebar
-label([10, 8, 100, 18], "ARPEGGIATION", style=None, textcolor=ACCENT, fontname=FONT_BOLD, fontsize=12.0)
+# 10 pt: "ARPEGGIATION" at 12 pt (about 92 px) would run into the gear
+label([10, 9, 80, 18], "ARPEGGIATION", style=None, textcolor=ACCENT, fontname=FONT_BOLD, fontsize=10.0)
+gear = ui("live.text", [90, 8, 18, 18], varname="gear", style="icon",
+          raw=dict(mode=1, text="\u2699", texton="\u2699",
+                   annotation="Settings: the device's global options (MPE Thru, Pitch range). "
+                              "Click again, or click a modulation's name, to go back."))
+gear.parameter("Settings")
+hide_param(gear)
+to_js(gear, "gear")
 
 label([10, 34, 94, 12], "MODE")
 mode = ui("live.menu", [10, 48, 94, 17], varname="mode", style="menu",
@@ -255,30 +269,22 @@ for m, md in enumerate(MODS):
 # ---------------------------------------------------------------- panel (selected modulation)
 label(card(10, 12, 90, 14), "GATE", varname="mod_title", style=None,
       textcolor=ACCENT, fontname=FONT_BOLD, fontsize=9.0)
-label(card(10, 30, 96, 12), "MPE SOURCE")
-label(card(124, 30, 48, 12), "MIN")
-label(card(180, 30, 48, 12), "MAX")
-label(card(10, 72, 96, 12), "READING")
-label(card(124, 72, 104, 12), "DEAD ZONE")
+label(card(10, 30, 96, 12), "MPE SOURCE", varname="lbl_src")
+label(card(124, 30, 48, 12), "MIN", varname="lbl_min")
+label(card(180, 30, 48, 12), "MAX", varname="lbl_max")
+label(card(10, 72, 96, 12), "READING", varname="lbl_read")
+label(card(124, 72, 104, 12), "DEAD ZONE", varname="lbl_dz")
 ui("multislider", card(10, 63, 96, 3), varname="card_meter", style="meter", hidden=1,
    raw=dict(annotation="MPE input of the last key played."))
 
 for m, md in enumerate(MODS):
     hidden = 0 if m == 0 else 1
-    s = ui("live.menu", card(10, 42, 64, 18), varname=f"src_{m}", style="menu", hidden=hidden,
+    s = ui("live.menu", card(10, 42, 96, 18), varname=f"src_{m}", style="menu", hidden=hidden,
            raw=dict(annotation=f"MPE dimension driving {md['name']}. Each one drives a single "
                                "modulation: choosing it here releases it elsewhere."))
     s.parameter(f"{md['name']} Source", options=SOURCES, initial=0)
     hide_param(s, 1)
     to_js(s, f"src {m}")
-
-    th = ui("live.text", card(78, 42, 28, 18), varname=f"thru_{m}", style="button", hidden=hidden,
-            raw=dict(mode=1, text="Thru", texton="Thru",
-                     annotation="Thru off: the MPE source drives this modulation only, the instrument "
-                                "doesn't get it (no detuning from Pitch, for example). On: it gets it too."))
-    th.parameter(f"{md['name']} Thru")
-    hide_param(th, 1)
-    to_js(th, f"thru {m}")
 
     rel = ui("live.text", card(10, 84, 96, 18), varname=f"rel_{m}", style="button", hidden=hidden,
              raw=dict(mode=1, text="Absolute", texton="Relative", activetextoncolor=BG,
@@ -331,8 +337,26 @@ to_js(rtime, "rtime")
 label(card(100, 12, 128, 14), "Knob: Min to Max", varname="mod_hint", style=None,
       textcolor=DIM, fontname=FONT, fontsize=9.0, textjustification=2)
 
-label(card(10, 145, 110, 12), "PITCH RANGE")
-prange = ui("live.numbox", card(180, 141, 48, 18), varname="prange", style="numbox",
+# ---------------------------------------------------------------- Settings view (gear)
+# Hidden until the gear opens it, in place of the modulation panel (arpeggiation.js).
+label(card(10, 12, 218, 14), "SETTINGS", varname="set_title", style=None, hidden=1,
+      textcolor=ACCENT, fontname=FONT_BOLD, fontsize=9.0)
+label(card(10, 30, 218, 12), "MPE THRU", varname="set_thru_lbl", hidden=1)
+for d, dim in enumerate(SOURCES[1:], start=1):
+    t = ui("live.text", card(10 + (d - 1) * 76, 42, 70, 18), varname=f"set_thru_{d}", style="button",
+           hidden=1, raw=dict(mode=1, text=dim, texton=dim, activetextcolor=TEXT,
+                              annotation=f"{dim} Thru. Off: when {dim} drives a modulation, the "
+                                         "instrument doesn't get it (no detuning from Pitch, for "
+                                         f"example). On: the instrument gets {dim} too."))
+    t.parameter(f"{dim} Thru")
+    hide_param(t, 1)
+    to_js(t, f"thru {d}")
+label(card(10, 62, 218, 26), "Off: an expression that drives a modulation stays in the device. "
+      "On: the instrument gets it too.", varname="set_thru_hint", style="slot_text", hidden=1)
+label(card(10, 96, 218, 12), "PITCH RANGE", varname="set_prange_lbl", hidden=1)
+label(card(10, 128, 218, 12), "Bend, in semitones, for full Pitch.", varname="set_prange_hint",
+      style="slot_text", hidden=1)
+prange = ui("live.numbox", card(10, 108, 48, 18), varname="prange", style="numbox", hidden=1,
             raw=dict(annotation="Pitch range: how far a note must bend (in semitones, either way) for "
                                 "the Pitch source to reach its maximum."))
 prange.parameter("Pitch Range", 1, 48, initial=12, unit="semitones", integer=True)

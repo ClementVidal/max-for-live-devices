@@ -27,7 +27,10 @@
 //   pre                   the [delay] after a beat: prepare the next step
 //   mode i / oct i / hold v / retrig v / rate i / swing v / prange v
 //   knob m v              modulation m's knob, v in 0..100
-//   src m i / min m v / max m v / thru m v / rel m v / dz m v (dead zone, %)
+//   src m i / min m v / max m v / rel m v / dz m v (dead zone, %)
+//   thru d v             Settings: MPE dimension d (1 pitch, 2 slide, 3 pressure) goes on
+//                         to the instrument even when it drives a modulation
+//   gear v               the Settings view is open (1) or closed (0)
 //   rstep v / rtime i / vplay v
 //   sel m v               modulation m's name clicked: show it in the panel
 //
@@ -77,11 +80,12 @@ var THEME = {
 
 var settings = {
     mode: 0, octaves: 1, hold: false, retrig: false, rate: 5, swing: 0, pitchRange: 12,
-    ratchetStep: 0, ratchetTime: 0, velPlayed: true
+    ratchetStep: 0, ratchetTime: 0, velPlayed: true,
+    thru: [false, false, false, false]   // by MPE dimension (1 pitch, 2 slide, 3 pressure)
 };
 var mods = [];
 for (var i = 0; i < MODS.length; i++)
-    mods.push({ knob: MODS[i].knob / 100, src: 0, lo: MODS[i].lo, hi: MODS[i].hi, thru: false,
+    mods.push({ knob: MODS[i].knob / 100, src: 0, lo: MODS[i].lo, hi: MODS[i].hi,
                 rel: true, dz: 0.05 });
 var selected = 0;
 
@@ -193,10 +197,11 @@ function send(a, b, c) {
 }
 
 // Is this MPE dimension (1 pitch, 2 slide, 3 pressure) kept from the instrument? Yes when it
-// drives a modulation whose Thru is off.
+// drives a modulation and its Thru (a device setting, one per dimension) is off.
 function blocked(dim) {
+    if (settings.thru[dim]) return false;
     for (var m = 0; m < mods.length; m++)
-        if (mods[m].src === dim && !mods[m].thru) return true;
+        if (mods[m].src === dim) return true;
     return false;
 }
 
@@ -497,7 +502,13 @@ function uiText(name, text, color) {
 }
 
 // Controls of the panel that belong to one modulation (varname prefix + index)
-var PER_MOD = ["src_", "thru_", "rel_", "dz_", "min_", "max_"];
+var PER_MOD = ["src_", "rel_", "dz_", "min_", "max_"];
+// The rest of the modulation panel, hidden while the Settings view is open
+var PANEL = ["mod_title", "mod_hint", "lbl_src", "lbl_min", "lbl_max", "lbl_read", "lbl_dz"];
+// The Settings view (gear), in place of the modulation panel
+var SETTINGS_VIEW = ["set_title", "set_thru_lbl", "set_thru_1", "set_thru_2", "set_thru_3",
+                     "set_thru_hint", "set_prange_lbl", "prange", "set_prange_hint"];
+var settingsOpen = false;
 var EXTRAS = {                     // controls only shown for one modulation
     1: ["vplay", "vplay_lbl"],
     2: ["rstep", "rstep_lbl", "rstep_hint", "rtime", "rtime_lbl"]
@@ -510,22 +521,23 @@ function hintFor(m) {
 }
 
 function refreshPanel() {
+    var panel = !settingsOpen;
     for (var m = 0; m < MODS.length; m++) {
-        var show = m === selected;
+        var show = panel && m === selected;
         for (var k = 0; k < PER_MOD.length; k++) uiShow(PER_MOD[k] + m, show);
         uiSet("sel_" + m, show ? 1 : 0);
         uiShow("meter_" + m, mods[m].src > 0);
-        var th = ui("thru_" + m);
-        if (th) th.setattr("active", mods[m].src > 0 ? 1 : 0);   // Thru does nothing without a source
         var rl = ui("rel_" + m), dzb = ui("dz_" + m);
         if (rl) rl.setattr("active", mods[m].src === 1 || mods[m].src === 2 ? 1 : 0);
         if (dzb) dzb.setattr("active", mods[m].src > 0 ? 1 : 0);
     }
     for (var e in EXTRAS)
-        for (var j = 0; j < EXTRAS[e].length; j++) uiShow(EXTRAS[e][j], Number(e) === selected);
+        for (var j = 0; j < EXTRAS[e].length; j++) uiShow(EXTRAS[e][j], panel && Number(e) === selected);
+    for (var p = 0; p < PANEL.length; p++) uiShow(PANEL[p], panel);
+    for (var q = 0; q < SETTINGS_VIEW.length; q++) uiShow(SETTINGS_VIEW[q], !panel);
     uiText("mod_title", MODS[selected].title);
     uiText("mod_hint", hintFor(selected));
-    uiShow("card_meter", mods[selected].src > 0);
+    uiShow("card_meter", panel && mods[selected].src > 0);
     meterDirty = true;
 }
 
@@ -583,12 +595,13 @@ function readSettings() {
     settings.ratchetStep = val("rstep", settings.ratchetStep);
     settings.ratchetTime = val("rtime", settings.ratchetTime);
     settings.velPlayed = !!val("vplay", settings.velPlayed ? 1 : 0);
+    for (var d = 1; d <= 3; d++) settings.thru[d] = !!val("set_thru_" + d, settings.thru[d] ? 1 : 0);
+    settingsOpen = !!val("gear", 0);
     for (var m = 0; m < MODS.length; m++) {
         mods[m].knob = val("knob_" + m, mods[m].knob * 100) / 100;
         mods[m].src = val("src_" + m, mods[m].src);
         mods[m].lo = val("min_" + m, mods[m].lo);
         mods[m].hi = val("max_" + m, mods[m].hi);
-        mods[m].thru = !!val("thru_" + m, mods[m].thru ? 1 : 0);
         mods[m].rel = !!val("rel_" + m, mods[m].rel ? 1 : 0);
         mods[m].dz = val("dz_" + m, mods[m].dz * 100) / 100;
     }
@@ -657,16 +670,26 @@ function src(m, i) {
 function rel(m, v) { if (mods[m]) { mods[m].rel = !!v; meterDirty = true; } }
 function dz(m, v) { if (mods[m]) { mods[m].dz = clamp(Number(v), 0, 50) / 100; meterDirty = true; } }
 
-function thru(m, v) {
-    if (!mods[m]) return;
-    mods[m].thru = !!v;
+// Settings: does this MPE dimension go on to the instrument when it drives a modulation?
+function thru(d, v) {
+    d = d | 0;
+    if (d < 1 || d > 3) return;
+    settings.thru[d] = !!v;
     applyThru();
+}
+
+function gear(v) {
+    settingsOpen = !!v;
     refreshPanel();
 }
 
 function sel(m, v) {
     if (!mods[m]) return;
     if (v || m === selected) selected = m;   // one is always selected
+    if (settingsOpen) {            // a modulation's name brings its panel back
+        settingsOpen = false;
+        uiSet("gear", 0);
+    }
     refreshPanel();
 }
 
@@ -674,7 +697,8 @@ function sel(m, v) {
 function _state() {
     return {
         notes: notes, sounding: sounding, settings: settings, mods: mods, chans: chans,
-        playing: playing, tempo: tempo, selected: selected, freeRunning: freeRunning,
+        playing: playing, tempo: tempo, selected: selected, settingsOpen: settingsOpen,
+        freeRunning: freeRunning,
         syncRunning: syncRunning
     };
 }

@@ -45,10 +45,6 @@ dans Live), automatisable et mappable en MIDI.
 Cliquer le nom d'une modulation l'affiche dans le **panneau de droite** :
 - **MPE Source** : None, Pitch, Slide ou Pressure. Chaque expression ne pilote qu'une
   modulation : la choisir ici la retire de celle qui l'avait.
-- **Thru** (à côté de la source) : désactivé par défaut, l'expression qui pilote la
-  modulation **n'est pas envoyée à l'instrument**. Par exemple, Pitch pilote le Ratchet sans
-  désaccorder les notes : l'instrument reçoit un bend neutre. Activé, l'instrument la reçoit
-  aussi. Grisé tant qu'aucune source n'est choisie.
 - **Reading — Relative / Absolute** (Relative par défaut) : en Relative, Pitch et Slide se
   comptent **depuis la valeur qu'avait la note à son début**. Une note démarre donc sans
   modulation, où que le doigt se pose ; c'est en bougeant qu'on module.
@@ -69,11 +65,21 @@ Cliquer le nom d'une modulation l'affiche dans le **panneau de droite** :
     **Time** : écart entre les répétitions. Fit les répartit sur le pas ; avec une durée
     fixe, celles qui dépassent la fin du pas sont coupées.
   - **Probability** : chance, en %, que le pas joue.
+### Settings (l'engrenage ⚙ à droite du titre)
+
+L'engrenage remplace le panneau de droite par les réglages globaux du device. Cliquer à
+nouveau l'engrenage, ou le nom d'une modulation, ramène le panneau.
+
+- **MPE Thru — Pitch / Slide / Pressure** : un réglage par expression, pour tout le device.
+  Désactivé (par défaut), une expression qui pilote une modulation **n'est pas envoyée à
+  l'instrument**. Par exemple, Pitch pilote le Ratchet sans désaccorder les notes :
+  l'instrument reçoit un bend neutre. Activé, l'instrument la reçoit aussi. Une expression
+  qui ne pilote rien passe toujours.
 - **Pitch Range** : combien de demi-tons de bend (vers le haut ou le bas) donnent
   l'expression Pitch maximale. Le bend MPE est supposé à ±48 demi-tons (standard MPE).
 
 Le reste du MIDI (CC, pitch bend, pressure…) traverse le device. Les expressions qui ne
-pilotent rien (ou dont Thru est activé) continuent d'arriver à l'instrument, sur le canal de
+pilotent rien (ou dont le Thru est activé dans les Settings) continuent d'arriver à l'instrument, sur le canal de
 chaque touche.
 
 ## Timing

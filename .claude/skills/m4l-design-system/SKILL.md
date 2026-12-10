@@ -54,7 +54,8 @@ Text on an `ACCENT` background is `BG` (dark on orange), never white.
 ## Typography
 
 - Font: `Ableton Sans Medium`; bold: `Ableton Sans Bold`. Nothing else.
-- Sizes (pt): device title **12 bold** `ACCENT`, all caps; section label **8 bold** `DIM`, all
+- Sizes (pt): device title **12 bold** `ACCENT`, all caps (10 when it must fit left of the
+  gear: `ARPEGGIATION`); section label **8 bold** `DIM`, all
   caps (`KNOBS`, `PRESETS`, `TARGET`, `MIN`, `MAX`); card title **9 bold** `ACCENT`, caps
   (`KNOB 1`); controls and names **9**; list text (target names) **9.5**; text field **10**;
   remove `×` **10 bold**.
@@ -85,6 +86,13 @@ All numbers are presentation pixels. Live's device height is fixed: keep everyth
   selected item's controls. Give each item its own controls (real Live parameters), placed at
   the same rect, all but the selected one saved `hidden 1`, and show/hide them from JS. Card
   title = the item's name in caps; a one-line `DIM` hint explains the current behaviour.
+- **Settings view**: a gear (component "Icon button") right of the device title opens the
+  device's global settings in place of the card's content (same card, same width): the item
+  panel's controls are hidden from JS and the settings shown. The gear again, or selecting an
+  item, brings the item panel back (and turns the gear off). Inside: card title `SETTINGS`,
+  then each setting as a section label, its control(s) 12 px under it and a `slot_text` hint
+  right under them (2 px), 12 px before the next label. A setting that belongs to the device,
+  not to one item (Arpeggiation's MPE Thru, Pitch range), goes here, never in the item panel.
 - **Device width** = last element's right edge + 6. Set `devicewidth` in the patcher for the
   default state, and when content changes size, move objects with
   `setboxattr("presentation_rect", …)` from JS and send `setwidth W` to `live.thisdevice`
@@ -129,6 +137,16 @@ toggle it off.
 
 **Remove (`live.text` mode 0, `×`)**: transparent, 14 × 14, rounded 7, `FAINT` when inactive,
 `DIM` when active, `ARMED` while pressed. Set `active 0` when there is nothing to remove.
+
+**Icon button (`live.text` mode 1, e.g. the Settings gear `⚙`)**: a glyph, no background
+(`bgcolor`/`bgoncolor` `NONE`), 12 pt, `DIM`, `ACCENT` while on; no border, no focus border;
+18 × 18, at y 8 right of the device title (Arpeggiation: title 80 px at 10 pt, gear at x 90).
+Not a Live parameter users see (`parameter_invisible 2`). Check the glyph in Live: Ableton
+Sans may lack it (then Max falls back on another font).
+
+**Setting toggle (`live.text` mode 1, in the Settings view)**: the Button / toggle style
+with `activetextcolor TEXT`. Toggles of one setting sit side by side, 6 px apart, and share
+one hint (Arpeggiation MPE Thru: Pitch, Slide, Pressure, 70 × 18 each).
 
 **Tab (`live.tab`)**: `SURF` cells, selected cell `ACCENT` with `BG` text (`textoncolor`),
 other cells `TEXT`; rounded 3.
@@ -204,3 +222,8 @@ This is the single source of truth for how devices look. When you build or chang
 - 2026-12-10, **Arpeggiation**: a two-state toggle can name both states (`text` off,
   `texton` on: "Absolute" / "Relative"); a short `DIM` hint can sit right-aligned in the card
   title row (`textjustification 2`) when the card has no room for a hint line.
+- 2026-12-10, **Arpeggiation**: Thru moved from each modulation to a Settings view (gear right
+  of the title, components "Icon button", "Setting toggle"), one toggle per MPE dimension:
+  per modulation, two modulations on one dimension could disagree. Pitch range moved there
+  too. The per-modulation Thru toggle is gone (the source menu is full width again). Not yet
+  checked in Live.
