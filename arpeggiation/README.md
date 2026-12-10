@@ -46,16 +46,6 @@ dans Live), automatisable et mappable en MIDI.
 Cliquer le nom d'une modulation l'affiche dans le **panneau de droite** :
 - **MPE Source** : None, Pitch, Slide ou Pressure. Chaque expression ne pilote qu'une
   modulation : la choisir ici la retire de celle qui l'avait.
-- **Reading — Relative / Absolute** (Relative par défaut) : en Relative, Pitch et Slide se
-  comptent **depuis la valeur qu'avait la note à son début**. Une note démarre donc sans
-  modulation, où que le doigt se pose ; c'est en bougeant qu'on module.
-  - Pitch : l'écart au bend de départ, dans un sens ou l'autre (maximum à Pitch Range).
-  - Slide : l'écart au slide de départ, dans un sens ou l'autre (maximum à 64 d'écart).
-  - En Absolute : Pitch = écart à la hauteur de la touche, Slide = valeur brute / 127.
-  - Pressure est toujours absolue (le bouton est grisé).
-- **Dead Zone** (5 % par défaut, jusqu'à 50 %) : le début de la course de l'expression ne
-  fait rien (doigt posé, petit tremblement), puis le reste couvre toute la plage. Par
-  exemple, à 20 %, une pression de 60 % donne la moitié de la modulation.
 - **Min / Max** : plage de la modulation. Min > Max inverse le sens.
   - **Gate** : durée de la note en % du pas (au-delà de 100 %, les notes se chevauchent).
   - **Velocity** : 0 à 127. **× Played** (activé par défaut) multiplie par la vélocité jouée :
@@ -66,6 +56,7 @@ Cliquer le nom d'une modulation l'affiche dans le **panneau de droite** :
     **Time** : écart entre les répétitions. Fit les répartit sur le pas ; avec une durée
     fixe, celles qui dépassent la fin du pas sont coupées.
   - **Probability** : chance, en %, que le pas joue.
+
 ### Settings (l'engrenage ⚙ à droite du titre)
 
 L'engrenage remplace le panneau de droite par les réglages globaux du device, et ouvre à
@@ -78,6 +69,16 @@ ramène le panneau.
   l'instrument**. Par exemple, Pitch pilote le Ratchet sans désaccorder les notes :
   l'instrument reçoit un bend neutre. Activé, l'instrument la reçoit aussi. Une expression
   qui ne pilote rien passe toujours.
+- **Reading — Relative / Absolute** (Relative par défaut), pour toutes les modulations : en
+  Relative, Pitch et Slide se comptent **depuis la valeur qu'avait la note à son début**. Une note démarre donc sans
+  modulation, où que le doigt se pose ; c'est en bougeant qu'on module.
+  - Pitch : l'écart au bend de départ, dans un sens ou l'autre (maximum à Pitch Range).
+  - Slide : l'écart au slide de départ, dans un sens ou l'autre (maximum à 64 d'écart).
+  - En Absolute : Pitch = écart à la hauteur de la touche, Slide = valeur brute / 127.
+  - Pressure est toujours absolue.
+- **Dead Zone** (5 % par défaut, jusqu'à 50 %), pour toutes les modulations : le début de la
+  course de l'expression ne fait rien (doigt posé, petit tremblement), puis le reste couvre toute la plage. Par
+  exemple, à 20 %, une pression de 60 % donne la moitié de la modulation.
 - **Pitch Range** : combien de demi-tons de bend (vers le haut ou le bas) donnent
   l'expression Pitch maximale. Le bend MPE est supposé à ±48 demi-tons (standard MPE).
 

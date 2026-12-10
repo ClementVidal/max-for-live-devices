@@ -293,8 +293,6 @@ label(card(10, 12, 90, 14), "GATE", varname="mod_title", style=None,
 label(card(10, 30, 96, 12), "MPE SOURCE", varname="lbl_src")
 label(card(124, 30, 48, 12), "MIN", varname="lbl_min")
 label(card(180, 30, 48, 12), "MAX", varname="lbl_max")
-label(card(10, 72, 96, 12), "READING", varname="lbl_read")
-label(card(124, 72, 104, 12), "DEAD ZONE", varname="lbl_dz")
 ui("multislider", card(10, 63, 96, 3), varname="card_meter", style="meter", hidden=1,
    raw=dict(annotation="MPE input of the last key played."))
 
@@ -307,22 +305,6 @@ for m, md in enumerate(MODS):
     hide_param(s, 1)
     to_js(s, f"src {m}")
 
-    rel = ui("live.text", card(10, 84, 96, 18), varname=f"rel_{m}", style="button", hidden=hidden,
-             raw=dict(mode=1, text="Absolute", texton="Relative", activetextoncolor=BG,
-                      annotation="Relative: Pitch and Slide count from where the note started, so a "
-                                 "note starts unmodulated wherever the finger lands. Absolute: their "
-                                 "raw value. Pressure is always absolute."))
-    rel.parameter(f"{md['name']} Relative", initial=1)
-    hide_param(rel, 1)
-    to_js(rel, f"rel {m}")
-
-    dz = ui("live.numbox", card(124, 84, 48, 18), varname=f"dz_{m}", style="numbox", hidden=hidden,
-            raw=dict(annotation="Dead zone: the first part of the expression does nothing (a resting "
-                                "finger, a slight wobble), then the rest covers the full range."))
-    dz.parameter(f"{md['name']} Dead Zone", 0, 50, initial=5, unit="percent")
-    hide_param(dz, 1)
-    to_js(dz, f"dz {m}")
-
     for key, x, dflt, word in (("min", 124, md["dlo"], "Min"), ("max", 180, md["dhi"], "Max")):
         nb = ui("live.numbox", card(x, 42, 48, 18), varname=f"{key}_{m}", style="numbox", hidden=hidden,
                 raw=dict(annotation=f"{md['name']} {word}: the value at knob {'0' if key == 'min' else '100'} %"
@@ -333,8 +315,8 @@ for m, md in enumerate(MODS):
         to_js(nb, f"{'lo' if key == 'min' else 'hi'} {m}")
 
 # Velocity: scale by the played velocity
-label(card(10, 108, 110, 12), "PLAYED VELOCITY", varname="vplay_lbl", hidden=1)
-vplay = ui("live.text", card(10, 120, 96, 18), varname="vplay", style="button", hidden=1,
+label(card(10, 72, 110, 12), "PLAYED VELOCITY", varname="vplay_lbl", hidden=1)
+vplay = ui("live.text", card(10, 84, 96, 18), varname="vplay", style="button", hidden=1,
            raw=dict(mode=1, text="× Played", texton="× Played",
                     annotation="× Played: the velocity is scaled by the one you played (Min 0, Max 127, "
                                "knob 100 % = as played). Off: the velocity is exactly Min to Max."))
@@ -342,15 +324,15 @@ vplay.parameter("Velocity × Played", initial=1)
 to_js(vplay, "vplay")
 
 # Ratchet: pitch step and time between repeats
-label(card(10, 108, 96, 12), "PITCH STEP", varname="rstep_lbl", hidden=1)
-rstep = ui("live.numbox", card(10, 120, 48, 18), varname="rstep", style="numbox", hidden=1,
+label(card(10, 72, 96, 12), "PITCH STEP", varname="rstep_lbl", hidden=1)
+rstep = ui("live.numbox", card(10, 84, 48, 18), varname="rstep", style="numbox", hidden=1,
            raw=dict(annotation="Pitch step: each repeat is transposed by this many semitones from the last."))
 rstep.parameter("Ratchet Pitch", -24, 24, initial=0, unit="semitones", integer=True)
 to_js(rstep, "rstep")
-label(card(62, 123, 56, 14), "per repeat", varname="rstep_hint", style=None, hidden=1,
+label(card(62, 87, 56, 14), "per repeat", varname="rstep_hint", style=None, hidden=1,
       textcolor=DIM, fontname=FONT, fontsize=9.0)
-label(card(124, 108, 104, 12), "TIME", varname="rtime_lbl", hidden=1)
-rtime = ui("live.menu", card(124, 120, 104, 18), varname="rtime", style="menu", hidden=1,
+label(card(124, 72, 104, 12), "TIME", varname="rtime_lbl", hidden=1)
+rtime = ui("live.menu", card(124, 84, 104, 18), varname="rtime", style="menu", hidden=1,
            raw=dict(annotation="Time between repeats. Fit spreads them evenly over the step; repeats "
                                "that don't fit in the step are cut."))
 rtime.parameter("Ratchet Time", options=RATCHET_TIMES, initial=0)
@@ -373,11 +355,30 @@ for d, dim in enumerate(SOURCES[1:], start=1):
     t.parameter(f"{dim} Thru")
     hide_param(t, 1)
     to_js(t, f"thru {d}")
-label(card(10, 62, 218, 26), "Off: an expression that drives a modulation stays in the device. "
-      "On: the instrument gets it too.", varname="set_thru_hint", style="slot_text", hidden=1)
-label(card(10, 96, 218, 12), "PITCH RANGE", varname="set_prange_lbl", hidden=1)
-label(card(10, 128, 218, 12), "Bend, in semitones, for full Pitch.", varname="set_prange_hint",
-      style="slot_text", hidden=1)
+label(card(10, 62, 218, 12), "Off: the instrument doesn't get a source in use.",
+      varname="set_thru_hint", style="slot_text", hidden=1)
+# MPE reading, for every modulation: Reading, Dead Zone, Pitch Range side by side, one hint
+label(card(10, 86, 96, 12), "READING", varname="set_rel_lbl", hidden=1)
+label(card(112, 86, 56, 12), "DEAD ZONE", varname="set_dz_lbl", hidden=1)
+label(card(172, 86, 60, 12), "PITCH RANGE", varname="set_prange_lbl", hidden=1)
+rel = ui("live.text", card(10, 98, 96, 18), varname="rel", style="button", hidden=1,
+         raw=dict(mode=1, text="Absolute", texton="Relative", activetextoncolor=BG,
+                  annotation="Relative: Pitch and Slide count from where the note started, so a "
+                             "note starts unmodulated wherever the finger lands. Absolute: their "
+                             "raw value. Pressure is always absolute. For every modulation."))
+rel.parameter("Relative", initial=1)
+hide_param(rel, 1)
+to_js(rel, "rel")
+dz = ui("live.numbox", card(112, 98, 48, 18), varname="dz", style="numbox", hidden=1,
+        raw=dict(annotation="Dead zone: the first part of each expression does nothing (a resting "
+                            "finger, a slight wobble), then the rest covers the full range. For "
+                            "every modulation."))
+dz.parameter("Dead Zone", 0, 50, initial=5, unit="percent")
+hide_param(dz, 1)
+to_js(dz, "dz")
+label(card(10, 118, 218, 38), "Relative: Pitch and Slide count from where the note began. "
+      "Dead zone: the start of an expression does nothing. Pitch range: the bend for full Pitch.",
+      varname="set_prange_hint", style="slot_text", hidden=1)
 label([HELP_X + 10, 12, HELP_W - 20, 14], "ARPEGGIATION: HOW IT WORKS", varname="help_title",
       style=None, hidden=1, textcolor=ACCENT, fontname=FONT_BOLD, fontsize=9.0)
 for i, (key, text) in enumerate(HELP):
@@ -386,7 +387,7 @@ for i, (key, text) in enumerate(HELP):
     label([HELP_X + 108, y, 216, 12], text, varname=f"help_text_{i}", style="slot_text", hidden=1)
 label([HELP_X + 10, 148, HELP_W - 20, 12], f"Arpeggiation {VERSION}, by MAIIRE", varname="help_version",
       style="slot_text", hidden=1)
-prange = ui("live.numbox", card(10, 108, 48, 18), varname="prange", style="numbox", hidden=1,
+prange = ui("live.numbox", card(172, 98, 48, 18), varname="prange", style="numbox", hidden=1,
             raw=dict(annotation="Pitch range: how far a note must bend (in semitones, either way) for "
                                 "the Pitch source to reach its maximum."))
 prange.parameter("Pitch Range", 1, 48, initial=12, unit="semitones", integer=True)

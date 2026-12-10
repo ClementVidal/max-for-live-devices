@@ -27,7 +27,8 @@
 //   pre                   the [delay] after a beat: prepare the next step
 //   mode i / oct i / hold v / retrig v / rate i / swing v / prange v
 //   knob m v              modulation m's knob, v in 0..100
-//   src m i / lo m v / hi m v (Min, Max) / rel m v / dz m v (dead zone, %)
+//   src m i / lo m v / hi m v (Min, Max)
+//   rel v / dz v          Settings, for every modulation: relative reading, dead zone (%)
 //   thru d v             Settings: MPE dimension d (1 pitch, 2 slide, 3 pressure) goes on
 //                         to the instrument even when it drives a modulation
 //   gear v               the Settings view is open (1) or closed (0)
@@ -82,12 +83,12 @@ var THEME = {
 var settings = {
     mode: 0, octaves: 1, hold: false, retrig: false, rate: 5, swing: 0, pitchRange: 12,
     ratchetStep: 0, ratchetTime: 0, velPlayed: true,
-    thru: [false, false, false, false]   // by MPE dimension (1 pitch, 2 slide, 3 pressure)
+    thru: [false, false, false, false],  // by MPE dimension (1 pitch, 2 slide, 3 pressure)
+    rel: true, dz: 0.05                  // MPE reading, for every modulation
 };
 var mods = [];
 for (var i = 0; i < MODS.length; i++)
-    mods.push({ knob: MODS[i].knob / 100, src: 0, lo: MODS[i].lo, hi: MODS[i].hi,
-                rel: true, dz: 0.05 });
+    mods.push({ knob: MODS[i].knob / 100, src: 0, lo: MODS[i].lo, hi: MODS[i].hi });
 var selected = 0;
 
 // ---------------------------------------------------------------- MIDI state
@@ -167,7 +168,7 @@ function expressionOf(note) {
 function mpeValue(note, m) {
     var md = mods[m], src = md.src;
     if (!src) return 1;
-    var e = expressionOf(note), base = md.rel && note.base ? note.base : null;
+    var e = expressionOf(note), base = settings.rel && note.base ? note.base : null;
     var x;
     if (src === 1) {
         var semis = Math.abs(e.bend - (base ? base.bend : 8192)) / 8192 * MPE_BEND_RANGE;
@@ -178,7 +179,7 @@ function mpeValue(note, m) {
         x = e.press / 127;
     }
     x = clamp(x, 0, 1);
-    var dz = clamp(md.dz, 0, 0.99);
+    var dz = clamp(settings.dz, 0, 0.99);
     return x <= dz ? 0 : (x - dz) / (1 - dz);
 }
 
@@ -503,12 +504,13 @@ function uiText(name, text, color) {
 }
 
 // Controls of the panel that belong to one modulation (varname prefix + index)
-var PER_MOD = ["src_", "rel_", "dz_", "min_", "max_"];
+var PER_MOD = ["src_", "min_", "max_"];
 // The rest of the modulation panel, hidden while the Settings view is open
-var PANEL = ["mod_title", "mod_hint", "lbl_src", "lbl_min", "lbl_max", "lbl_read", "lbl_dz"];
+var PANEL = ["mod_title", "mod_hint", "lbl_src", "lbl_min", "lbl_max"];
 // The Settings view (gear), in place of the modulation panel
 var SETTINGS_VIEW = ["set_title", "set_thru_lbl", "set_thru_1", "set_thru_2", "set_thru_3",
-                     "set_thru_hint", "set_prange_lbl", "prange", "set_prange_hint",
+                     "set_thru_hint", "set_rel_lbl", "rel", "set_dz_lbl", "dz",
+                     "set_prange_lbl", "prange", "set_prange_hint",
                      "help_card", "help_title", "help_version"];
 var HELP_ROWS = 9;                 // help_key_i / help_text_i, = len(HELP) in build.py
 for (var hr = 0; hr < HELP_ROWS; hr++) SETTINGS_VIEW.push("help_key_" + hr, "help_text_" + hr);
@@ -532,9 +534,6 @@ function refreshPanel() {
         for (var k = 0; k < PER_MOD.length; k++) uiShow(PER_MOD[k] + m, show);
         uiSet("sel_" + m, show ? 1 : 0);
         uiShow("meter_" + m, mods[m].src > 0);
-        var rl = ui("rel_" + m), dzb = ui("dz_" + m);
-        if (rl) rl.setattr("active", mods[m].src === 1 || mods[m].src === 2 ? 1 : 0);
-        if (dzb) dzb.setattr("active", mods[m].src > 0 ? 1 : 0);
     }
     for (var e in EXTRAS)
         for (var j = 0; j < EXTRAS[e].length; j++) uiShow(EXTRAS[e][j], panel && Number(e) === selected);
@@ -601,6 +600,8 @@ function readSettings() {
     settings.ratchetStep = val("rstep", settings.ratchetStep);
     settings.ratchetTime = val("rtime", settings.ratchetTime);
     settings.velPlayed = !!val("vplay", settings.velPlayed ? 1 : 0);
+    settings.rel = !!val("rel", settings.rel ? 1 : 0);
+    settings.dz = val("dz", settings.dz * 100) / 100;
     for (var d = 1; d <= 3; d++) settings.thru[d] = !!val("set_thru_" + d, settings.thru[d] ? 1 : 0);
     settingsOpen = !!val("gear", 0);
     for (var m = 0; m < MODS.length; m++) {
@@ -608,8 +609,6 @@ function readSettings() {
         mods[m].src = val("src_" + m, mods[m].src);
         mods[m].lo = val("min_" + m, mods[m].lo);
         mods[m].hi = val("max_" + m, mods[m].hi);
-        mods[m].rel = !!val("rel_" + m, mods[m].rel ? 1 : 0);
-        mods[m].dz = val("dz_" + m, mods[m].dz * 100) / 100;
     }
 }
 
@@ -675,8 +674,9 @@ function src(m, i) {
     refreshPanel();
 }
 
-function rel(m, v) { if (mods[m]) { mods[m].rel = !!v; meterDirty = true; } }
-function dz(m, v) { if (mods[m]) { mods[m].dz = clamp(Number(v), 0, 50) / 100; meterDirty = true; } }
+// Settings, for every modulation: Pitch and Slide relative to the note's start; dead zone.
+function rel(v) { settings.rel = !!v; meterDirty = true; }
+function dz(v) { settings.dz = clamp(Number(v), 0, 50) / 100; meterDirty = true; }
 
 // Settings: does this MPE dimension go on to the instrument when it drives a modulation?
 function thru(d, v) {

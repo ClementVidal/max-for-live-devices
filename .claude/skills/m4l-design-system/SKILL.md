@@ -410,3 +410,7 @@ This is the single source of truth for how devices look. When you build or chang
 - 2026-12-10, **Arpeggiation**: help card right of the Settings card (the device widens from
   564 to 900 while the Settings are open), version 1.0 and device description. Not yet
   checked in Live.
+- 2026-12-10, **Arpeggiation**: Reading and Dead Zone moved from each modulation to the Settings
+  view, one for every modulation (the user's choice). Three small settings sit side by side
+  (Reading 96, Dead Zone 48, Pitch Range 48 wide) under their labels and share one hint of up
+  to 3 lines. The ratchet extras moved up to y 72 / 84 in the item panel. Not yet checked in Live.

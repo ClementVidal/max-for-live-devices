@@ -259,7 +259,7 @@ test("pitch: bend away from the note in either direction, full at Pitch Range", 
     var d = makeDevice().init();
     d.js.vplay(0);
     d.js.src(1, 1);
-    d.js.dz(1, 0);
+    d.js.dz(0);
     d.js.lo(1, 0); d.js.hi(1, 120);
     d.noteOn(2, 60);
     var down6 = 8192 - Math.round(6 / 48 * 8192);   // 6 semitones down, half of the 12 range
@@ -272,7 +272,7 @@ test("relative: Slide counts from where the note started; absolute: its raw valu
     var d = makeDevice().init();
     d.js.vplay(0);
     d.js.src(1, 2);                    // Velocity <- Slide, relative by default
-    d.js.dz(1, 0);
+    d.js.dz(0);
     d.js.lo(1, 0); d.js.hi(1, 127);
     d.send(0xB1, 74, 64);              // the finger lands mid-key (sent before the note on)
     d.noteOn(2, 60);
@@ -281,7 +281,7 @@ test("relative: Slide counts from where the note started; absolute: its raw valu
     d.send(0xB1, 74, 32);              // 32 down: half of the 64 that gives the maximum
     steps(d, 2);                       // (the next step was already prepared)
     assert.strictEqual(noteOns(d.midi)[2].vel, 64);           // 63.5
-    d.js.rel(1, 0);                    // absolute: 32 / 127
+    d.js.rel(0);                    // absolute: 32 / 127
     steps(d, 2);
     assert.strictEqual(noteOns(d.midi)[4].vel, 32);
 });
@@ -289,14 +289,14 @@ test("relative: Slide counts from where the note started; absolute: its raw valu
 test("relative Pitch counts from the bend the note started with", function () {
     var d = makeDevice().init();
     d.js.vplay(0);
-    d.js.src(1, 1); d.js.dz(1, 0);
+    d.js.src(1, 1); d.js.dz(0);
     d.js.lo(1, 0); d.js.hi(1, 120);
     var up3 = 8192 + Math.round(3 / 48 * 8192);
     d.send(0xE1, up3 & 127, up3 >> 7); // the note starts bent 3 semitones up
     d.noteOn(2, 60);
     steps(d, 1);
     assert.strictEqual(noteOns(d.midi)[0].vel, 1);
-    d.js.rel(1, 0);                    // absolute: 3 of 12 semitones
+    d.js.rel(0);                    // absolute: 3 of 12 semitones
     steps(d, 2);
     assert.strictEqual(noteOns(d.midi)[2].vel, 30);
 });
@@ -305,7 +305,7 @@ test("dead zone: the first part of the travel does nothing, the rest covers the 
     var d = makeDevice().init();
     d.js.vplay(0);
     d.js.src(1, 3);                    // Velocity <- Pressure
-    d.js.dz(1, 20);
+    d.js.dz(20);
     d.js.lo(1, 0); d.js.hi(1, 100);
     d.noteOn(2, 60);
     d.send(0xD1, 25);                  // ~20 %: inside the dead zone
@@ -503,14 +503,25 @@ test("the panel shows the selected modulation", function () {
     assert.strictEqual(d.ui["vplay.hidden"], 1);
     d.js.sel(2, 0);                    // clicking the selected one keeps it selected
     assert.strictEqual(d.ui.sel_2, 1);
-    assert.strictEqual(d.ui["dz_2.active"], 0);
     d.js.src(2, 1);
     assert.strictEqual(d.ui["meter_2.hidden"], 0);
-    assert.strictEqual(d.ui["rel_2.active"], 1);
-    d.js.src(2, 3);                    // Pressure: always absolute
-    assert.strictEqual(d.ui["rel_2.active"], 0);
-    assert.strictEqual(d.ui["dz_2.active"], 1);
+    d.js.src(2, 3);
     assert.ok(/Pressure/.test(d.ui.mod_hint));
+});
+
+test("Reading and Dead Zone apply to every modulation", function () {
+    var d = makeDevice().init();
+    d.js.src(0, 3); d.js.src(2, 2);    // Gate <- Pressure, Ratchet <- Slide
+    d.js.dz(20);
+    d.send(0xD1, 51);                  // pressure 51 / 127 = 0.4 -> (0.4 - 0.2) / 0.8 = 0.25
+    d.send(0xB1, 74, 20);
+    d.noteOn(2, 60);
+    var note = d.js._state().notes[0];
+    d.send(0xB1, 74, 52);              // slide moved by 32 from the start: relative 0.5
+    assert.ok(Math.abs(d.js.mpeValue(note, 0) - (51 / 127 - 0.2) / 0.8) < 1e-9);
+    assert.ok(Math.abs(d.js.mpeValue(note, 2) - (0.5 - 0.2) / 0.8) < 1e-9);
+    d.js.rel(0);                       // absolute: 52 / 127, for every modulation
+    assert.ok(Math.abs(d.js.mpeValue(note, 2) - (52 / 127 - 0.2) / 0.8) < 1e-9);
 });
 
 test("Thru is set per MPE dimension, whichever modulation it drives", function () {
@@ -541,6 +552,8 @@ test("the gear swaps the modulation panel for the Settings view", function () {
     assert.strictEqual(d.ui["help_text_8.hidden"], 0);
     assert.strictEqual(d.ui["set_thru_1.hidden"], 0);
     assert.strictEqual(d.ui["prange.hidden"], 0);
+    assert.strictEqual(d.ui["rel.hidden"], 0);       // Reading and Dead Zone live here now
+    assert.strictEqual(d.ui["dz.hidden"], 0);
     assert.strictEqual(d.ui["src_0.hidden"], 1);
     assert.strictEqual(d.ui["mod_title.hidden"], 1);
     assert.strictEqual(d.ui["lbl_src.hidden"], 1);
@@ -610,7 +623,7 @@ test("the built device has every object the JS names, and MPE on", function () {
     json.patcher.boxes.forEach(function (b) { if (b.box.varname) names[b.box.varname] = b.box; });
     var needed = ["mode", "octaves", "hold", "retrig", "rate", "swing", "prange", "rstep", "rtime",
                   "vplay", "vplay_lbl", "rstep_lbl", "rstep_hint", "rtime_lbl", "mod_title", "mod_hint", "card_meter",
-                  "gear", "lbl_src", "lbl_min", "lbl_max", "lbl_read", "lbl_dz", "set_title",
+                  "gear", "lbl_src", "lbl_min", "lbl_max", "set_title", "rel", "dz", "set_rel_lbl", "set_dz_lbl",
                   "set_thru_lbl", "set_thru_1", "set_thru_2", "set_thru_3", "set_thru_hint",
                   "set_prange_lbl", "set_prange_hint",
                   "help_card", "help_title", "help_version"];
@@ -618,7 +631,7 @@ test("the built device has every object the JS names, and MPE on", function () {
     assert.ok(!names.help_key_9, "help rows: update HELP_ROWS in arpeggiation.js");
     assert.ok(/MAIIRE/.test(json.patcher.description));
     for (var m = 0; m < 4; m++)
-        needed.push("knob_" + m, "src_" + m, "rel_" + m, "dz_" + m, "min_" + m, "max_" + m, "sel_" + m, "meter_" + m);
+        needed.push("knob_" + m, "src_" + m, "min_" + m, "max_" + m, "sel_" + m, "meter_" + m);
     needed.forEach(function (n) { assert.ok(names[n], "missing " + n); });
     // backgrounds last in the file (Max draws the first box in front)
     var order = json.patcher.boxes.map(function (b) { return b.box.varname || b.box.maxclass; });
