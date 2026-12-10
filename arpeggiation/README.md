@@ -26,7 +26,12 @@ En survolant n'importe quel contrôle, l'Info View de Live (en bas à gauche) ex
 - **Rate** : durée d'un pas, de 1/4 à 1/64 (D pointé, T triolet). Quand Live joue, les pas
   tombent sur la grille de Live. Quand Live est à l'arrêt, l'arpège joue quand même, au
   tempo de Live.
-- **Swing** : retarde un pas sur deux, jusqu'à un demi-pas à 100 %.
+- **Swing** : retarde un pas sur deux, jusqu'à un demi-pas à 100 % (50 % ≈ swing « 62 % »
+  d'une boîte à rythmes, 67 % ≈ ternaire, 100 % = pointé). La note garde sa durée, ses ratchets
+  la suivent. Quand Live joue, ce sont toujours les pas **entre** les temps forts de la grille
+  de Live qui sont retardés (à 1/16 : le « e » et le « a » de chaque temps), quel que soit le
+  moment où l'on a commencé à jouer. Live à l'arrêt, il n'y a pas de grille : un pas sur deux
+  à partir de la première note.
 
 **Modulations** : un knob par modulation (`Gate`, `Velocity`, `Ratchet`, `Probability`
 dans Live), automatisable et mappable en MIDI.

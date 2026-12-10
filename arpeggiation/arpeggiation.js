@@ -99,7 +99,7 @@ var lastTouched = null;            // note shown on the meters
 
 var sounding = [];                 // notes planned or on: {ch, pitch, onAt, offAt, task}
 var stepIndex = 0;                 // position in the sequence
-var stepCount = 0;                 // steps since the arp started (swing: odd steps)
+var stepCount = 0;                 // steps since the arp started (swing while Live is stopped)
 
 // Transport
 var playing = false;
@@ -308,7 +308,7 @@ function step(buffered) {
     else { item = seq[stepIndex % seq.length]; stepIndex = (stepIndex + 1) % seq.length; }
 
     var stepLen = stepMs();
-    var offset = (stepCount % 2 === 1) ? settings.swing / 100 * stepLen / 2 : 0;
+    var offset = swungStep(buffered) ? settings.swing / 100 * stepLen / 2 : 0;
     stepCount++;
     var note = item.note;
 
@@ -335,6 +335,23 @@ function step(buffered) {
         if (pitch < 0 || pitch > 127) continue;
         planNote(buffered, base, offset + at, note.ch, pitch, vel, len);
     }
+}
+
+// Swing delays the steps that fall between the strong ones. While Live plays, that is decided
+// by the step's place on Live's grid (odd steps counted from the start of the song, so the
+// "e" and "a" of 1/16), whenever the playing started. Stopped, there is no grid: every other
+// step from the first one.
+function swungStep(buffered) {
+    if (playing && songApi) {
+        var beats = Number(songApi.get("current_song_time"));
+        if (!isNaN(beats)) {
+            // the beat being planned: leadMs() from now when prepared, now otherwise
+            var at = beats + (buffered ? leadMs() / quarterMs() : 0);
+            var k = Math.round(at / RATES[settings.rate][2]);
+            return k % 2 === 1;
+        }
+    }
+    return stepCount % 2 === 1;
 }
 
 // A beat. The patch has just flushed the [coll]: what was prepared for it is playing.
@@ -588,8 +605,10 @@ function observeLive() {
     }, "live_set");
     p.property = "is_playing";
     observers = [t, p];            // keep them alive
+    songApi = new LiveAPI("live_set");
 }
 var observers = [];
+var songApi = null;                // current_song_time: where the swung steps are
 
 function mode(i) { settings.mode = clamp(i | 0, 0, MODES.length - 1); }
 function oct(i) { settings.octaves = clamp((i | 0) + 1, 1, 4); }

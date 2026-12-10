@@ -39,7 +39,12 @@ function makeDevice(lag) {
     Task.prototype.repeat = function () {};
     Task.prototype.cancel = function () { if (this.ev) this.ev.live = false; };
 
-    function LiveAPI(cb, p) { this.cb = cb; this.path = p; }
+    // The song position follows the fake clock: beat 0 at time 0, as the synced [metro] grid.
+    function LiveAPI(cb, p) { if (typeof cb === "string") { p = cb; cb = null; } this.cb = cb; this.path = p; }
+    LiveAPI.prototype.get = function (prop) {
+        if (prop === "current_song_time") return [now * tempo / 60000];
+        throw new Error("unexpected get " + prop);
+    };
     Object.defineProperty(LiveAPI.prototype, "property", {
         set: function (name) { observers[name] = this.cb; this.cb([name, name === "tempo" ? tempo : 0]); }
     });
@@ -366,6 +371,17 @@ test("swing delays odd steps", function () {
     d.noteOn(2, 60);
     steps(d, 2);
     assert.deepStrictEqual(noteOns(d.midi).map(function (n) { return n.t; }), [0, 125 + 62.5]);
+});
+
+test("while Live plays, swing follows the grid, wherever the playing started", function () {
+    var d = makeDevice().init();
+    d.js.swing(100);
+    d.js.knob(0, 30);                  // short gate: a swung note doesn't reach the next one
+    d.play(true);
+    d.advance(10);
+    d.noteOn(2, 60);                   // first step on the "e" (beat 125): it swings
+    d.advance(500);
+    assert.deepStrictEqual(noteOns(d.midi).map(function (n) { return n.t; }), [187.5, 250, 437.5, 500]);
 });
 
 test("without Hold, releasing all keys stops the arp and its notes", function () {
