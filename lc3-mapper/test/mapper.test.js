@@ -17,15 +17,44 @@ var live = {
     41: { type: "DeviceParameter", name: "Feedback", parent: 40, path: "live_set tracks 0 devices 2 parameters 5" }
 };
 
-function LiveAPI(p) {
+// Live's selected parameter and the parameters' values; observers report at once when their
+// property is set, like in Max
+var selectedParam = 0;
+var values = {};
+var watchers = [];
+function LiveAPI(a, b) {
+    var cb = typeof a === "function" ? a : null;
+    var p = cb ? b : a;
     var id = 0;
-    if (/^id /.test(p)) id = Number(p.slice(3));
+    if (p === "live_set view") id = -1;
+    else if (/^id /.test(p)) id = Number(p.slice(3));
     else if (p === "this_device") id = 30;
     else for (var k in live) if (live[k].path === p) id = Number(k);
-    if (!live[id]) id = 0;
+    if (id !== -1 && !live[id]) id = 0;
     this.id = String(id);
-    this.type = id ? live[id].type : undefined;
-    this.unquotedpath = id ? live[id].path : "";
+    this.type = id > 0 ? live[id].type : undefined;
+    this.unquotedpath = id > 0 ? live[id].path : "";
+    var prop = "", self = this;
+    Object.defineProperty(this, "property", {
+        get: function () { return prop; },
+        set: function (v) {
+            prop = v;
+            if (v && cb) { watchers.push(self); self.report(); }
+            else watchers = watchers.filter(function (w) { return w !== self; });
+        }
+    });
+    this.report = function () {
+        if (prop === "selected_parameter") cb(["selected_parameter", "id", selectedParam]);
+        else if (prop === "value") cb(["value", values[id] || 0]);
+    };
+}
+function selectParam(id) {
+    selectedParam = id;
+    watchers.filter(function (w) { return w.property === "selected_parameter"; }).forEach(function (w) { w.report(); });
+}
+function moveParam(id, v) {
+    values[id] = v;
+    watchers.filter(function (w) { return w.property === "value" && w.id === String(id); }).forEach(function (w) { w.report(); });
 }
 // this device's banks as Live reports them (from the fake live.banks below)
 var deviceParams = [];
@@ -44,6 +73,8 @@ LiveAPI.prototype.get = function (prop) {
         deviceParams.forEach(function (n, i) { live[500 + i] = { type: "DeviceParameter", name: n }; out.push("id", 500 + i); });
         return out;
     }
+    if (prop === "selected_parameter") return ["id", selectedParam];
+    if (prop === "value") return [values[Number(this.id)] || 0];
     if (prop === "name") return [o.name];
     if (prop === "canonical_parent") return ["id", o.parent || 0];
     throw new Error("unexpected get " + prop);
@@ -111,6 +142,9 @@ function last(r, kind) {
 }
 // what live.map sends when the user clicks an element in Live
 function click(id) { m.picked("id", id); }
+// the recording maps from a Task (Live allows no change from a notification)
+function runRec() { var t = vm.runInContext("recTask", sandbox); if (t) t.run(); }
+function targets(k, s) { return vm.runInContext("targets", sandbox)[k][s]; }
 
 // ---- init: 16 knobs by default, all remotes released
 m.bang();
@@ -198,19 +232,57 @@ assert.strictEqual(editStates().length, 0, "nothing sent outside edit mode");
 m.lcedit(1);
 assert.deepStrictEqual(editStates().pop(), ["editstate", 2, -1, 1, 0, 0, 0, "1-4 map, 5-8 clear"]);
 picker = [];
+selectParam(41);                              // already selected in Live before the press
 m.editmap(1);
-assert.deepStrictEqual(picker, [1], "live.map listens");
-assert.deepStrictEqual(editStates().pop(), ["editstate", 2, 1, 1, 0, 0, 0, "Slot 2: click in Live"]);
+runRec();
+assert.deepStrictEqual(picker, [], "recording: live.map stays off (Live's selection is watched)");
+assert.deepStrictEqual(editStates().pop(), ["editstate", 2, 1, 1, 0, 0, 0, "Slot 2: touch in Live"]);
 assert.strictEqual(uiState.slot_map_1, "1", "the device's Map button follows");
-click(31);
+assert.strictEqual(uiState.slot_name_1, "Select or move a parameter…");
+assert.strictEqual(targets(2, 1).id, 0, "what was selected before the press is not taken");
+selectParam(31); runRec();
 assert.deepStrictEqual(editStates().pop(), ["editstate", 2, 1, 1, 0, 0, 0, "Can't map the LC3 Mapper itself"]);
 live[42] = { type: "DeviceParameter", name: "Time", parent: 40, path: "live_set tracks 0 devices 2 parameters 6" };
-click(42);
+live[43] = { type: "DeviceParameter", name: "Dry/Wet", parent: 40, path: "live_set tracks 0 devices 2 parameters 7" };
+selectParam(42); runRec();
 var es = editStates().pop();
-assert.deepStrictEqual(es.slice(0, 7), ["editstate", 2, -1, 1, 1, 0, 0]);
-assert.strictEqual(es[7], "Slot 2: Echo \u203a Time", "mapped: the parameter's name");
+assert.deepStrictEqual(es.slice(0, 7), ["editstate", 2, 1, 1, 1, 0, 0], "selected: mapped, still recording");
+assert.strictEqual(es[7], "Slot 2: Echo › Time", "mapped: the parameter's name");
+assert.deepStrictEqual(last(9, "id"), [9, "id", 42]);
+moveParam(42, 0.3); runRec();                 // the knob moving it, or the user: the same one
+assert.deepStrictEqual(last(9, "id"), [9, "id", 42]);
+// another one selected: replaces it (the last one wins)
+selectParam(43); runRec();
+assert.deepStrictEqual(last(9, "id"), [9, "id", 43], "another selection replaces it");
+assert.strictEqual(editStates().pop()[7], "Slot 2: Echo › Dry/Wet");
+// back to Time without a new selection in Live? Select it, then only move it while selected
+selectParam(42); runRec();
+assert.deepStrictEqual(last(9, "id"), [9, "id", 42]);
+selectParam(43); runRec();
+assert.deepStrictEqual(last(9, "id"), [9, "id", 43]);
+// a parameter selected before: moving it maps it (no new selection)
+m.editmap(1);                                 // ends this recording...
+m.editmap(1);                                 // ...and starts another one, Dry/Wet still selected
+runRec();
+assert.deepStrictEqual(last(9, "id"), [9, "id", 43], "nothing changes at the press");
+selectedParam = 42;                           // (selected while not recording: not seen)
+m.editmap(1); m.editmap(1); runRec();
+moveParam(42, 0.6); runRec();
+assert.deepStrictEqual(last(9, "id"), [9, "id", 42], "the selected parameter moved: mapped");
+// pressed again: validated, the recording ends
+m.editmap(1);
+assert.deepStrictEqual(editStates().pop(), ["editstate", 2, -1, 1, 1, 0, 0, "Slot 2 set: Echo › Time"]);
+assert.strictEqual(watchers.length, 0, "no more watching Live");
+selectParam(43); moveParam(42, 0.1); runRec();
+assert.deepStrictEqual(last(9, "id"), [9, "id", 42], "ended: Live's selection no longer maps");
+assert.strictEqual(uiState.slot_map_1, "0");
+// a recording with nothing touched
 m.editmap(2); m.editmap(2);
-assert.deepStrictEqual(picker.slice(-2), [1, 0], "pressed again: stops listening");
+assert.strictEqual(editStates().pop()[7], "Slot 3: nothing mapped");
+// another slot's button while recording: that slot records instead
+m.editmap(2); m.editmap(3);
+assert.strictEqual(editStates().pop()[2], 3);
+m.editmap(3);
 m.editclear(1);
 assert.deepStrictEqual(editStates().pop(), ["editstate", 2, -1, 1, 0, 0, 0, "Slot 2 cleared"]);
 assert.deepStrictEqual(last(9, "id"), [9, "id", 0], "slot 2 released");
@@ -220,8 +292,9 @@ assert.strictEqual(editStates().length, 0, "nothing to clear: nothing done");
 m.sel(3);
 assert.strictEqual(editStates().pop()[1], 3, "an encoder touched: that knob");
 m.editmap(0);
+assert.ok(watchers.length > 0);
 m.lcedit(0);
-assert.deepStrictEqual(picker.slice(-1), [0], "edit mode off: stops listening");
+assert.strictEqual(watchers.length, 0, "edit mode off: stops recording");
 m.gear(1);
 m.lcedit(1);
 assert.strictEqual(vm.runInContext("settingsOpen", sandbox), false, "edit mode on: the Settings close");

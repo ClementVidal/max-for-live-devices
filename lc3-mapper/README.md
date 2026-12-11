@@ -1,4 +1,4 @@
-# LC3 Mapper 1.2
+# LC3 Mapper 1.3
 
 Par **MAIIRE**.
 
@@ -122,10 +122,14 @@ réglage pour tout le Set.
 
 1. **Page Down** : l'écran affiche `EDIT` et le knob édité.
 2. **Toucher un encodeur** choisit le knob.
-3. **Boutons 1 à 4** : mapper le slot 1 à 4. Le bouton clignote dans la couleur du knob :
-   cliquer le paramètre dans Live. L'écran affiche le paramètre mappé ou le refus. Réappuyer
-   annule.
-4. **Boutons 5 à 8** : effacer le slot 1 à 4 (rouges quand il y a quelque chose à effacer).
+3. **Bouton 1 à 4** : enregistre le slot 1 à 4. Le bouton clignote dans la couleur du knob.
+   Dans Live, **sélectionner** un paramètre ou **changer sa valeur** (même s'il est déjà
+   sélectionné) le mappe aussitôt. Un autre paramètre touché remplace le précédent : c'est le
+   dernier qui compte. L'écran affiche le paramètre mappé ou le refus.
+4. **Réappuyer sur le même bouton** valide : l'enregistrement s'arrête, le dernier paramètre
+   touché reste mappé (son bouton d'effacement 5 à 8 s'allume en rouge). Appuyer sur un autre
+   bouton 1 à 4 valide et enregistre ce slot-là.
+5. **Boutons 5 à 8** : effacer le slot 1 à 4 (rouges quand il y a quelque chose à effacer).
 
 Boutons 1 à 4 : couleur du knob à pleine intensité (blanc pour le gris) = mappé, à peine
 allumé = vide. Les encodeurs pilotent toujours leurs cibles. Shift + bouton enregistre
@@ -155,6 +159,9 @@ chargement.
 
 ## Versions
 
+- **1.3** (2026-12-11) : mode édition du LC3 : un bouton 1 à 4 enregistre le slot ; sélectionner
+  un paramètre dans Live ou changer sa valeur le mappe (le dernier touché gagne) ; réappuyer
+  valide. Avant : un seul clic, et un paramètre déjà sélectionné ne se mappait pas.
 - **1.2** (2026-12-09) : Track < > passe au LC3 Mapper précédent / suivant, Shift + Track < >
   va au Pin A / Pin B (comme avant la 1.0). Le Lock suit le LC3 Mapper atteint avec ces boutons.
 - **1.1** (2026-12-09) : le device s'appelle **LC3 Mapper** (avant : Mapper ; dossier

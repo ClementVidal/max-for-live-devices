@@ -99,7 +99,7 @@ HELP = [
     ("Page Up", "Lock: stay on this LC3 Mapper (green)"),
     ("Shift + Page Up", "Show this LC3 Mapper in Live"),
     ("Page Down", "Edit mode (orange). Touch a knob, then"),
-    ("", "1-4 map a slot (click in Live), 5-8 clear"),
+    ("", "1-4, touch in Live, 1-4 again; 5-8 clear"),
 ]
 HELP_Y, HELP_PITCH = 30, 13
 for _i in range(len(HELP)):
@@ -139,7 +139,7 @@ def layout_for(n):
     return rects
 
 
-VERSION = "1.2"
+VERSION = "1.3"
 DESCRIPTION = (f"LC3 Mapper {VERSION}, by MAIIRE. Maps up to 16 knobs to any parameters anywhere in the Live Set "
                "(up to 4 targets per knob, each with its own range), with 8 presets. Binds itself "
                "automatically to a Novation Launch Control 3: its encoders, screen and LEDs follow"

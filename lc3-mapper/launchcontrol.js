@@ -17,7 +17,7 @@
 //   settings p0 p1 st   saved settings (from mapper.js, at load): Pin A, Pin B, Sticky (0/1)
 //   pin i v / sticky v  Settings toggles (from mapper.js): Pin A (i 0), Pin B (i 1), Sticky
 //   editstate k l m0 m1 m2 m3 <text>   edit mode (from mapper.js): knob k edited, slot l
-//                       waiting for a click in Live (-1 none), slots mapped (1/0), the
+//                       recording (-1 none), slots mapped (1/0), the
 //                       screen's big line
 // Outlet 0 -> mapper.js (through deferlow):
 //   "ctl k v"   an encoder moved, set knob k to v (0..100)
@@ -53,9 +53,10 @@
 //     turns light violet while Shift is held.
 //   - Track < >: light blue (cycle); deeper blue while Shift is held (pins).
 //   - Page Down: edit mode. The screen shows EDIT and the knob; touching an encoder picks the
-//     knob; bottom buttons 1-4 map its slots 1-4 (then click a parameter in Live: the button
-//     blinks meanwhile; lit in the knob's colour when mapped), 5-8 clear them (red when
-//     there is something to clear). Page Down again leaves it.
+//     knob; bottom buttons 1-4 record its slots 1-4 (the button blinks: select or move a
+//     parameter in Live, the last one touched is mapped; the button again ends it; lit in the
+//     knob's colour when mapped), 5-8 clear them (red when there is something to clear).
+//     Page Down again leaves it.
 //   - at Set open, if the selected track has no LC3 Mapper, the LC3 goes to the Pin A LC3 Mapper,
 //     else the Pin B one, else the first LC3 Mapper of the Set.
 //
@@ -509,7 +510,7 @@ function yieldLC3() {
     if (!linked) return;
     post("LC3 Mapper: another LC3 Mapper (" + sharedState().owner + ") has the LC3: released\n");
     wanted = false;
-    if (editMode) leaveEdit();            // mapper.js stops waiting for a click
+    if (editMode) leaveEdit();            // mapper.js stops recording
     // the controls are grabbed by name, and the other LC3 Mapper has just grabbed the same names:
     // releasing them would release its grabs. Only forget them.
     stopBlink();
@@ -895,7 +896,7 @@ function slotColour() {
     return [Math.round(c[0] * 127 / m), Math.round(c[1] * 127 / m), Math.round(c[2] * 127 / m)];
 }
 
-// The slot waiting for a click in Live blinks in the knob's colour
+// The slot recording (waiting for Live) blinks in the knob's colour
 function editBlink() {
     if (!editMode || editListen < 0 || !linked) { editBlinking = false; return; }
     editBlinkOn = !editBlinkOn;

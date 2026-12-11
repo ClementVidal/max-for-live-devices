@@ -321,11 +321,98 @@ function sendAllValues() {
         for (var s = 0; s < SLOTS; s++) sendValue(k, s);
 }
 
-function setListening(s) {
-    var was = listenSlot;
+// A slot listens either with live.map (the device's Map button: the next click maps it, once)
+// or, from the LC3 (rec), by recording: see startRecording
+function setListening(s, rec) {
+    var wasMap = listenSlot >= 0 && !recording;
+    if (recording) stopRecording();
     listenSlot = s;
-    if (was < 0 && s >= 0) outlet(2, 1);
-    if (was >= 0 && s < 0) outlet(2, 0);
+    var nowMap = s >= 0 && !rec;
+    if (s >= 0 && rec) startRecording();
+    if (nowMap && !wasMap) outlet(2, 1);
+    if (wasMap && !nowMap) outlet(2, 0);
+}
+
+// Recording (LC3 edit mode, a slot button pressed): selecting a parameter in Live, or moving
+// the selected one (already selected: no new selection), maps it to the slot. Another one then
+// replaces it (the last one wins); the slot's button pressed again ends the recording. Live
+// tells it through two observers: the selected parameter, and that parameter's value.
+var recording = false;
+var selWatch = null;      // live_set view: selected_parameter
+var valWatch = null;      // the selected parameter: value
+var selSeen = 0;          // the selected parameter as last seen (its first report is not a pick)
+var valSeen = null;       // its value as last seen
+var recPick = 0;          // the parameter to map, from a notification (mapped from a Task)
+var recTask = null;
+
+function startRecording() {
+    recording = true;
+    selWatch = new LiveAPI(selectedChanged, "live_set view");
+    selSeen = idFromArgs(selWatch.get("selected_parameter"));
+    selWatch.property = "selected_parameter";
+    watchValue(selSeen);
+}
+
+function stopRecording() {
+    recording = false;
+    recPick = 0;
+    if (selWatch) selWatch.property = "";
+    if (valWatch) valWatch.property = "";
+    selWatch = null;
+    valWatch = null;
+}
+
+function watchValue(id) {
+    if (valWatch) valWatch.property = "";
+    valWatch = null;
+    valSeen = null;
+    if (!id) return;
+    valWatch = new LiveAPI(valueChanged, "id " + id);
+    if (Number(valWatch.id) === 0 || valWatch.type !== "DeviceParameter") { valWatch = null; return; }
+    valSeen = Number(valWatch.get("value"));
+    valWatch.property = "value";
+}
+
+function selectedChanged(args) {
+    if (!recording) return;
+    var id = idFromArgs(args);
+    if (id === selSeen) return;          // its first report, or no change
+    selSeen = id;
+    watchValue(id);
+    if (id) pickLater(id);
+}
+
+function valueChanged(args) {
+    if (!recording || !valWatch) return;
+    var v = Number(args[args.length - 1]);
+    if (args[0] !== "value" || v === valSeen) return;   // its first report, or no change
+    valSeen = v;
+    pickLater(Number(valWatch.id));
+}
+
+// Live allows no change from a notification: map from a Task, right away
+function pickLater(id) {
+    recPick = id;
+    if (!recTask) recTask = new Task(function () {
+        var p = recPick;
+        recPick = 0;
+        if (recording && p) record(p);
+    }, this);
+    recTask.schedule(0);
+}
+
+function record(id) {
+    var s = listenSlot;
+    if (s < 0) return;
+    var t = targets[editKnob][s];
+    if (t.id === id) return;             // already this one (its value moved by the knob)
+    var api = apiForId(id);
+    if (!api || api.type !== "DeviceParameter") return;
+    if (isOwnParam(api)) { refuse(s, "Can't map the LC3 Mapper itself"); return; }
+    var other = findMapping(id);
+    if (other) { refuse(s, "Already on " + knobName(other[0])); return; }
+    assign(s, id, api);
+    sendEditState("Slot " + (s + 1) + ": " + t.label);
 }
 
 // ---------------------------------------------------------------- display
@@ -343,7 +430,8 @@ function refreshEditor() {
     for (var s = 0; s < SLOTS; s++) {
         var t = targets[editKnob][s];
         if (t.id) setSlotText(s, t.label, THEME.text);
-        else if (listenSlot === s) setSlotText(s, "Click a parameter in Live…", THEME.accent);
+        else if (listenSlot === s) setSlotText(s, recording ? "Select or move a parameter…"
+                                                            : "Click a parameter in Live…", THEME.accent);
         else setSlotText(s, "—", THEME.dim);
         uiSet("slot_min_" + s, t.lo * 100);
         uiSet("slot_max_" + s, t.hi * 100);
@@ -743,9 +831,10 @@ function resetall() {
 }
 
 // ---------------------------------------------------------------- LC3 edit mode
-// Page Down on the Launch Control 3: touch an encoder (sel k), bottom buttons 1-4 map the
-// knob's slots (then a click in Live), 5-8 clear them. launchcontrol.js shows it on the LC3:
-// "editstate k listen m0 m1 m2 m3 <text>" (listen: the slot waiting for a click, -1 none;
+// Page Down on the Launch Control 3: touch an encoder (sel k), bottom buttons 1-4 record the
+// knob's slots (select or move a parameter in Live; the button again ends it), 5-8 clear them.
+// launchcontrol.js shows it on the LC3:
+// "editstate k listen m0 m1 m2 m3 <text>" (listen: the slot recording, -1 none;
 // m: slot mapped 1 / 0; text: the screen's big line).
 var lcEditing = false;
 
@@ -754,7 +843,8 @@ function sendEditState(msg) {
     var out = ["editstate", editKnob, listenSlot];
     for (var s = 0; s < SLOTS; s++) out.push(targets[editKnob][s].id ? 1 : 0);
     var text = msg;
-    if (!text) text = listenSlot >= 0 ? "Slot " + (listenSlot + 1) + ": click in Live" : "1-4 map, 5-8 clear";
+    if (!text) text = listenSlot < 0 ? "1-4 map, 5-8 clear"
+        : "Slot " + (listenSlot + 1) + (recording ? ": touch in Live" : ": click in Live");
     out.push(text);
     outlet.apply(this, [4].concat(out));
 }
@@ -770,9 +860,20 @@ function lcedit(v) {
     sendEditState();
 }
 
+// A slot button: records that slot (see startRecording); pressed again, the recording ends and
+// the last parameter touched stays mapped
 function editmap(s) {
     if (s < 0 || s >= SLOTS) return;
-    map(s, listenSlot === s ? 0 : 1);
+    popOpen = false;
+    if (listenSlot === s && recording) {
+        setListening(-1);
+        var t = targets[editKnob][s];
+        refreshEditor();
+        sendEditState("Slot " + (s + 1) + (t.id ? " set: " + t.label : ": nothing mapped"));
+        return;
+    }
+    setListening(s, true);
+    refreshEditor();
 }
 
 function editclear(s) {
@@ -818,7 +919,7 @@ function setRange(s, which, v) {
 function picked() {
     var id = idFromArgs(arrayfromargs(arguments));
     var s = listenSlot;
-    if (s < 0 || !id) return;
+    if (s < 0 || !id || recording) return;
     // live.map stops listening by itself after a click; restart it if the click is refused
     var api = apiForId(id);
     if (!api || api.type !== "DeviceParameter") {
@@ -834,23 +935,28 @@ function picked() {
         refuse(s, "Already on " + knobName(other[0]));
         return;
     }
+    listenSlot = -1;  // live.map has already stopped
+    assign(s, id, api);
+    sendEditState("Slot " + (s + 1) + ": " + targets[editKnob][s].label);
+}
+
+// The edited knob's slot s now drives this parameter
+function assign(s, id, api) {
     var t = targets[editKnob][s];
     if (t.id && t.id !== id) outlet(1, remoteIndex(editKnob, s), "id", 0);
     t.id = id;
     t.path = String(api.unquotedpath);
     t.label = describeParam(api);
-    listenSlot = -1;  // live.map has already stopped
     sendId(editKnob, s);
     sendValue(editKnob, s);
     refreshEditor();
-    sendEditState("Slot " + (s + 1) + ": " + t.label);
     notifyclients();
 }
 
 function refuse(s, msg) {
     setSlotText(s, msg, THEME.error);
     sendEditState(msg);
-    outlet(2, 1);
+    if (!recording) outlet(2, 1);    // live.map stopped at the click: listen again
 }
 
 // Paths change when tracks or devices move; keep them current so the saved state

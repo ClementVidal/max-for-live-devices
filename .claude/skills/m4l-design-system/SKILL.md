@@ -286,7 +286,7 @@ at rest and bright when active, so a glance tells what a button does and whether
 | Assigned slot (edit mode) | | the item's colour at full brightness (grey -> white) |
 | Empty slot (edit mode) | glow `2 2 3` | |
 | Destructive (store with Shift, clear) | | red `127 0 0` (blinks while Shift is held) |
-| Waiting for the user (slot waiting for a click) | blinks in the item's colour, 250 ms | |
+| Waiting for the user (slot recording, waiting for Live) | blinks in the item's colour, 250 ms | |
 
 Item colours are screen colours: decode them to LED levels (see "Item colours"). Keep the gap
 between "assigned" and "empty" large: the user could not tell two whites apart.
@@ -433,3 +433,7 @@ This is the single source of truth for how devices look. When you build or chang
   switch what it shows. **Action button** (`live.text` mode 0, 24 × 15, `SURF`, `ACCENT`
   while pressed): the dice. Item panel card on two rows: the range (Min / Max) first, the MPE
   source under it, then up to 3 `DIM` 9 pt help lines (y 112, 125, 138).
+- 2026-12-11, **LC3 Mapper 1.3**: LC3 edit mode records a slot: its button blinks while selecting
+  or moving a parameter in Live maps it (the last one wins); the button again validates. Device
+  slot text while recording: `Select or move a parameter…` (accent); help row
+  `1-4, touch in Live, 1-4 again; 5-8 clear`.
