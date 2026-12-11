@@ -99,7 +99,7 @@ HELP = [
     ("Page Up", "Lock: stay on this LC3 Mapper (green)"),
     ("Shift + Page Up", "Show this LC3 Mapper in Live"),
     ("Page Down", "Edit mode (orange). Touch a knob, then"),
-    ("", "1-4, touch in Live, 1-4 again; 5-8 clear"),
+    ("", "1-4, click in Live, 1-4 again; 5-8 clear"),
 ]
 HELP_Y, HELP_PITCH = 30, 13
 for _i in range(len(HELP)):

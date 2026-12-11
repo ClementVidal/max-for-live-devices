@@ -433,7 +433,7 @@ This is the single source of truth for how devices look. When you build or chang
   switch what it shows. **Action button** (`live.text` mode 0, 24 × 15, `SURF`, `ACCENT`
   while pressed): the dice. Item panel card on two rows: the range (Min / Max) first, the MPE
   source under it, then up to 3 `DIM` 9 pt help lines (y 112, 125, 138).
-- 2026-12-11, **LC3 Mapper 1.3**: LC3 edit mode records a slot: its button blinks while selecting
-  or moving a parameter in Live maps it (the last one wins); the button again validates. Device
-  slot text while recording: `Select or move a parameter…` (accent); help row
-  `1-4, touch in Live, 1-4 again; 5-8 clear`.
+- 2026-12-11, **LC3 Mapper 1.3**: LC3 edit mode records a slot: its button blinks; each parameter
+  clicked in Live becomes the candidate, shown on the LC3 screen (`2? Echo > Time`) and in the
+  device's slot (`→ Echo › Time`, accent); the button again maps the last one. Help row
+  `1-4, click in Live, 1-4 again; 5-8 clear`.

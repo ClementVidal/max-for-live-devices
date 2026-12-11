@@ -126,13 +126,13 @@ réglage pour tout le Set.
 
 1. **Page Down** : l'écran affiche `EDIT` et le knob édité.
 2. **Toucher un encodeur** choisit le knob.
-3. **Bouton 1 à 4** : enregistre le slot 1 à 4. Le bouton clignote dans la couleur du knob.
-   Dans Live, **sélectionner** un paramètre ou **changer sa valeur** (même s'il est déjà
-   sélectionné) le mappe aussitôt. Un autre paramètre touché remplace le précédent : c'est le
-   dernier qui compte. L'écran affiche le paramètre mappé ou le refus.
-4. **Réappuyer sur le même bouton** valide : l'enregistrement s'arrête, le dernier paramètre
-   touché reste mappé (son bouton d'effacement 5 à 8 s'allume en rouge). Appuyer sur un autre
-   bouton 1 à 4 valide et enregistre ce slot-là.
+3. **Bouton 1 à 4** : démarre le mapping du slot 1 à 4. Le bouton clignote dans la couleur du
+   knob. **Cliquer** un paramètre dans Live : son nom s'affiche sur l'écran du LC3 (`2? Echo >
+   Time`), rien n'est encore mappé. Cliquer un autre paramètre le remplace. Un refus (paramètre
+   du LC3 Mapper, déjà sur un autre knob) s'affiche aussi.
+4. **Réappuyer sur le même bouton** valide : le dernier paramètre cliqué est mappé (son bouton
+   d'effacement 5 à 8 s'allume en rouge). Sans clic, le slot garde ce qu'il avait. Appuyer sur
+   un autre bouton 1 à 4 abandonne et démarre ce slot-là.
 5. **Boutons 5 à 8** : effacer le slot 1 à 4 (rouges quand il y a quelque chose à effacer).
 
 Boutons 1 à 4 : couleur du knob à pleine intensité (blanc pour le gris) = mappé, à peine
@@ -163,9 +163,9 @@ chargement.
 
 ## Versions
 
-- **1.3** (2026-12-11) : mode édition du LC3 : un bouton 1 à 4 enregistre le slot ; sélectionner
-  un paramètre dans Live ou changer sa valeur le mappe (le dernier touché gagne) ; réappuyer
-  valide. Avant : un seul clic, et un paramètre déjà sélectionné ne se mappait pas.
+- **1.3** (2026-12-11) : mode édition du LC3 : un bouton 1 à 4 démarre le mapping, le paramètre
+  cliqué dans Live s'affiche sur l'écran du LC3, réappuyer le mappe (le dernier cliqué gagne).
+  Avant : le premier clic mappait aussitôt.
   Supprimer le LC3 Mapper qui a le LC3 le passe à un autre LC3 Mapper du Set ; le dernier
   supprimé libère entièrement le LC3.
 - **1.2** (2026-12-09) : Track < > passe au LC3 Mapper précédent / suivant, Shift + Track < >

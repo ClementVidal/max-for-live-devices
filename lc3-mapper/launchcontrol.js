@@ -53,9 +53,9 @@
 //     turns light violet while Shift is held.
 //   - Track < >: light blue (cycle); deeper blue while Shift is held (pins).
 //   - Page Down: edit mode. The screen shows EDIT and the knob; touching an encoder picks the
-//     knob; bottom buttons 1-4 record its slots 1-4 (the button blinks: select or move a
-//     parameter in Live, the last one touched is mapped; the button again ends it; lit in the
-//     knob's colour when mapped), 5-8 clear them (red when there is something to clear).
+//     knob; bottom buttons 1-4 record its slots 1-4 (the button blinks: click a parameter in
+//     Live, its name shows on the screen; the button again maps the last one clicked; lit in
+//     the knob's colour when mapped), 5-8 clear them (red when there is something to clear).
 //     Page Down again leaves it.
 //   - at Set open, if the selected track has no LC3 Mapper, the LC3 goes to the Pin A LC3 Mapper,
 //     else the Pin B one, else the first LC3 Mapper of the Set.
