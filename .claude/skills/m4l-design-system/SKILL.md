@@ -421,3 +421,15 @@ This is the single source of truth for how devices look. When you build or chang
 - 2026-12-10, **Arpeggiation**: Ratchet panel third row holds three numboxes side by side
   (Chance, Span, Repeat Gate at x 10, 68, 124, labels above); the inline Chance hint went
   (no room; the annotation explains it). Not yet checked in Live.
+- 2026-12-11, **Arpeggiation 2.0**: step sequencer. New components, not yet checked in Live:
+  **Step view** (a `v8ui` drawing with mgraphics, code embedded, patching size = presentation
+  size or the mouse is off): a label column 26 wide, 7 rows of 11 px (`row` #22232A, 1 px gap),
+  every other group of 4 steps shaded (white 2.5 %), active cells `ACCENT` rounded 2, a tie
+  `ACCENT` at 45 % as a thinner bar, an ON row (12 high, `ACCENT` / `SURF`), a playhead
+  (3 px `TEXT` bar under the step, column outlined in `TEXT` 50 %), step numbers every 4 in
+  `DIM` 8 pt. All rows always look alike: no greying for what the current input lacks (the
+  user found it confusing). **Lanes** in the same box: one `ACCENT` bar per step, 0..100 %,
+  scale 100 / 50 / 0 in `DIM` 7.5 pt. **View tabs** (`live.tab`, 194 × 16) under the view
+  switch what it shows. **Action button** (`live.text` mode 0, 24 × 15, `SURF`, `ACCENT`
+  while pressed): the dice. Item panel card on two rows: the range (Min / Max) first, the MPE
+  source under it, then up to 3 `DIM` 9 pt help lines (y 112, 125, 138).

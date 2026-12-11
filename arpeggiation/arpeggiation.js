@@ -1,41 +1,56 @@
-// Arpeggiation — an MPE arpeggiator. Embedded in Arpeggiation.amxd by build.py
+// Arpeggiation — an MPE step-sequencer arpeggiator. Embedded in Arpeggiation.amxd by build.py
 // ([v8 @embed 1]); keep it ES5-compatible.
 //
 // The device is an MPE MIDI effect (patcher "is_mpe": 1): each held note arrives on its own
 // MIDI channel, with its own pitch bend, slide (CC74) and pressure (channel pressure).
 //
-// Modulations: Gate, Velocity, Ratchet and Probability. Each has a knob (a Live parameter,
-// MIDI-mappable) and can be driven by one MPE dimension (Pitch, Slide or Pressure):
-//   value = Min + (Max - Min) * knob * mpe
-// where knob is 0..1 and mpe is 0..1 (1 when no MPE source is attached: the knob alone sets the
-// value). Each MPE dimension drives at most one modulation. Expressions are read at the start of
-// each step, from the note that step plays (Relative / Absolute reading and a dead zone per
-// modulation: see mpeValue). An expression that drives a modulation is not sent
-// on to the instrument, unless that modulation's Thru is on.
+// The sequence: 1 to 32 steps, one per Rate. Each step is ON or OFF and has a note number
+// (1..7), a velocity and a gate (0..100 %, drawn in the Velocity and Gate tabs):
+//  - the note number picks a note of the held chord, counted from the lowest pitch (1) up; a
+//    chord has at most 7 notes (higher ones are ignored); a number the chord doesn't have
+//    plays nothing;
+//  - an OFF step holds the previous note: it lasts over its step and the OFF steps after it
+//    (a tie), and its gate is a share of that whole length.
+// Gate and Velocity each have a knob (a Live parameter, MIDI-mappable) and can be driven by one
+// MPE dimension (Pitch, Slide or Pressure):
+//   value = Min + (Max - Min) * step * knob * mpe
+// where step, knob and mpe are 0..1 (mpe is 1 when no MPE source is attached). Expressions are
+// read at the start of each step, from the note that step plays (see mpeValue). An expression
+// that drives a modulation is not sent on to the instrument, unless its Thru is on (Settings).
+//
+// Where the sequence is: with Retrig on, a new chord (played once every key is up) starts it
+// from step 1. With Retrig off, while Live plays, the step follows Live's song position (step 1
+// on bar lines when the sequence divides the bar); stopped, it starts from step 1 on the first
+// key and keeps going.
 //
 // Timing: JS runs in Max's low-priority thread, so it never decides when a note starts. A clock
 // ([metro]) beats the grid in the high-priority thread. At each beat the patch flushes a [coll]
-// of prepared notes into a [pipe] (each note at its offset: swing, ratchets), and starts a
-// [delay] that wakes this script ("pre") a little before the next beat to prepare the next step
-// into the [coll]. Note offs are sent from here (a few ms of jitter on a note's length only).
-// When nothing was prepared for a beat (the first one), the step plays at once.
+// of prepared notes into a [pipe] (each note at its offset: swing), and starts a [delay] that
+// wakes this script ("pre") a little before the next beat to prepare the next step into the
+// [coll]. Note offs are sent from here (a few ms of jitter on a note's length only). When
+// nothing was prepared for a beat (the first one), the step plays at once.
 //
-// Inlet messages (all from the patch):
+// The pattern is stored in a [pattr] that is a hidden Live parameter (saved with the Set): every
+// edit sends it there, and it sends it back when the Set loads ("pattern ...").
+//
+// Inlet messages (from the patch, and "edit" from the step view):
 //   bang                  live.thisdevice: Live API ready
 //   int                   a MIDI byte from [midiin]
 //   grid                  a beat of the clock (after the patch flushed the [coll])
 //   pre                   the [delay] after a beat: prepare the next step
-//   mode i / oct i / hold v / retrig v / rate i / swing v / prange v
+//   hold v / retrig v / rate i / steps n / swing v / prange v
 //   knob m v              modulation m's knob, v in 0..100
 //   src m i / lo m v / hi m v (Min, Max)
 //   rel v / dz v          Settings, for every modulation: relative reading, dead zone (%)
-//   thru d v             Settings: Slide (2) / Pressure (3) go on to the instrument even
+//   thru d v              Settings: Slide (2) / Pressure (3) go on to the instrument even
 //                         when they drive a modulation
-//   ptrack v             Settings: the instrument gets the fingers' bend (Pitch tracking)
-//   rchance v / rspan v / rgate v   Ratchet chance, span (% of the step), repeat gate (%)
-//   gear v               the Settings view is open (1) or closed (0)
-//   rstep v / rtime i / vplay v
+//   ptrack v              Settings: the instrument gets the fingers' bend (Pitch tracking)
+//   gear v                the Settings view is open (1) or closed (0)
 //   sel m v               modulation m's name clicked: show it in the panel
+//   tab i                 the step view shows Notes (0), Velocity (1) or Gate (2)
+//   dice                  randomize what the current tab shows, over the steps in use
+//   edit s f v            from the step view: step s, field f (0 on, 1 note, 2 vel, 3 gate) = v
+//   pattern ...           from the [pattr]: the stored pattern (see patternList)
 //
 // Outlets:
 //   0: unused (MIDI goes out whole through outlet 4, see send())
@@ -45,34 +60,40 @@
 //   4: "status pitch vel offset" / "clear"   -> [pipe] (notes to play now + offset)
 //   5: ms -> right inlet of the [delay] that sends "pre"
 //   6: "setwidth w" -> [live.thisdevice] (the Settings view is wider: help card)
+//   7: the step view (v8ui): "pat ...", "steps n", "tab i", "play i" (-1: none)
+//   8: the pattern list -> [pattr] (stored with the Set)
 
 autowatch = 0;
 inlets = 1;
-outlets = 7;
+outlets = 9;
 
 // ---------------------------------------------------------------- constants
 
-var MODES = ["Up", "Down", "Up-Down", "Down-Up", "Played", "Random"];
 var RATES = [                      // [label, Max note value, length in quarter notes]
     ["1/4", "4n", 1], ["1/8D", "8nd", 0.75], ["1/8", "8n", 0.5], ["1/8T", "8nt", 1 / 3],
     ["1/16D", "16nd", 0.375], ["1/16", "16n", 0.25], ["1/16T", "16nt", 1 / 6],
     ["1/32", "32n", 0.125], ["1/32T", "32nt", 1 / 12], ["1/64", "64n", 0.0625]
 ];
-var RATCHET_TIMES = [              // [label, length in quarter notes; 0 = fit in the step]
-    ["Fit", 0], ["1/16", 0.25], ["1/32", 0.125], ["1/64", 0.0625], ["1/16T", 1 / 6], ["1/32T", 1 / 12]
-];
 var SOURCES = ["None", "Pitch", "Slide", "Pressure"];
 var MPE_BEND_RANGE = 48;           // semitones of a full MPE pitch bend (MPE default)
-var MAX_RATCHET = 8;
+var MAX_STEPS = 32;
+var MAX_NOTES = 7;                 // notes of the chord a step can pick; higher ones are ignored
+var PATTERN_VERSION = 1;
+var FIELDS = 4;                    // per step: on, note, velocity, gate
 
 // Modulations: index, Live names, default range. Same order as build.py MODS.
 var MODS = [
-    { key: "gate", title: "GATE", unit: "%", lo: 10, hi: 100, knob: 72 },
-    { key: "vel", title: "VELOCITY", unit: "", lo: 0, hi: 127, knob: 100 },
-    { key: "ratchet", title: "RATCHET", unit: "notes", lo: 0, hi: 3, knob: 0 },
-    { key: "prob", title: "PROBABILITY", unit: "%", lo: 0, hi: 100, knob: 100 }
+    { key: "gate", title: "GATE", unit: "%", lo: 10, hi: 100, knob: 72,
+      help: ["Note length, % of the step (a tie: all its steps).",
+             "Gate = Min + (Max − Min) × step × knob × MPE",
+             "No MPE source: MPE = 1. Over 100 %: legato."] },
+    { key: "vel", title: "VELOCITY", unit: "", lo: 0, hi: 127, knob: 100,
+      help: ["Velocity of the note each step plays.",
+             "Velocity = Min + (Max − Min) × step × knob × MPE",
+             "No MPE source: MPE = 1."] }
 ];
-var GATE = 0, VEL = 1, RATCHET = 2, PROB = 3;
+var GATE = 0, VEL = 1;
+var TABS = ["Notes", "Velocity", "Gate"];
 
 var THEME = {
     text: [0.88, 0.89, 0.91, 1],
@@ -83,19 +104,31 @@ var THEME = {
 // ---------------------------------------------------------------- settings (from the UI)
 
 var settings = {
-    mode: 0, octaves: 1, hold: false, retrig: false, rate: 5, swing: 0, pitchRange: 12,
-    ratchetStep: 0, ratchetTime: 0, velPlayed: true,
+    hold: false, retrig: false, rate: 5, steps: 16, swing: 0, pitchRange: 12,
     thru: [false, false, false, false],  // by MPE dimension (1 pitch, 2 slide, 3 pressure)
     rel: true, dz: 0.05,                 // MPE reading, for every modulation
-    pitchTrack: false,                   // the instrument gets the fingers' bend
-    ratchetChance: 100,                  // % of the steps that should ratchet and do
-    ratchetSpan: 100,                    // % of the step the burst lasts
-    ratchetGate: 75                      // length of each repeat, % of the time between repeats
+    pitchTrack: false                    // the instrument gets the fingers' bend
 };
 var mods = [];
 for (var i = 0; i < MODS.length; i++)
     mods.push({ knob: MODS[i].knob / 100, src: 0, lo: MODS[i].lo, hi: MODS[i].hi });
 var selected = 0;
+var tabIndex = 0;
+
+// ---------------------------------------------------------------- the pattern
+
+// One entry per step, MAX_STEPS of them; the first settings.steps are played.
+// on: 1 / 0 (0 = tie), note: 1..7, vel and gate: 0..100 (%).
+var pat = { on: [], note: [], vel: [], gate: [] };
+function defaultPattern() {
+    for (var s = 0; s < MAX_STEPS; s++) {
+        pat.on[s] = 1;
+        pat.note[s] = s % 3 + 1;   // 1 2 3 1 2 3...: up a 3-note chord
+        pat.vel[s] = 100;
+        pat.gate[s] = 100;
+    }
+}
+defaultPattern();
 
 // ---------------------------------------------------------------- MIDI state
 
@@ -110,8 +143,9 @@ var orderCounter = 0;
 var lastTouched = null;            // note shown on the meters
 
 var sounding = [];                 // notes planned or on: {ch, pitch, onAt, offAt, task}
-var stepIndex = 0;                 // position in the sequence
+var pos = 0;                       // the next step, when counted (see nextStep)
 var stepCount = 0;                 // steps since the arp started (swing while Live is stopped)
+var preparedStep = -1;             // the step in the [coll], shown when its beat comes
 
 // Transport
 var playing = false;
@@ -189,10 +223,11 @@ function mpeValue(note, m) {
     return x <= dz ? 0 : (x - dz) / (1 - dz);
 }
 
-// The value of modulation m for a note: Min + (Max - Min) * knob * mpe
-function modValue(m, note) {
+// The value of modulation m for a note on a step: Min + (Max - Min) * step * knob * mpe
+// (step: the step's own value, 0..1; 1 when not given).
+function modValue(m, note, stepValue) {
     var md = mods[m];
-    var t = md.knob * mpeValue(note, m);
+    var t = (stepValue === undefined ? 1 : stepValue) * md.knob * mpeValue(note, m);
     return md.lo + (md.hi - md.lo) * t;
 }
 
@@ -292,71 +327,65 @@ function allNotesOff() {
     }
 }
 
-// ---------------------------------------------------------------- sequence
-
-// The notes of one pass of the arpeggio: [{note, pitch}]
-function sequence() {
-    var base = notes.slice();
-    if (settings.mode === 4) base.sort(function (a, b) { return a.order - b.order; });
-    else base.sort(function (a, b) { return a.pitch - b.pitch || a.order - b.order; });
-    var up = [];
-    for (var o = 0; o < settings.octaves; o++)
-        for (var k = 0; k < base.length; k++) {
-            var p = base[k].pitch + 12 * o;
-            if (p <= 127) up.push({ note: base[k], pitch: p });
-        }
-    var mode = settings.mode;
-    if (mode === 1) return up.reverse();
-    if (mode === 2 || mode === 3) {
-        var seq = mode === 2 ? up : up.slice().reverse();
-        var back = seq.slice(1, seq.length - 1).reverse();
-        return seq.concat(back);
-    }
-    return up;                     // Up, Played, Random (picked at random from it)
-}
-
 // ---------------------------------------------------------------- the step
 
-// Plan one step. buffered: into the [coll], for the beat leadMs() from now; else at once.
-function step(buffered) {
-    var seq = sequence();
-    if (!seq.length) return;
-    var item;
-    if (settings.mode === 5) item = seq[Math.floor(Math.random() * seq.length)];
-    else { item = seq[stepIndex % seq.length]; stepIndex = (stepIndex + 1) % seq.length; }
+// The chord a step picks from: the held notes from the lowest pitch up, at most MAX_NOTES.
+function chord() {
+    var c = notes.slice();
+    c.sort(function (a, b) { return a.pitch - b.pitch || a.order - b.order; });
+    return c.slice(0, MAX_NOTES);
+}
 
+// How many steps a note started on step s lasts: its own and the OFF steps after it (a tie),
+// within the steps in use (it can wrap round to the start; never more than the whole loop).
+function tieLength(s) {
+    var n = settings.steps, len = 1;
+    while (len < n && !pat.on[(s + len) % n]) len++;
+    return len;
+}
+
+// The step to play next. With Retrig off while Live plays: from Live's song position (the beat
+// being planned: leadMs() from now when prepared, now otherwise). Else counted from step 1.
+function nextStep(buffered) {
+    var n = settings.steps;
+    if (playing && !settings.retrig && songApi) {
+        var beats = Number(songApi.get("current_song_time"));
+        if (!isNaN(beats)) {
+            var at = beats + (buffered ? leadMs() / quarterMs() : 0);
+            var k = Math.round(at / RATES[settings.rate][2]);
+            var s = ((k % n) + n) % n;
+            pos = (s + 1) % n;
+            return s;
+        }
+    }
+    if (pos >= n) pos = 0;
+    var t = pos;
+    pos = (pos + 1) % n;
+    return t;
+}
+
+// Plan one step. buffered: into the [coll], for the beat leadMs() from now; else at once.
+// Returns the step played (shown by the playhead), or -1 when nothing is held.
+function step(buffered) {
+    if (!notes.length) return -1;
+    var s = nextStep(buffered);
     var stepLen = stepMs();
     var offset = swungStep(buffered) ? settings.swing / 100 * stepLen / 2 : 0;
     stepCount++;
-    var note = item.note;
+    if (!pat.on[s]) return s;                  // a tie: the previous note goes on
+    var c = chord(), n = pat.note[s];
+    if (n < 1 || n > c.length) return s;           // the chord has no such note: silent
+    var note = c[n - 1];
 
-    if (Math.random() * 100 >= modValue(PROB, note)) return;   // step skipped
-
-    var gate = modValue(GATE, note) / 100;
-    var vel = modValue(VEL, note);
-    if (settings.velPlayed) vel = vel * note.vel / 127;
-    vel = clamp(Math.round(vel), 1, 127);
-    var repeats = clamp(Math.round(modValue(RATCHET, note)), 0, MAX_RATCHET);
-    if (repeats && Math.random() * 100 >= settings.ratchetChance) repeats = 0;   // not this time
-
-    // the burst lasts Span % of the step: Fit spreads the repeats over it, a fixed time is cut by it
-    var span = stepLen * settings.ratchetSpan / 100;
-    var t = RATCHET_TIMES[settings.ratchetTime][1];
-    var sub = t ? t * quarterMs() : span / (repeats + 1);
-    if (!repeats) sub = stepLen;
-    var len = Math.max(1, gate * sub);                      // the first note: the Gate
-    var repLen = Math.max(1, settings.ratchetGate / 100 * sub);   // the repeats: Repeat Gate
+    var gate = modValue(GATE, note, pat.gate[s] / 100) / 100;
+    var vel = clamp(Math.round(modValue(VEL, note, pat.vel[s] / 100)), 1, 127);
+    var len = Math.max(1, gate * tieLength(s) * stepLen);
     var base = clockMs() + (buffered ? leadMs() : 0);
 
     // the key's expression goes now, so it lands before the note
     if (note.down) sendExpression(note.ch, chans[note.ch]);
-    for (var r = 0; r <= repeats; r++) {
-        var at = r * sub;
-        if (r > 0 && at >= span - 0.5) break;         // repeats that don't fit are cut
-        var pitch = item.pitch + r * settings.ratchetStep;
-        if (pitch < 0 || pitch > 127) continue;
-        planNote(buffered, base, offset + at, note.ch, pitch, vel, r ? repLen : len);
-    }
+    planNote(buffered, base, offset, note.ch, note.pitch, vel, len);
+    return s;
 }
 
 // Swing delays the steps that fall between the strong ones. While Live plays, that is decided
@@ -367,7 +396,6 @@ function swungStep(buffered) {
     if (playing && songApi) {
         var beats = Number(songApi.get("current_song_time"));
         if (!isNaN(beats)) {
-            // the beat being planned: leadMs() from now when prepared, now otherwise
             var at = beats + (buffered ? leadMs() / quarterMs() : 0);
             var k = Math.round(at / RATES[settings.rate][2]);
             return k % 2 === 1;
@@ -378,7 +406,8 @@ function swungStep(buffered) {
 
 // A beat. The patch has just flushed the [coll]: what was prepared for it is playing.
 function grid() {
-    if (!prepared && notes.length) step(false);      // nothing prepared (first beat): now
+    if (prepared) showStep(preparedStep);
+    else if (notes.length) showStep(step(false));  // nothing prepared (first beat): now
     prepared = false;
 }
 
@@ -387,8 +416,16 @@ function pre() {
     collIndex = 0;
     outlet(3, "clear");
     if (!notes.length) return;
-    step(true);
+    preparedStep = step(true);
     prepared = true;
+}
+
+// The playhead of the step view (-1: none).
+var shownStep = -1;
+function showStep(s) {
+    if (s === shownStep) return;
+    shownStep = s;
+    outlet(7, "play", s);
 }
 
 // ---------------------------------------------------------------- clock
@@ -414,7 +451,6 @@ function setPlaying(p) {
     if (p === playing) return;
     playing = p;
     stepCount = 0;
-    if (!settings.retrig) stepIndex = 0;
     if (p) {                       // the free clock stops; notes wait for the grid
         freeRunning = false;
         outlet(2, 0);
@@ -474,8 +510,9 @@ function findNote(ch, pitch) {
 }
 
 function keyDown(ch, pitch, vel) {
-    // Hold: a new chord (no key down) replaces the held one
-    if (settings.hold && !anyDown()) notes = [];
+    var fresh = !anyDown();        // a new chord: no key was down
+    // Hold: a new chord replaces the held one
+    if (settings.hold && fresh) notes = [];
     var k = findNote(ch, pitch);
     if (k >= 0) notes.splice(k, 1);
     var e = chans[ch];             // MPE sends a note's expression before its note on
@@ -483,8 +520,9 @@ function keyDown(ch, pitch, vel) {
               base: { bend: e.bend, slide: e.slide, press: e.press } };
     notes.push(n);
     lastTouched = n;
-    if (settings.retrig) { stepIndex = 0; stepCount = 0; }
+    if (settings.retrig && fresh) { pos = 0; stepCount = 0; }   // Retrig: from step 1
     meterDirty = true;
+    updateChordInfo();
     updateClocks();
 }
 
@@ -500,8 +538,16 @@ function keyUp(ch, pitch) {
         notes.splice(k, 1);
         if (lastTouched === n) lastTouched = null;
     }
-    if (!notes.length) { stepIndex = 0; allNotesOff(); }
+    if (!notes.length) stopSequence();
+    updateChordInfo();
     updateClocks();
+}
+
+// Nothing held any more: silence, and the sequence starts again from step 1.
+function stopSequence() {
+    pos = 0;
+    allNotesOff();
+    showStep(-1);
 }
 
 // ---------------------------------------------------------------- UI
@@ -521,7 +567,8 @@ function uiText(name, text, color) {
 // Controls of the panel that belong to one modulation (varname prefix + index)
 var PER_MOD = ["src_", "min_", "max_"];
 // The rest of the modulation panel, hidden while the Settings view is open
-var PANEL = ["mod_title", "mod_hint", "lbl_src", "lbl_min", "lbl_max"];
+var PANEL = ["mod_title", "mod_hint", "lbl_src", "lbl_min", "lbl_max", "mod_help_0", "mod_help_1",
+             "mod_help_2"];
 // The Settings view (gear), in place of the modulation panel
 var SETTINGS_VIEW = ["set_title", "set_ptrack_lbl", "ptrack", "set_ptrack_hint",
                      "set_thru_lbl", "set_thru_2", "set_thru_3", "set_thru_hint",
@@ -529,18 +576,12 @@ var SETTINGS_VIEW = ["set_title", "set_ptrack_lbl", "ptrack", "set_ptrack_hint",
                      "help_card", "help_title", "help_version"];
 var HELP_ROWS = 9;                 // help_key_i / help_text_i, = len(HELP) in build.py
 for (var hr = 0; hr < HELP_ROWS; hr++) SETTINGS_VIEW.push("help_key_" + hr, "help_text_" + hr);
-var DEVICE_WIDTH = 564, SETTINGS_WIDTH = 900;   // = build.py
+var DEVICE_WIDTH = 854, SETTINGS_WIDTH = 1190;   // = build.py
 var settingsOpen = false;
-var EXTRAS = {                     // controls only shown for one modulation
-    1: ["vplay", "vplay_lbl"],
-    2: ["rstep", "rstep_lbl", "rstep_hint", "rtime", "rtime_lbl", "rchance", "rchance_lbl",
-        "rspan", "rspan_lbl", "rgate", "rgate_lbl"]
-};
 
 function hintFor(m) {
     var src = mods[m].src;
-    if (!src) return "Knob: Min to Max";
-    return "Knob × " + SOURCES[src];
+    return "Step × Knob" + (src ? " × " + SOURCES[src] : "");
 }
 
 function refreshPanel() {
@@ -551,15 +592,22 @@ function refreshPanel() {
         uiSet("sel_" + m, show ? 1 : 0);
         uiShow("meter_" + m, mods[m].src > 0);
     }
-    for (var e in EXTRAS)
-        for (var j = 0; j < EXTRAS[e].length; j++) uiShow(EXTRAS[e][j], panel && Number(e) === selected);
     for (var p = 0; p < PANEL.length; p++) uiShow(PANEL[p], panel);
     for (var q = 0; q < SETTINGS_VIEW.length; q++) uiShow(SETTINGS_VIEW[q], !panel);
     uiText("mod_title", MODS[selected].title);
     uiText("mod_hint", hintFor(selected));
+    for (var h = 0; h < 3; h++) uiText("mod_help_" + h, MODS[selected].help[h]);
     uiShow("card_meter", panel && mods[selected].src > 0);
     sendWidth();
     meterDirty = true;
+}
+
+// Above the steps: how many notes are held (a step asking for more plays nothing).
+function updateChordInfo() {
+    var n = notes.length;
+    var text = !n ? "chord: none held" : "chord: " + n + " note" + (n > 1 ? "s" : "") + " held" +
+        (n > MAX_NOTES ? ", lowest " + MAX_NOTES + " used" : "");
+    uiText("chord_info", text);
 }
 
 // Meters: the MPE value of each attached source, for the last key touched.
@@ -575,6 +623,44 @@ function updateMeters() {
         uiSet("meter_" + m, v);
         if (m === selected) uiSet("card_meter", v);
     }
+}
+
+// ---------------------------------------------------------------- the pattern, stored and shown
+
+// The pattern as a list: version, then on, note, vel, gate of each of the MAX_STEPS steps.
+function patternList() {
+    var a = [PATTERN_VERSION];
+    for (var s = 0; s < MAX_STEPS; s++)
+        a.push(pat.on[s], pat.note[s], pat.vel[s], pat.gate[s]);
+    return a;
+}
+
+function applyPatternList(a) {
+    if (a.length !== 1 + MAX_STEPS * FIELDS || Number(a[0]) !== PATTERN_VERSION) return false;
+    for (var s = 0; s < MAX_STEPS; s++) {
+        var k = 1 + s * FIELDS;
+        pat.on[s] = Number(a[k]) ? 1 : 0;
+        pat.note[s] = clamp(Math.round(Number(a[k + 1])) || 1, 1, MAX_NOTES);
+        pat.vel[s] = clamp(Number(a[k + 2]) || 0, 0, 100);
+        pat.gate[s] = clamp(Number(a[k + 3]) || 0, 0, 100);
+    }
+    return true;
+}
+
+// After an edit: keep it with the Set ([pattr]) and redraw the step view.
+function storePattern() {
+    var a = patternList();
+    outlet(8, a);
+    showPattern(a);
+}
+
+function showPattern(a) { outlet(7, ["pat"].concat((a || patternList()).slice(1))); }
+
+function showView() {
+    outlet(7, "steps", settings.steps);
+    outlet(7, "tab", tabIndex);
+    showPattern();
+    outlet(7, "play", shownStep);
 }
 
 // ---------------------------------------------------------------- inlet messages
@@ -594,6 +680,8 @@ function bang() {
     outlet(1, 0);
     outlet(2, 0);
     refreshPanel();
+    updateChordInfo();
+    showView();
     applyThru(true);               // the synth may hold any expression: set it straight
     updateClocks();
 }
@@ -606,29 +694,28 @@ function readSettings() {
         var v = Number(o.getvalueof());
         return isNaN(v) ? dflt : v;
     }
-    settings.mode = val("mode", settings.mode);
-    settings.octaves = val("octaves", settings.octaves - 1) + 1;
     settings.hold = !!val("hold", settings.hold ? 1 : 0);
     settings.retrig = !!val("retrig", settings.retrig ? 1 : 0);
-    settings.rate = val("rate", settings.rate);
+    settings.rate = clamp(val("rate", settings.rate), 0, RATES.length - 1);
+    settings.steps = clamp(val("steps", settings.steps), 1, MAX_STEPS);
     settings.swing = val("swing", settings.swing);
     settings.pitchRange = val("prange", settings.pitchRange);
-    settings.ratchetStep = val("rstep", settings.ratchetStep);
-    settings.ratchetTime = val("rtime", settings.ratchetTime);
-    settings.velPlayed = !!val("vplay", settings.velPlayed ? 1 : 0);
     settings.rel = !!val("rel", settings.rel ? 1 : 0);
     settings.dz = val("dz", settings.dz * 100) / 100;
     settings.pitchTrack = !!val("ptrack", settings.pitchTrack ? 1 : 0);
-    settings.ratchetChance = val("rchance", settings.ratchetChance);
-    settings.ratchetSpan = val("rspan", settings.ratchetSpan);
-    settings.ratchetGate = val("rgate", settings.ratchetGate);
     for (var d = 2; d <= 3; d++) settings.thru[d] = !!val("set_thru_" + d, settings.thru[d] ? 1 : 0);
     settingsOpen = !!val("gear", 0);
+    tabIndex = clamp(val("tab", tabIndex), 0, TABS.length - 1);
     for (var m = 0; m < MODS.length; m++) {
         mods[m].knob = val("knob_" + m, mods[m].knob * 100) / 100;
         mods[m].src = val("src_" + m, mods[m].src);
         mods[m].lo = val("min_" + m, mods[m].lo);
         mods[m].hi = val("max_" + m, mods[m].hi);
+    }
+    var store = ui("pattern_store");
+    if (store) {
+        var a = store.getvalueof();
+        if (a && a.length) applyPatternList(a);
     }
 }
 
@@ -646,17 +733,16 @@ function observeLive() {
     songApi = new LiveAPI("live_set");
 }
 var observers = [];
-var songApi = null;                // current_song_time: where the swung steps are
+var songApi = null;                // current_song_time: where the steps and swung steps are
 
-function mode(i) { settings.mode = clamp(i | 0, 0, MODES.length - 1); }
-function oct(i) { settings.octaves = clamp((i | 0) + 1, 1, 4); }
 function hold(v) {
     settings.hold = !!v;
     if (!settings.hold) {          // drop the notes whose key is up
         var kept = [];
         for (var k = 0; k < notes.length; k++) if (notes[k].down) kept.push(notes[k]);
         notes = kept;
-        if (!notes.length) { stepIndex = 0; allNotesOff(); }
+        if (!notes.length) stopSequence();
+        updateChordInfo();
         updateClocks();
     }
 }
@@ -665,11 +751,13 @@ function rate(i) {
     settings.rate = clamp(i | 0, 0, RATES.length - 1);
     updateClocks();
 }
+function steps(n) {
+    settings.steps = clamp(n | 0, 1, MAX_STEPS);
+    if (pos >= settings.steps) pos = 0;
+    outlet(7, "steps", settings.steps);
+}
 function swing(v) { settings.swing = clamp(Number(v), 0, 100); }
 function prange(v) { settings.pitchRange = clamp(Number(v), 1, 48); meterDirty = true; }
-function rstep(v) { settings.ratchetStep = clamp(Number(v) | 0, -24, 24); }
-function rtime(i) { settings.ratchetTime = clamp(i | 0, 0, RATCHET_TIMES.length - 1); }
-function vplay(v) { settings.velPlayed = !!v; }
 
 function knob(m, v) { if (mods[m]) mods[m].knob = clamp(Number(v), 0, 100) / 100; }
 // Min and Max. Not named min/max: `max` is a global of Max's JS (the application) and
@@ -712,10 +800,6 @@ function ptrack(v) {
     applyThru();
 }
 
-function rchance(v) { settings.ratchetChance = clamp(Number(v), 0, 100); }
-function rspan(v) { settings.ratchetSpan = clamp(Number(v), 10, 100); }
-function rgate(v) { settings.ratchetGate = clamp(Number(v), 1, 200); }
-
 function gear(v) {
     settingsOpen = !!v;
     refreshPanel();
@@ -732,6 +816,54 @@ function sel(m, v) {
         uiSet("gear", 0);
     }
     refreshPanel();
+}
+
+// The step view's tab. Velocity and Gate also show their modulation in the panel.
+function tab(i) {
+    tabIndex = clamp(i | 0, 0, TABS.length - 1);
+    outlet(7, "tab", tabIndex);
+    var m = tabIndex === 1 ? VEL : (tabIndex === 2 ? GATE : -1);
+    if (m >= 0 && m !== selected) {
+        selected = m;
+        refreshPanel();
+    }
+}
+
+// A step edited in the step view: f 0 on, 1 note, 2 velocity, 3 gate.
+function edit(s, f, v) {
+    s = s | 0; f = f | 0; v = Number(v);
+    if (s < 0 || s >= MAX_STEPS || isNaN(v)) return;
+    if (f === 0) pat.on[s] = v ? 1 : 0;
+    else if (f === 1) pat.note[s] = clamp(Math.round(v), 1, MAX_NOTES);
+    else if (f === 2) pat.vel[s] = clamp(v, 0, 100);
+    else if (f === 3) pat.gate[s] = clamp(v, 0, 100);
+    else return;
+    storePattern();
+}
+
+// The dice: new random values for what the tab shows, over the steps in use. Notes: steps
+// mostly ON (the first always), note numbers the held chord has (1..4 with nothing held).
+function dice(v) {
+    if (v === 0) return;           // a button's release
+    var n = settings.steps;
+    var size = notes.length ? Math.min(notes.length, MAX_NOTES) : 4;
+    for (var s = 0; s < n; s++) {
+        if (tabIndex === 0) {
+            pat.on[s] = s === 0 || Math.random() < 0.8 ? 1 : 0;
+            pat.note[s] = 1 + Math.floor(Math.random() * size);
+        } else if (tabIndex === 1) {
+            pat.vel[s] = Math.round(25 + Math.random() * 75);
+        } else {
+            pat.gate[s] = Math.round(15 + Math.random() * 85);
+        }
+    }
+    storePattern();
+}
+
+// The pattern restored by the [pattr] (the Set loads, or an undo).
+function pattern() {
+    var a = Array.prototype.slice.call(arguments);
+    if (applyPatternList(a)) showPattern(a);
 }
 
 // The device is deleted (or its Set closed): stop the clocks and release every note now, or
@@ -751,7 +883,7 @@ function _state() {
     return {
         notes: notes, sounding: sounding, settings: settings, mods: mods, chans: chans,
         playing: playing, tempo: tempo, selected: selected, settingsOpen: settingsOpen,
-        freeRunning: freeRunning,
-        syncRunning: syncRunning
+        freeRunning: freeRunning, syncRunning: syncRunning, pattern: pat, tab: tabIndex,
+        pos: pos, shownStep: shownStep
     };
 }

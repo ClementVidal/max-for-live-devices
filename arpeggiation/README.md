@@ -1,12 +1,13 @@
 # Arpeggiation
 
-Device Max for Live (MIDI Effect) : un **arpégiateur MPE**. Les notes tenues sont jouées
-une à une, au tempo de Live. Quatre **modulations**, Gate, Velocity, Ratchet et
-Probability, ont chacune un knob mappable en MIDI. Chacune peut aussi être pilotée par une
-expression MPE de la note jouée : Pitch (bend), Slide (CC74) ou Pressure.
+Device Max for Live (MIDI Effect) : un **arpégiateur MPE à pas** (version 2.0). Un
+séquenceur de 1 à 32 pas joue les notes de l'accord tenu, au tempo de Live. Chaque pas dit
+**quelle note de l'accord** jouer (1 = la plus grave), avec sa propre vélocité et son propre
+gate. **Gate** et **Velocity** ont chacun un knob mappable en MIDI, et peuvent être pilotés
+par une expression MPE de la note jouée : Pitch (bend), Slide (CC74) ou Pressure.
 
 À placer avant un instrument MPE, sur une piste MIDI. Le device est déclaré MPE
-(`is_mpe`) : chaque note arpégée sort sur le canal MPE de sa touche, avec son expression.
+(`is_mpe`) : chaque note sort sur le canal MPE de sa touche, avec son expression.
 
 **Un seul fichier** : `Arpeggiation.amxd` contient tout (le code JS y est embarqué).
 
@@ -15,54 +16,55 @@ expression MPE de la note jouée : Pitch (bend), Slide (CC74) ou Pressure.
 En survolant n'importe quel contrôle, l'Info View de Live (en bas à gauche) explique son rôle.
 
 **Colonne de gauche**
-- **Mode** : ordre des notes. Up, Down, Up-Down, Down-Up, Played (ordre où on les a
-  jouées) ou Random.
-- **Octaves 1 à 4** : nombre d'octaves parcourues.
+- **Rate** : durée d'un pas, de 1/4 à 1/64 (D pointé, T triolet). Quand Live joue, les pas
+  tombent sur la grille de Live. Live à l'arrêt, la séquence démarre dès la première touche,
+  au tempo de Live.
+- **Steps** : nombre de pas avant que la séquence boucle (1 à 32).
+- **Swing** : retarde un pas sur deux, jusqu'à un demi-pas à 100 %. Quand Live joue, ce
+  sont toujours les pas entre les temps forts de la grille de Live (à 1/16 : le « e » et le
+  « a »).
 - **Hold** : les notes continuent après qu'on a relâché les touches. Un nouvel accord
   (joué une fois toutes les touches relâchées) remplace le précédent.
-- **Retrig** : chaque nouvelle note fait repartir l'arpège de son premier pas.
+- **Retrig** : activé, un nouvel accord (joué une fois toutes les touches relâchées) fait
+  repartir la séquence du pas 1. Désactivé, quand Live joue, la séquence suit la position
+  de la chanson (le pas 1 tombe sur les débuts de mesure quand la séquence divise la
+  mesure). Live à l'arrêt, la séquence repart du pas 1 quand on rejoue après avoir tout
+  relâché.
 
-**Rate et Swing**
-- **Rate** : durée d'un pas, de 1/4 à 1/64 (D pointé, T triolet). Quand Live joue, les pas
-  tombent sur la grille de Live : une note jouée attend le prochain pas. Quand Live est à
-  l'arrêt, il n'y a pas de grille : l'arpège démarre dès l'appui sur la touche, puis suit le
-  tempo de Live.
-- **Swing** : retarde un pas sur deux, jusqu'à un demi-pas à 100 % (50 % ≈ swing « 62 % »
-  d'une boîte à rythmes, 67 % ≈ ternaire, 100 % = pointé). La note garde sa durée, ses ratchets
-  la suivent. Quand Live joue, ce sont toujours les pas **entre** les temps forts de la grille
-  de Live qui sont retardés (à 1/16 : le « e » et le « a » de chaque temps), quel que soit le
-  moment où l'on a commencé à jouer. Live à l'arrêt, il n'y a pas de grille : un pas sur deux
-  à partir de la première note.
+**Les pas** (au centre). Trois onglets sous la grille :
+- **Notes** : 7 lignes, numérotées de 1 (en bas, la note la plus grave de l'accord) à 7 (la
+  plus aiguë). Cliquer une case choisit la note du pas ; glisser peint plusieurs pas.
+  Recliquer la note d'un pas le passe en OFF.
+  - Un pas qui demande une note que l'accord n'a pas (4 sur un accord de 3 notes) ne joue
+    rien. Au-delà de 7 notes tenues, seules les 7 plus graves comptent. La ligne « chord »
+    au-dessus de la grille indique combien de notes sont tenues.
+- **Rangée ON** (sous la grille, dans les trois onglets) : un pas **OFF** prolonge la note
+  précédente (une liaison, dessinée en orange pâle). Cliquer ou glisser allume ou éteint
+  les pas.
+- **Velocity** / **Gate** : une barre par pas ON, de 0 à 100 % (100 % par défaut), qu'on
+  dessine à la souris. Un pas OFF n'a pas de valeur propre.
+- **Le dé** ⚄ (en haut à droite) tire au hasard ce que montre l'onglet, sur les pas
+  utilisés : les notes (et quels pas sont ON, le premier toujours), les vélocités ou les
+  gates.
+- La séquence est enregistrée avec le Set.
 
-**Modulations** : un knob par modulation (`Gate`, `Velocity`, `Ratchet`, `Probability`
-dans Live), automatisable et mappable en MIDI.
-- **Sans source MPE**, le knob règle la valeur de Min (0 %) à Max (100 %).
-- **Avec une source MPE**, le knob dose l'expression :
-  `valeur = Min + (Max − Min) × knob × expression`. À 0 %, pas de modulation (Min) ; à
-  100 %, l'expression parcourt toute la plage ; à 50 %, la moitié.
+**Gate et Velocity** : un knob chacun (`Gate`, `Velocity` dans Live), automatisable et
+mappable en MIDI.
+- `valeur = Min + (Max − Min) × pas × knob × MPE`, où pas, knob et MPE vont de 0 à 1. Sans
+  source MPE, MPE = 1. Avec tous les pas à 100 % et sans source, le knob règle seul la
+  valeur, de Min à Max.
+- **Gate** : durée de la note en % du pas. Une note liée (suivie de pas OFF) dure ce
+  pourcentage de toute sa longueur : 3 pas à 50 % = 1,5 pas. Au-delà de 100 % (Max jusqu'à
+  200 %), les notes se chevauchent.
+- **Velocity** : 0 à 127.
 - Une barre orange sous le knob montre l'expression MPE reçue (dernière touche jouée).
 - L'expression est lue au début de chaque pas, sur la note que joue ce pas.
 
-Cliquer le nom d'une modulation l'affiche dans le **panneau de droite** :
+Cliquer le nom (Gate, Velocity) l'affiche dans le **panneau de droite** ; les onglets
+Velocity et Gate le font aussi :
+- **Min / Max** : la plage. Min > Max inverse le sens.
 - **MPE Source** : None, Pitch, Slide ou Pressure. Chaque expression ne pilote qu'une
-  modulation : la choisir ici la retire de celle qui l'avait.
-- **Min / Max** : plage de la modulation. Min > Max inverse le sens.
-  - **Gate** : durée de la note en % du pas (au-delà de 100 %, les notes se chevauchent).
-  - **Velocity** : 0 à 127. **× Played** (activé par défaut) multiplie par la vélocité jouée :
-    avec 0 à 127 et le knob à 100 %, on garde la vélocité jouée. Désactivé, la vélocité vaut
-    exactement Min à Max.
-  - **Ratchet** : nombre de notes ajoutées dans le pas (0 à 8, arrondi).
-    **Pitch step** transpose chaque répétition (par ex. +12 : do, do+1 oct., do+2 oct.).
-    **Time** : écart entre les répétitions. Fit les répartit sur le pas ; avec une durée
-    fixe, celles qui dépassent la fin du pas sont coupées.
-    **Chance** (100 % par défaut) : la probabilité qu'un pas qui devrait ratcher le fasse.
-    Sinon, il joue une seule note. À 50 %, un pas sur deux environ, au hasard.
-    **Span** (100 % par défaut) : la part du pas que dure la rafale. Avec Time sur Fit, les
-    répétitions se répartissent sur cette part (à 50 %, toutes dans la première moitié du
-    pas, puis silence) ; avec une durée fixe, celles qui commencent après sont coupées.
-    **Repeat Gate** (75 % par défaut) : durée de chaque répétition, en % de l'écart entre deux
-    répétitions (court : roulement staccato ; 100 % : legato). La première note garde le Gate.
-  - **Probability** : chance, en %, que le pas joue.
+  modulation : la choisir ici la retire de l'autre.
 
 ### Settings (l'engrenage ⚙ à droite du titre)
 
@@ -101,9 +103,9 @@ de chaque touche ; le bend seulement avec Pitch Tracking.
 Le JavaScript tourne dans le fil basse priorité de Max : il ne décide jamais du moment où une
 note démarre. Une horloge Max (`metro`) bat la grille dans le fil haute priorité :
 1. environ 30 ms avant chaque pas (moins aux vitesses très rapides), un `delay` réveille le JS,
-   qui prépare les notes du pas (hauteur, vélocité, ratchets, swing) dans un `coll` ;
-2. au moment exact du pas, le `coll` est vidé dans un `pipe`, qui joue chaque note à son
-   décalage (swing, ratchets).
+   qui prépare la note du pas (hauteur, vélocité, durée, swing) dans un `coll` ;
+2. au moment exact du pas, le `coll` est vidé dans un `pipe`, qui joue la note à son
+   décalage (swing).
 
 Les notes tombent donc pile sur la grille, même si le JS a du retard, sans latence ajoutée.
 L'expression est lue ~30 ms avant le pas. Seuls le premier pas (rien n'a pu être préparé) et
@@ -118,8 +120,11 @@ les deux (un note off qui tombe avec le note on suivant, à 100 % de gate par ex
 
 - Si le JS a plus de ~30 ms de retard (Live très chargé), le pas préparé part un pas trop
   tard.
-- À vérifier dans Live : que `midiin` reçoit bien chaque note sur son canal MPE avec
-  `is_mpe` activé, et que le menu et les barres (`multislider`) s'affichent comme prévu.
+- À vérifier dans Live : que la vue des pas (`v8ui` avec le code embarqué) s'affiche et
+  répond à la souris, et que la séquence (`pattr` en paramètre caché) est bien rechargée
+  avec le Set.
+- Non repris de la version 1 (pour l'instant) : Mode, Octaves, Ratchet, Probability,
+  Velocity × Played.
 
 Supprimer le device pendant qu'il joue coupe toutes ses notes (pas de note bloquée dans
 l'instrument).
@@ -128,8 +133,11 @@ l'instrument).
 
 - `Arpeggiation.amxd` : le device, généré. Ne pas l'éditer à la main.
 - `build.py` : génère le device avec MaxPyLang (`../.venv/bin/python build.py`) et y
-  embarque `arpeggiation.js`.
-- `arpeggiation.js` : la logique (séquence, horloges, MPE, modulations, panneau).
+  embarque `arpeggiation.js` et `stepview.js`.
+- `arpeggiation.js` : la logique (séquence, horloges, MPE, modulations, panneau, sauvegarde
+  de la séquence).
+- `stepview.js` : la vue des pas (`v8ui`) : dessin de la grille et des barres, édition à la
+  souris.
 - `test/arpeggiation.test.js` : tests hors de Max, avec Node
-  (`node test/arpeggiation.test.js`). Ils vérifient aussi que le `.amxd` contient le JS à
+  (`node test/arpeggiation.test.js`). Ils vérifient aussi que le `.amxd` contient les JS à
   jour : reconstruire avant de les lancer.

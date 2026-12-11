@@ -1,7 +1,8 @@
-"""Build "Arpeggiation.amxd": an MPE arpeggiator (MIDI effect).
+"""Build "Arpeggiation.amxd": an MPE step-sequencer arpeggiator (MIDI effect).
 
 Run from anywhere:  ../.venv/bin/python build.py
-The logic lives in arpeggiation.js, embedded in the device at the end of this script.
+The logic lives in arpeggiation.js (embedded as [v8 @embed 1]) and the step view in
+stepview.js (embedded as a [v8ui], embed 1), both at the end of this script.
 test/arpeggiation.test.js checks that every object the JS names exists in the built device.
 """
 import os
@@ -29,52 +30,54 @@ NONE = [0.0, 0.0, 0.0, 0.0]
 FONT, FONT_BOLD = "Ableton Sans Medium", "Ableton Sans Bold"
 
 # ---------------------------------------------------------------- content (= arpeggiation.js)
-MODES = ["Up", "Down", "Up-Down", "Down-Up", "Played", "Random"]
 RATES = ["1/4", "1/8D", "1/8", "1/8T", "1/16D", "1/16", "1/16T", "1/32", "1/32T", "1/64"]
-RATCHET_TIMES = ["Fit", "1/16", "1/32", "1/64", "1/16T", "1/32T"]
 SOURCES = ["None", "Pitch", "Slide", "Pressure"]
+TABS = ["Notes", "Velocity", "Gate"]
+MAX_STEPS, PATTERN_VERSION = 32, 1
 # name, knob default (%), min/max range, defaults, unit, integer
 MODS = [
     dict(name="Gate", knob=72, lo=1, hi=200, dlo=10, dhi=100, unit="percent", integer=False,
-         help="Gate: note length, in % of the step (over 100 % notes overlap)."),
+         help="Gate: note length, in % of the step (a tied note: of all its steps; over 100 %: legato)."),
     dict(name="Velocity", knob=100, lo=0, hi=127, dlo=0, dhi=127, unit="int", integer=True,
-         help="Velocity of the notes. With × Played on, scaled by the velocity you played."),
-    dict(name="Ratchet", knob=0, lo=0, hi=8, dlo=0, dhi=3, unit="int", integer=True,
-         help="Ratchet: notes added inside each step."),
-    dict(name="Probability", knob=100, lo=0, hi=100, dlo=0, dhi=100, unit="percent", integer=False,
-         help="Probability that a step plays."),
+         help="Velocity of the notes."),
 ]
 
 # ---------------------------------------------------------------- layout
+# The sidebar, then the steps (header, step view, tabs), then the Gate and Velocity dials and
+# the card of the selected one (see the mockup in the README).
 SIDE_W = 114
-ARP_X, MOD_X, GRID_Y, CELL_W, CELL_H = 122, 194, 8, 60, 78
+STEPS_X, STEPS_W = 122, 408                      # step area: label column 26 + steps 382
+STEP_VIEW = [STEPS_X, 22, STEPS_W, 122]          # = stepview.js layout
+TABS_RECT = [STEPS_X + 26, 146, 194, 16]
+KNOB_X, GRID_Y, CELL_W, CELL_H = STEPS_X + STEPS_W + 14, 8, 60, 78
 DIAL, METER, NAME = [8, 0, 44, 46], [12, 47, 36, 3], [2, 53, 56, 16]
-CARD_X, CARD_W, MARGIN = 320, 238, 6
-DEVICE_WIDTH = CARD_X + CARD_W + MARGIN
+CARD_X, CARD_W, MARGIN = KNOB_X + 66, 238, 6
+DEVICE_WIDTH = CARD_X + CARD_W + MARGIN          # 854
 # Settings view: a help card right of the card, the device widens to show it (SETTINGS_WIDTH in
 # arpeggiation.js). Help rows: what it is (TEXT) and what it does (DIM), one every 13 px.
 HELP_X, HELP_W = DEVICE_WIDTH, 330
-SETTINGS_WIDTH = HELP_X + HELP_W + MARGIN
+SETTINGS_WIDTH = HELP_X + HELP_W + MARGIN        # 1190
 HELP_Y, HELP_PITCH = 30, 13
 HELP = [
-    ("Mode, Octaves", "Order of the held notes, octaves climbed"),
-    ("Hold, Retrig", "Keep notes when released; restart on a key"),
-    ("Rate, Swing", "Step length (Live's tempo); swing the offbeats"),
-    ("Knob alone", "Sets the modulation from Min to Max"),
+    ("Steps", "Each step plays a note of the chord, or holds"),
+    ("Note 1 to 7", "1 = lowest note held, 7 = highest"),
+    ("Missing note", "4 on a 3-note chord: the step is silent"),
+    ("ON off", "The previous note holds through the step"),
+    ("Rate, Steps", "Step length, and how many before it loops"),
+    ("Tabs, ⚄", "Edit notes / velocity / gate; randomize the tab"),
+    ("Step × Knob", "Sets Gate / Velocity from Min to Max"),
     ("Knob + MPE", "Scales the expression: 0 % none, 100 % all"),
-    ("Modulation name", "Edit it: MPE source, Min, Max, reading"),
-    ("Relative", "Pitch, Slide count from where the note began"),
-    ("Dead zone", "The start of the expression does nothing"),
-    ("Live stopped", "The arp starts on the key, at Live's tempo"),
+    ("Retrig", "A new chord restarts from step 1"),
 ]
-VERSION = "1.0"
-DESCRIPTION = (f"Arpeggiation {VERSION}, by MAIIRE. An MPE arpeggiator: each finger's Pitch, Slide and "
-               "Pressure can drive the gate, velocity, ratchets and probability of the notes it plays.")
+VERSION = "2.0"
+DESCRIPTION = (f"Arpeggiation {VERSION}, by MAIIRE. An MPE step-sequencer arpeggiator: each step plays "
+               "a note of the held chord (1 = lowest), with its own velocity and gate; each finger's "
+               "Pitch, Slide and Pressure can drive the gate and velocity of the notes it plays.")
 
 
 def cell(x0, i):
-    """Top-left of cell i in a 2-row grid starting at x0 (column-major: 0 top, 1 bottom)."""
-    return x0 + (i // 2) * CELL_W, GRID_Y + (i % 2) * CELL_H
+    """Top-left of cell i in a column of dials starting at x0."""
+    return x0, GRID_Y + i * CELL_H
 
 
 def in_cell(x0, i, r):
@@ -103,7 +106,7 @@ STYLE = {
     "tab": dict(fontname=FONT, fontsize=9.0, rounded=3.0,
                 bgcolor=SURF, activebgcolor=SURF, bgoncolor=ACCENT, activebgoncolor=ACCENT,
                 textcolor=TEXT, textoncolor=BG, inactivetextoffcolor=DIM, inactivetextoncolor=BG,
-                bordercolor=NONE, focusbordercolor=ACCENT),
+                bordercolor=NONE, focusbordercolor=NONE),
     "menu": dict(fontname=FONT, fontsize=9.0, rounded=3.0,
                  bgcolor=SURF, activebgcolor=SURF, textcolor=TEXT, activetextcolor=TEXT,
                  tricolor=DIM, activetricolor=ACCENT, bordercolor=NONE, focusbordercolor=ACCENT,
@@ -117,7 +120,13 @@ STYLE = {
                  bgcolor=NONE, activebgcolor=NONE, bgoncolor=NONE, activebgoncolor=NONE,
                  textcolor=DIM, activetextcolor=DIM, textoffcolor=DIM, activetextoncolor=ACCENT,
                  bordercolor=NONE, focusbordercolor=NONE),
+    # a one-shot button (the dice): SURF, TEXT, ACCENT while pressed
+    "action": dict(fontname=FONT, fontsize=11.0, rounded=3.0,
+                   bgcolor=SURF, activebgcolor=SURF, bgoncolor=ACCENT, activebgoncolor=ACCENT,
+                   textcolor=TEXT, activetextcolor=TEXT, textoffcolor=TEXT, activetextoncolor=BG,
+                   bordercolor=NONE, focusbordercolor=ACCENT),
     "slot_text": dict(textcolor=DIM, fontname=FONT, fontsize=9.5),
+    "hint": dict(textcolor=DIM, fontname=FONT, fontsize=9.0),
     "meter": dict(setstyle=1, orientation=0, ignoreclick=1, size=1, setminmax=[0.0, 1.0],
                   bgcolor=SURF, slidercolor=ACCENT, candicane2=ACCENT, drawpeaks=0),
 }
@@ -220,32 +229,36 @@ panel([0, 0, 1400, 172], BG)
 panel([0, 0, SIDE_W, 172], SIDE)
 panel(card(0, 6, CARD_W, 156), CARD, rounded=6.0)
 panel([HELP_X, 6, HELP_W, 156], CARD, rounded=6.0, varname="help_card", hidden=1)
-panel([ARP_X + CELL_W + 6, 12, 1, 140], SURF)          # between the arp and the modulations
+panel([KNOB_X - 7, 12, 1, 140], SURF)                  # between the steps and the dials
 
 # ---------------------------------------------------------------- sidebar
 # 10 pt: "ARPEGGIATION" at 12 pt (about 92 px) would run into the gear
 label([10, 9, 80, 18], "ARPEGGIATION", style=None, textcolor=ACCENT, fontname=FONT_BOLD, fontsize=10.0,
       annotation=DESCRIPTION)
 gear = ui("live.text", [90, 8, 18, 18], varname="gear", style="icon",
-          raw=dict(mode=1, text="\u2699", texton="\u2699",
-                   annotation="Settings: the device's global options (MPE Thru, Pitch range). "
-                              "Click again, or click a modulation's name, to go back."))
+          raw=dict(mode=1, text="⚙", texton="⚙",
+                   annotation="Settings: the device's global options (Pitch tracking, MPE Thru, "
+                              "Reading). Click again, or click Gate or Velocity, to go back."))
 gear.parameter("Settings")
 hide_param(gear)
 to_js(gear, "gear")
 
-label([10, 34, 94, 12], "MODE")
-mode = ui("live.menu", [10, 48, 94, 17], varname="mode", style="menu",
-          raw=dict(annotation="Mode: the order the held notes are played in. Played = the order you "
-                              "pressed them."))
-mode.parameter("Mode", options=MODES, initial=0)
-to_js(mode, "mode")
+label([10, 34, 94, 12], "RATE")
+rate = ui("live.menu", [10, 48, 94, 17], varname="rate", style="menu",
+          raw=dict(annotation="Rate: length of a step, synced to Live's tempo (D dotted, T triplet)."))
+rate.parameter("Rate", options=RATES, initial=RATES.index("1/16"))
+to_js(rate, "rate")
 
-label([10, 74, 94, 12], "OCTAVES")
-octaves = ui("live.tab", [10, 88, 94, 17], varname="octaves", style="tab",
-             raw=dict(annotation="Octaves: how many octaves the arpeggio climbs."))
-octaves.parameter("Octaves", options=["1", "2", "3", "4"], initial=0)
-to_js(octaves, "oct")
+label([10, 74, 46, 12], "STEPS")
+nsteps = ui("live.numbox", [10, 88, 44, 17], varname="steps", style="numbox",
+            raw=dict(annotation="Steps: how many steps the sequence plays before it loops (1 to 32)."))
+nsteps.parameter("Steps", 1, MAX_STEPS, initial=16, unit="int", integer=True)
+to_js(nsteps, "steps")
+label([58, 74, 46, 12], "SWING")
+swing = ui("live.numbox", [58, 88, 46, 17], varname="swing", style="numbox",
+           raw=dict(annotation="Swing: delays every other step. 100 % = by half a step."))
+swing.parameter("Swing", 0, 100, initial=0, unit="percent")
+to_js(swing, "swing")
 
 label([10, 114, 94, 12], "PLAY")
 hold = ui("live.text", [10, 128, 46, 17], varname="hold", style="button",
@@ -255,113 +268,103 @@ hold.parameter("Hold")
 to_js(hold, "hold")
 retrig = ui("live.text", [58, 128, 46, 17], varname="retrig", style="button",
             raw=dict(mode=1, text="Retrig", texton="Retrig",
-                     annotation="Retrig: each new note restarts the arpeggio from its first step."))
+                     annotation="Retrig on: a new chord (played once every key is up) starts the sequence "
+                                "from step 1. Off: while Live plays, the steps follow the song position."))
 retrig.parameter("Retrig")
 to_js(retrig, "retrig")
 
-# ---------------------------------------------------------------- arp dials
-rate = ui("live.dial", in_cell(ARP_X, 0, DIAL), varname="rate", style="dial",
-          raw=dict(annotation="Rate: length of a step, synced to Live's tempo (D dotted, T triplet)."))
-rate.parameter("Rate", options=RATES, initial=RATES.index("1/16"))
-to_js(rate, "rate")
-label(in_cell(ARP_X, 0, NAME), "Rate", style=None, textcolor=DIM, fontname=FONT, fontsize=9.0, textjustification=1)
+# ---------------------------------------------------------------- steps: header, view, tabs
+label([STEPS_X, 8, 40, 12], "STEPS")
+label([STEPS_X + 40, 7, 200, 14], "chord: none held", varname="chord_info", style="hint")
+dice = ui("live.text", [STEPS_X + STEPS_W - 24, 5, 24, 15], varname="dice", style="action",
+          raw=dict(mode=0, text="⚄", texton="⚄",
+                   annotation="Randomize what the tab shows over the steps in use: the notes (and which "
+                              "steps are ON), the velocities or the gates."))
+dice.parameter("Randomize")
+hide_param(dice)
+to_js(dice, "dice")
+tabs = ui("live.tab", TABS_RECT, varname="tab", style="tab",
+          raw=dict(annotation="Notes: the note number of each step (1 = lowest note held). Velocity, "
+                              "Gate: each step's own value (100 % by default), scaled by the knob and "
+                              "the MPE source."))
+tabs.parameter("Step View", options=TABS, initial=0)
+hide_param(tabs, 1)
+to_js(tabs, "tab")
 
-swing = ui("live.dial", in_cell(ARP_X, 1, DIAL), varname="swing", style="dial",
-           raw=dict(annotation="Swing: delays every other step. 100 % = by half a step."))
-swing.parameter("Swing", 0, 100, initial=0, unit="percent")
-to_js(swing, "swing")
-label(in_cell(ARP_X, 1, NAME), "Swing", style=None, textcolor=DIM, fontname=FONT, fontsize=9.0, textjustification=1)
+# ---------------------------------------------------------------- step view and pattern store
+# The step view: a [v8ui] running stepview.js, placed after the backgrounds (in front of them). maxpylang doesn't know v8ui: a stand-in
+# abstraction with its inlet and outlet is placed and wired, and swapped for the v8ui after saving.
+view_stub = mp.MaxObject("arpstepview", abstraction=True, inlets=1, outlets=1)
+view_stub._dict["box"].update(varname="step_view")
+view = patch.place(view_stub, starting_pos=[STEP_VIEW[0] + 1000, STEP_VIEW[1] + 20])[0]
+# The pattern, kept with the Set: a [pattr] that is a hidden, stored Live parameter (a blob).
+# The JS sends it every edit (thru 0: nothing comes back); it sends the stored one when the Set
+# loads, to the JS ("pattern ...").
+initial = [PATTERN_VERSION]
+for s in range(MAX_STEPS):
+    initial += [1, s % 3 + 1, 100, 100]
+store = place("pattr pattern_store @thru 0", 20, 820, raw=dict(varname="pattern_store"))
+store._dict["box"]["saved_object_attributes"] = {"parameter_enable": 1, "parameter_mappable": 0}
+store._dict["box"]["restore"] = initial
+store._dict["box"]["saved_attribute_attributes"] = {"valueof": {
+    "parameter_longname": "Pattern", "parameter_shortname": "Pattern", "parameter_type": 3,
+    "parameter_invisible": 1, "parameter_initial_enable": 1, "parameter_initial": initial}}
+store_msg = place("prepend pattern", 20, 860)
+connections += [
+    (arp.outs[7], view.ins[0]), (view.outs[0], arp.ins[0]),
+    (arp.outs[8], store.ins[0]), (store.outs[0], store_msg.ins[0]), (store_msg.outs[0], arp.ins[0]),
+]
 
 # ---------------------------------------------------------------- modulation knobs
 for m, md in enumerate(MODS):
-    d = ui("live.dial", in_cell(MOD_X, m, DIAL), varname=f"knob_{m}", style="dial",
-           raw=dict(annotation=md["help"] + " Without MPE the knob sets it from Min to Max; with an MPE "
-                               "source it scales the source (0 % none, 100 % full). Click the name to edit."))
+    d = ui("live.dial", in_cell(KNOB_X, m, DIAL), varname=f"knob_{m}", style="dial",
+           raw=dict(annotation=md["help"] + " = Min + (Max - Min) x step x knob x MPE. Without MPE the "
+                               "knob sets it from Min to Max; with an MPE source it scales the source. "
+                               "Click the name to edit."))
     d.parameter(md["name"], 0, 100, initial=md["knob"], unit="percent")
     to_js(d, f"knob {m}")
 
-    meter = ui("multislider", in_cell(MOD_X, m, METER), varname=f"meter_{m}", style="meter",
+    meter = ui("multislider", in_cell(KNOB_X, m, METER), varname=f"meter_{m}", style="meter",
                hidden=1, raw=dict(annotation="MPE input driving this knob."))
-    name = ui("live.text", in_cell(MOD_X, m, NAME), varname=f"sel_{m}", style="name",
+    name = ui("live.text", in_cell(KNOB_X, m, NAME), varname=f"sel_{m}", style="name",
               raw=dict(mode=1, text=md["name"], texton=md["name"],
-                       annotation=f"Click to edit {md['name']}: its MPE source and range, in the panel on the right."))
+                       annotation=f"Click to edit {md['name']}: its range and MPE source, in the panel on the right."))
     name.parameter(f"Edit {md['name']}")
     hide_param(name)
     to_js(name, f"sel {m}")
 
 # ---------------------------------------------------------------- panel (selected modulation)
+# Min and Max first (the range), then the MPE source and its meter, then 3 lines of help.
 label(card(10, 12, 90, 14), "GATE", varname="mod_title", style=None,
       textcolor=ACCENT, fontname=FONT_BOLD, fontsize=9.0)
-label(card(10, 30, 96, 12), "MPE SOURCE", varname="lbl_src")
-label(card(124, 30, 48, 12), "MIN", varname="lbl_min")
-label(card(180, 30, 48, 12), "MAX", varname="lbl_max")
-ui("multislider", card(10, 63, 96, 3), varname="card_meter", style="meter", hidden=1,
+label(card(10, 30, 60, 12), "MIN", varname="lbl_min")
+label(card(76, 30, 60, 12), "MAX", varname="lbl_max")
+label(card(10, 68, 126, 12), "MPE SOURCE", varname="lbl_src")
+ui("multislider", card(10, 101, 126, 3), varname="card_meter", style="meter", hidden=1,
    raw=dict(annotation="MPE input of the last key played."))
+for h in range(3):
+    label(card(10, 112 + h * 13, 218, 12), "", varname=f"mod_help_{h}", style="hint")
 
 for m, md in enumerate(MODS):
     hidden = 0 if m == 0 else 1
-    s = ui("live.menu", card(10, 42, 96, 18), varname=f"src_{m}", style="menu", hidden=hidden,
+    s = ui("live.menu", card(10, 80, 126, 18), varname=f"src_{m}", style="menu", hidden=hidden,
            raw=dict(annotation=f"MPE dimension driving {md['name']}. Each one drives a single "
                                "modulation: choosing it here releases it elsewhere."))
     s.parameter(f"{md['name']} Source", options=SOURCES, initial=0)
     hide_param(s, 1)
     to_js(s, f"src {m}")
 
-    for key, x, dflt, word in (("min", 124, md["dlo"], "Min"), ("max", 180, md["dhi"], "Max")):
-        nb = ui("live.numbox", card(x, 42, 48, 18), varname=f"{key}_{m}", style="numbox", hidden=hidden,
-                raw=dict(annotation=f"{md['name']} {word}: the value at knob {'0' if key == 'min' else '100'} %"
-                                    " (with an MPE source: at full expression). Min above Max reverses it."))
+    for key, x, dflt, word in (("min", 10, md["dlo"], "Min"), ("max", 76, md["dhi"], "Max")):
+        nb = ui("live.numbox", card(x, 42, 60, 18), varname=f"{key}_{m}", style="numbox", hidden=hidden,
+                raw=dict(annotation=f"{md['name']} {word}: the value with the step, the knob (and the "
+                                    f"MPE source) at {'0' if key == 'min' else '100'} %. Min above Max "
+                                    "reverses it."))
         nb.parameter(f"{md['name']} {word}", md["lo"], md["hi"], initial=dflt, unit=md["unit"],
                      integer=md["integer"])
         # "lo"/"hi", not "min"/"max": `max` is a global of Max's JS, it can't be redeclared
         to_js(nb, f"{'lo' if key == 'min' else 'hi'} {m}")
 
-# Velocity: scale by the played velocity
-label(card(10, 72, 110, 12), "PLAYED VELOCITY", varname="vplay_lbl", hidden=1)
-vplay = ui("live.text", card(10, 84, 96, 18), varname="vplay", style="button", hidden=1,
-           raw=dict(mode=1, text="× Played", texton="× Played",
-                    annotation="× Played: the velocity is scaled by the one you played (Min 0, Max 127, "
-                               "knob 100 % = as played). Off: the velocity is exactly Min to Max."))
-vplay.parameter("Velocity × Played", initial=1)
-to_js(vplay, "vplay")
-
-# Ratchet: pitch step and time between repeats
-label(card(10, 72, 96, 12), "PITCH STEP", varname="rstep_lbl", hidden=1)
-rstep = ui("live.numbox", card(10, 84, 48, 18), varname="rstep", style="numbox", hidden=1,
-           raw=dict(annotation="Pitch step: each repeat is transposed by this many semitones from the last."))
-rstep.parameter("Ratchet Pitch", -24, 24, initial=0, unit="semitones", integer=True)
-to_js(rstep, "rstep")
-label(card(62, 87, 56, 14), "per repeat", varname="rstep_hint", style=None, hidden=1,
-      textcolor=DIM, fontname=FONT, fontsize=9.0)
-label(card(124, 72, 104, 12), "TIME", varname="rtime_lbl", hidden=1)
-rtime = ui("live.menu", card(124, 84, 104, 18), varname="rtime", style="menu", hidden=1,
-           raw=dict(annotation="Time between repeats. Fit spreads them evenly over the step; repeats "
-                               "that don't fit in the step are cut."))
-rtime.parameter("Ratchet Time", options=RATCHET_TIMES, initial=0)
-to_js(rtime, "rtime")
-label(card(10, 108, 96, 12), "CHANCE", varname="rchance_lbl", hidden=1)
-rchance = ui("live.numbox", card(10, 120, 48, 18), varname="rchance", style="numbox", hidden=1,
-             raw=dict(annotation="Chance: how often a step that should ratchet does. Below 100 %, "
-                                 "some steps play a single note instead, at random."))
-rchance.parameter("Ratchet Chance", 0, 100, initial=100, unit="percent")
-to_js(rchance, "rchance")
-label(card(68, 108, 52, 12), "SPAN", varname="rspan_lbl", hidden=1)
-rspan = ui("live.numbox", card(68, 120, 48, 18), varname="rspan", style="numbox", hidden=1,
-           raw=dict(annotation="Span: how much of the step the burst lasts. With Time on Fit, the "
-                               "repeats are spread over it (50 %: squeezed into the first half of "
-                               "the step); with a fixed time, repeats that start after it are cut."))
-rspan.parameter("Ratchet Span", 10, 100, initial=100, unit="percent")
-to_js(rspan, "rspan")
-label(card(124, 108, 104, 12), "REPEAT GATE", varname="rgate_lbl", hidden=1)
-rgate = ui("live.numbox", card(124, 120, 48, 18), varname="rgate", style="numbox", hidden=1,
-           raw=dict(annotation="Repeat gate: length of each repeated note, in % of the time between "
-                               "repeats (short: staccato rolls; 100 %: legato). The first note "
-                               "keeps the Gate."))
-rgate.parameter("Ratchet Gate", 1, 200, initial=75, unit="percent")
-to_js(rgate, "rgate")
-
-label(card(100, 12, 128, 14), "Knob: Min to Max", varname="mod_hint", style=None,
-      textcolor=DIM, fontname=FONT, fontsize=9.0, textjustification=2)
+label(card(100, 12, 128, 14), "Step × Knob", varname="mod_hint", style="hint", textjustification=2)
 
 # ---------------------------------------------------------------- Settings view (gear)
 # Hidden until the gear opens it, in place of the modulation panel (arpeggiation.js).
@@ -428,20 +431,38 @@ to_js(prange, "prange")
 patch.connect(*connections)
 patch.save(DEVICE, device_type="midi_effect")
 
-# Post-process: open in presentation, width, MPE on, and embed arpeggiation.js as [v8 @embed 1].
+# Post-process: open in presentation, width, MPE on, embed arpeggiation.js as [v8 @embed 1] and
+# swap the step view's stand-in for a [v8ui] with stepview.js embedded.
 data = load_amxd(DEVICE)
 data["patcher"].update(openinpresentation=1, devicewidth=float(DEVICE_WIDTH), is_mpe=1,
                        description=DESCRIPTION)
 code = (HERE / "arpeggiation.js").read_text()
+view_code = (HERE / "stepview.js").read_text()
+found = set()
 for entry in data["patcher"]["boxes"]:
     box = entry["box"]
-    if str(box.get("text", "")).startswith("js ") and box["text"].endswith("arpeggiation.js"):
+    text = str(box.get("text", ""))
+    if text.startswith("js ") and text.endswith("arpeggiation.js"):
         box.update(text="v8 @embed 1", filename="none",
                    saved_object_attributes={"embed": 1, "parameter_enable": 0},
                    textfile={"text": code, "filename": "none", "flags": 1, "embed": 1, "autowatch": 1})
-        break
-else:
-    raise RuntimeError("js arpeggiation.js box not found")
+        found.add("arp")
+    elif text == "arpstepview":
+        # v8ui: mouse positions are right only when the patching and presentation sizes match
+        rect = list(STEP_VIEW)
+        for k in ("text",):
+            box.pop(k, None)
+        box.update(maxclass="v8ui", numinlets=1, numoutlets=1, outlettype=[""],
+                   patching_rect=[float(rect[0] + 1000), float(rect[1] + 20), float(rect[2]), float(rect[3])],
+                   presentation=1, presentation_rect=[float(v) for v in rect],
+                   embed=1, filename="none", parameter_enable=0, varname="step_view",
+                   textfile={"text": view_code, "filename": "none", "flags": 0, "embed": 1, "autowatch": 1})
+        found.add("view")
+    elif text.startswith("pattr pattern_store"):
+        box["varname"] = "pattern_store"
+        found.add("store")
+if found != {"arp", "view", "store"}:
+    raise RuntimeError(f"boxes not found: {{'arp', 'view', 'store'}} - {found}")
 # Max draws the first box of the file in front (seen in Live 12.4 with LC3 Mapper: a background
 # panel placed first hid everything after it). Boxes are placed above from back to front: reverse.
 data["patcher"]["boxes"].reverse()
