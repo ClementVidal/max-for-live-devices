@@ -88,6 +88,10 @@ Live > Settings > Link, Tempo & MIDI :
   device affiche alors `LC3: locked` (en bas à gauche) au lieu de `LC3: linked`.
   Track < > et Shift + Track < > le déplacent encore : le Lock reste actif et passe au LC3 Mapper atteint. Page Up à nouveau : il suit
   de nouveau la sélection.
+- **Suppression** du LC3 Mapper qui a le LC3 (ou de sa piste) : un autre LC3 Mapper le prend
+  aussitôt : celui de la piste sélectionnée, sinon le Pin A, sinon le Pin B, sinon le premier du
+  Set. Le Lock est retiré. Si c'était le dernier LC3 Mapper du Set, le LC3 est entièrement
+  libéré (contrôles rendus à Live, retour à son mode normal).
 - **Shift + Page Up** : Live montre le LC3 Mapper qui a le LC3 (sa piste et le device
   sélectionnés). Le LC3 y reste.
 
@@ -162,6 +166,8 @@ chargement.
 - **1.3** (2026-12-11) : mode édition du LC3 : un bouton 1 à 4 enregistre le slot ; sélectionner
   un paramètre dans Live ou changer sa valeur le mappe (le dernier touché gagne) ; réappuyer
   valide. Avant : un seul clic, et un paramètre déjà sélectionné ne se mappait pas.
+  Supprimer le LC3 Mapper qui a le LC3 le passe à un autre LC3 Mapper du Set ; le dernier
+  supprimé libère entièrement le LC3.
 - **1.2** (2026-12-09) : Track < > passe au LC3 Mapper précédent / suivant, Shift + Track < >
   va au Pin A / Pin B (comme avant la 1.0). Le Lock suit le LC3 Mapper atteint avec ces boutons.
 - **1.1** (2026-12-09) : le device s'appelle **LC3 Mapper** (avant : Mapper ; dossier

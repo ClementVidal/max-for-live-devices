@@ -402,6 +402,7 @@ function link() {
     send([FEATURE, ROW_RELATIVE[1], 0x00]);
     send([FEATURE, TOUCH_EVENTS, 0x7F]);                 // tell us when an encoder is touched
     g.owner = myDeviceId;
+    g.rescue = 0;                                        // (taken: no LC3 Mapper to find)
     lockOn = !!g.lock;                                   // a Lock goes along a hand-over
     if (!dawWasOn) {
         wait(FIRST_MS);                                  // the LC3 redraws its surface
@@ -1233,7 +1234,7 @@ function applySettings() {
     var g = sharedState();
     var alone = orderedMappers().join() === String(myDeviceId);
     if (alone || g.sticky === undefined) g.sticky = s[2];
-    if (alone) g.lock = 0;                   // a Set opens unlocked
+    if (alone) { g.lock = 0; g.rescue = 0; } // a Set opens unlocked
     stickyOn = !!s[2];
     for (var i = 0; i < 2; i++) {
         var key = "pin" + i;
@@ -1349,8 +1350,35 @@ function poll() {
     }
     if (g.handTo === myDeviceId && !linked) takeover(myDeviceId);
     else if (linked && g.owner && g.owner !== myDeviceId) yieldLC3();
+    else if (g.rescue && !g.owner && !linked) rescue(g);
     syncSettings(g);
     syncLock(g);
+}
+
+// The LC3 Mapper that had the LC3 was deleted: one of the others takes it. All of them work out
+// the same one: the selected track's (first) LC3 Mapper, else Pin A, else Pin B, else the first
+// of the Set. A search left unanswered is dropped after a few seconds.
+var RESCUE_MS = 5000;
+
+function rescue(g) {
+    if (Date.now() - g.rescue > RESCUE_MS) { g.rescue = 0; return; }
+    var target = rescueTarget(g);
+    if (!target) { g.rescue = 0; return; }
+    if (target !== myDeviceId) return;
+    g.rescue = 0;
+    post("LC3 Mapper: the LC3 Mapper that had the LC3 was deleted: taking it\n");
+    wanted = true;
+    linkTries = 0;
+    if (!linkTask) linkTask = new Task(safe(tryLink), this);
+    linkTask.schedule(0);
+}
+
+function rescueTarget(g) {
+    var ids = orderedMappers(), sel = selectedTrackId();
+    for (var i = 0; i < ids.length; i++) if (trackOf(ids[i]) === sel) return ids[i];
+    if (g.pin0 && ids.indexOf(g.pin0) >= 0) return g.pin0;
+    if (g.pin1 && ids.indexOf(g.pin1) >= 0) return g.pin1;
+    return ids.length ? ids[0] : 0;
 }
 
 // Another LC3 Mapper hands the LC3 to the one with this id
@@ -1452,14 +1480,30 @@ function presetstate(p, st) {
     if (!blinkOn && !editMode) led(BTN_CC + p, buttonColour(p));
 }
 
+// Deleted (the device, or its track). Had it the LC3: another LC3 Mapper takes it (see rescue);
+// the last LC3 Mapper of the Set: the LC3 is let go entirely (controls released, standalone).
 function notifydeleted() {
     var g = sharedState();
+    var had = linked;
     if (g.pin0 === myDeviceId) g.pin0 = 0;
     if (g.pin1 === myDeviceId) g.pin1 = 0;
     unregisterMapper();
     unlink(true);
-    if (!mapperIds().length) releaseAll();
-    else if (grabbedNames().length) {
+    var others = mapperIds().length > 0;
+    if (!others) {
+        g.rescue = 0;
+        g.lock = 0;
+        g.handTo = 0;
+        if (g.daw && !g.owner) {                 // left in DAW mode (a hand-over under way)
+            send([FEATURE, TOUCH_EVENTS, 0x00]);
+            send(DAW_NOTE.concat([0x00]));
+            g.daw = false;
+        }
+        releaseAll();
+        g.owner = 0;
+        post("LC3 Mapper: the last LC3 Mapper of the Set deleted: the LC3 let go\n");
+    } else if (had) g.rescue = Date.now();      // the others find who takes it
+    if (others && grabbedNames().length) {
         // Live may drop this device's grabs with it: the owner grabs its controls again
         g.grabbed = "";
         g.regrab = (g.regrab || 0) + 1;

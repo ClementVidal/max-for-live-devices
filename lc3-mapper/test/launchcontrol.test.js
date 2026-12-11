@@ -846,10 +846,52 @@ assert.ok(dawOff(), "nobody took it: DAW off");
 assert.strictEqual(shared.daw, false);
 vm.runInContext("knobcount(16)", sandbox);
 
-// deleted while pinned: no pin left
+// ---- the LC3 Mapper that had the LC3 is deleted: another one takes it
+// (here, this one is one of the others: the rescue flag is what the deleted one leaves)
+assert.ok(!linkedNow());
+shared.mappers = "30 60"; shared.owner = 0; shared.pin0 = 0; shared.pin1 = 0;
+selected = 11;                                   // LC3 Mapper 60's track: it takes it, not this one
+shared.rescue = Date.now();
+runTasks();
+assert.ok(!linkedNow(), "the selected track's LC3 Mapper (60) is the one");
+assert.ok(shared.rescue > 0, "left for 60");
+selected = 12;                                   // no LC3 Mapper there: Pin A
+shared.pin0 = 30;
+runTasks(); runTasks();
+assert.ok(linkedNow(), "Pin A takes the LC3");
+assert.strictEqual(shared.owner, 30);
+assert.strictEqual(shared.rescue, 0, "found");
+assert.ok(posts.some(function (t) { return /was deleted: taking it/.test(t); }));
+shared.pin0 = 0;
+// a search nobody answers is dropped
+vm.runInContext("unlink()", sandbox);
+shared.owner = 0; shared.rescue = Date.now() - 6000;
+runTasks();
+assert.strictEqual(shared.rescue, 0, "stale: dropped");
+assert.ok(!linkedNow());
+shared.owner = 0; shared.busyUntil = 0; shared.handTo = 0;
+selected = 10; observers[0].notify(); runTasks(); runTasks();
+assert.ok(linkedNow());
+// deleted with the LC3, other LC3 Mappers left: they are told to find who takes it
+shared.mappers = "30 60";
 shared.pin0 = 30; shared.pin1 = 30;
-m.notifydeleted();
-assert.strictEqual(shared.pin0, 0);
+midi = [];
+m.notifydeleted(); flushMidi();
+assert.ok(!linkedNow());
+assert.ok(shared.rescue > 0, "the others look for who takes the LC3");
+assert.strictEqual(shared.mappers, "60");
+assert.strictEqual(shared.pin0, 0, "deleted while pinned: no pin left");
 assert.strictEqual(shared.pin1, 0);
+// the last LC3 Mapper of the Set deleted: the LC3 let go entirely
+shared.mappers = "30"; shared.daw = true; shared.owner = 0; shared.rescue = 0;
+shared.grabbed = "Mapper_Encoder_1";
+grabCalls = 0; midi = [];
+m.notifydeleted(); flushMidi();
+assert.ok(dawOff(), "left in DAW mode: DAW off");
+assert.strictEqual(shared.daw, false);
+assert.strictEqual(shared.grabbed, "", "every control released");
+assert.strictEqual(shared.mappers, "");
+assert.ok(!shared.rescue, "nobody to look for");
+assert.ok(posts.some(function (t) { return /last LC3 Mapper of the Set deleted/.test(t); }));
 
 console.log("launchcontrol.js: all tests passed");
