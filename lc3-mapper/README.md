@@ -81,28 +81,23 @@ Live > Settings > Link, Tempo & MIDI :
 - Le LC3 Mapper de la **piste sélectionnée** (le premier, s'il y en a plusieurs sur la piste).
 - **Track < >** : le LC3 Mapper précédent / suivant du Set (ordre des pistes, puis
   retours, master), sans changer la piste sélectionnée.
-- **Shift + Track <** : le LC3 Mapper **Pin A** ; **Shift + Track >** : le LC3 Mapper **Pin B**.
 - Sélectionner une piste dans Live rend le LC3 au LC3 Mapper de cette piste. Piste sans LC3 Mapper :
   voir **Sticky**.
 - **Page Up (Lock)** : le LC3 reste sur ce LC3 Mapper, quelle que soit la piste sélectionnée. Le
   device affiche alors `LC3: locked` (en bas à gauche) au lieu de `LC3: linked`.
-  Track < > et Shift + Track < > le déplacent encore : le Lock reste actif et passe au LC3 Mapper atteint. Page Up à nouveau : il suit
+  Track < > le déplacent encore : le Lock reste actif et passe au LC3 Mapper atteint. Page Up à nouveau : il suit
   de nouveau la sélection.
 - **Suppression** du LC3 Mapper qui a le LC3 (ou de sa piste) : un autre LC3 Mapper le prend
-  aussitôt : celui de la piste sélectionnée, sinon le Pin A, sinon le Pin B, sinon le premier du
-  Set. Le Lock est retiré. Si c'était le dernier LC3 Mapper du Set, le LC3 est entièrement
+  aussitôt : celui de la piste sélectionnée, sinon le premier du Set. Le Lock est retiré. Si c'était le dernier LC3 Mapper du Set, le LC3 est entièrement
   libéré (contrôles rendus à Live, retour à son mode normal).
 - **Shift + Page Up** : Live montre le LC3 Mapper qui a le LC3 (sa piste et le device
   sélectionnés). Le LC3 y reste.
 
-**Pin A / Pin B** : deux raccourcis. On épingle un LC3 Mapper (Settings ⚙), puis Shift + Track < (Pin A)
-ou Shift + Track > (Pin B) y saute depuis n'importe où. Un Pin A et un Pin B par Set.
-
 **Sticky** (activé par défaut) : sélectionner une piste sans LC3 Mapper laisse le LC3 sur le
 dernier LC3 Mapper. Désactivé : le LC3 est relâché (mode normal du LC3 après 1,5 s). Un seul
 réglage pour tout le Set.
-- À l'ouverture d'un Set, si la piste sélectionnée n'a pas de LC3 Mapper : Pin A, sinon Pin B,
-  sinon le premier LC3 Mapper du Set.
+- À l'ouverture d'un Set, si la piste sélectionnée n'a pas de LC3 Mapper : le premier LC3 Mapper
+  du Set.
 
 ### Sur le LC3
 
@@ -114,8 +109,8 @@ réglage pour tout le Set.
 - **8 boutons du bas** : rappellent les presets 1 à 8 (orange = courant, gris = enregistré,
   éteint = vide ; avec Store activé, ils enregistrent). **Shift maintenu** : ils clignotent en
   rouge, et un bouton enregistre les knobs dans son preset.
-- **Track < >** : bleu clair (LC3 Mapper précédent / suivant) ; bleu plus profond tant que
-  Shift est maintenu (Pin A / Pin B). Toujours les mêmes, quel que soit le LC3 Mapper.
+- **Track < >** : bleu clair (LC3 Mapper précédent / suivant), quel que soit le LC3 Mapper.
+  Shift + Track < > fait la même chose que Track < >.
 - **Page Up** : Lock. Vert faible, vert vif quand verrouillé ; violet léger tant que Shift est
   maintenu (Shift + Page Up : montrer le LC3 Mapper dans Live).
 - **Page Down** : mode édition. Orange faible, vif en mode édition.
@@ -153,7 +148,7 @@ slot du bouton en dessous :
 
 - L'écran de chaque encodeur affiche `S2 MAX Echo > Time` et la valeur ; la couleur affiche son
   nom. Un slot vide reste éteint et ne fait rien. Les autres encodeurs sont éteints.
-- **Track < >** : knob précédent / suivant (Shift + Track < > va toujours aux pins).
+- **Track < >** : knob précédent / suivant.
 - Toucher un encodeur ne change pas de knob sur cette page.
 - **Page Down** une 3e fois : sortie, les encodeurs reviennent sur leurs knobs.
 
@@ -162,8 +157,6 @@ slot du bouton en dessous :
 Remplacent les knobs et la carte ; le même bouton revient aux knobs. À droite, une **page
 d'aide** récapitule chaque commande du LC3 (texte dans `build.py`, liste `HELP` : à tenir à jour
 avec `launchcontrol.js`).
-- **Pin A** / **Pin B** : épingle ce LC3 Mapper (voir plus haut). L'activer ici l'enlève à
-  l'autre LC3 Mapper. Un LC3 Mapper peut avoir les deux.
 - **Sticky** : voir plus haut. Le même pour tous les LC3 Mapper du Set.
 - **Reset all knobs** : le device comme neuf (toutes les cibles libérées, knobs à 0, noms et
   couleurs par défaut, presets vidés). Deux clics : le premier demande confirmation (bouton
@@ -180,15 +173,30 @@ chargement.
 
 ## Versions
 
-- **1.4** (2026-12-13) : page **EDIT KNOB** sur le LC3 (Page Down une 2e fois) : min / max des 4
-  slots et couleur du knob sur les encodeurs. Passe de performance (voir `PERFORMANCE.md`).
+- **1.4** (2026-12-13)
+  - Page **EDIT KNOB** sur le LC3 (Page Down une 2e fois) : les encodeurs 1-4 règlent le min des
+    slots 1-4, les encodeurs 9-12 leur max, l'encodeur 5 la couleur du knob (16 couleurs) ; les
+    boutons 5-8 remettent un slot en 0-100 % ; Track < > passe au knob précédent / suivant.
+    Page Down une 3e fois : sortie.
+  - **Pin A / Pin B supprimés** : plus de réglage dans les Settings, Shift + Track < > fait comme
+    Track < >, les LEDs Track ont une seule couleur. À l'ouverture d'un Set ou à la suppression du
+    LC3 Mapper qui a le LC3, le LC3 va au LC3 Mapper de la piste sélectionnée, sinon au premier du
+    Set. Les anciens Sets se chargent sans changement (le réglage sauvé est ignoré).
+  - Performance (détails dans `PERFORMANCE.md`) : sélectionner une piste sans LC3 Mapper ne coûte
+    plus rien à Live ; un seul LC3 Mapper écoute les encodeurs ; les LC3 Mappers sans le LC3
+    n'ont plus d'observers actifs ; les chemins des cibles sont vérifiés 8 par seconde (et tout de
+    suite quand les pistes changent) au lieu de tout d'un coup ; la sauvegarde pendant qu'on
+    tourne un Min / Max est regroupée.
+  - Déplacer un LC3 Mapper sur une autre piste est suivi (le LC3 ne s'éteint plus).
+  - Supprimer le LC3 Mapper qui a le LC3 le passe à un autre sans relâcher puis reprendre les
+    contrôles (deux fois moins de travail pour Live).
 - **1.3** (2026-12-11) : mode édition du LC3 : un bouton 1 à 4 démarre le mapping, le paramètre
   cliqué dans Live s'affiche sur l'écran du LC3, réappuyer le mappe (le dernier cliqué gagne).
   Avant : le premier clic mappait aussitôt.
   Supprimer le LC3 Mapper qui a le LC3 le passe à un autre LC3 Mapper du Set ; le dernier
   supprimé libère entièrement le LC3.
-- **1.2** (2026-12-09) : Track < > passe au LC3 Mapper précédent / suivant, Shift + Track < >
-  va au Pin A / Pin B (comme avant la 1.0). Le Lock suit le LC3 Mapper atteint avec ces boutons.
+- **1.2** (2026-12-09) : Track < > passe au LC3 Mapper précédent / suivant. Le Lock suit le
+  LC3 Mapper atteint avec ces boutons.
 - **1.1** (2026-12-09) : le device s'appelle **LC3 Mapper** (avant : Mapper ; dossier
   `lc3-mapper/`, fichier `LC3 Mapper.amxd`). Champ du nom de knob centré. Bouton de couleur plus
   étroit ; 16 knobs par défaut (avant : 8) ; **Reset knob** sous les couleurs,
@@ -196,8 +204,8 @@ chargement.
 - **1.0** (2026-12-09) : première version finale.
   - 2 à 16 knobs, 4 cibles par knob avec plage min/max, noms et couleurs, 8 presets.
   - Launch Control 3 : liaison automatique au LC3 Mapper de la piste sélectionnée, écran (knobs,
-    piste, nom du device), LEDs aux couleurs des knobs, presets sur les 8 boutons, Pin A / B
-    (Track < >), cycle entre LC3 Mappers (Shift + Track < >), Lock (Page Up), montrer le LC3 Mapper
+    piste, nom du device), LEDs aux couleurs des knobs, presets sur les 8 boutons,
+    navigation entre LC3 Mappers, Lock (Page Up), montrer le LC3 Mapper
     dans Live (Shift + Page Up), mode édition pour mapper depuis le LC3 (Page Down), Sticky.
   - Push : knobs et presets rangés en banks.
   - Settings et page d'aide dans le device.
@@ -240,22 +248,24 @@ pattr mapstate @bindto mapper                            (sauvegarde : getvalueo
 ```
 
 **mapper.js → launchcontrol.js** : `knobcount n`, `knobname k nom`, `knobvalue k 0..100`,
-`knobcolor k r g b` (0-127), `presetstate p 0|1|2`, `settings pinA pinB sticky`, `pin i v`,
-`sticky v`, `editstate k slotEnAttente m0 m1 m2 m3 texte`.
+`knobcolor k r g b` (0-127), `presetstate p 0|1|2`, `settings sticky`,
+`sticky v`, `editstate k slotEnAttente m0 m1 m2 m3 texte`, `editslot s lo hi label`,
+`editcolor i nom`.
 
 **launchcontrol.js → mapper.js** : `ctl k v` (encodeur), `sel k` (toucher), `pbtn p`,
-`storepreset p`, `lcedit 0|1`, `editmap s`, `editclear s`, `setpin i v`, `setsticky v`
+`storepreset p`, `lcedit 0|1|2`, `editmap s`, `editclear s`, `editrange`, `editcolor`, `editresetrange`,
+`editstep`, `setsticky v`
 (réglage changé par un autre LC3 Mapper).
 
 **Sauvegarde** (JSON dans le pattr) : `t` = `[k, s, chemin, lo, hi]` par cible, `p` = presets,
-`n` = noms, `c` = preset courant, `col` = couleurs (index de palette), `pin` = `[A, B]`,
-`st` = Sticky. Les anciens Sets (`m` = Main LC3 Mapper) se chargent en Pin A. Un état illisible
+`n` = noms, `c` = preset courant, `col` = couleurs (index de palette),
+`st` = Sticky. Les clés inconnues des anciens Sets sont ignorées. Un état illisible
 est ignoré ; les entrées hors limites sont sautées.
 
 **État partagé entre les LC3 Mapper** : `new Global("mapper_launchcontrol3")`. Clés :
 `mappers` (ids, dans l'ordre du Set), `owner` (le LC3 Mapper qui a le LC3), `daw` (mode DAW
 allumé), `handAt` / `handTo` (passage en cours), `busyUntil` / `busyBy` (MIDI d'un LC3 Mapper
-pas encore parti), `grabbed` (contrôles pris), `regrab`, `pin0` / `pin1` / `sticky`, `lock` (Lock, non sauvé : remis à 0 à l'ouverture du
+pas encore parti), `grabbed` (contrôles pris), `regrab`, `sticky`, `tracks` (piste de chaque LC3 Mapper), `lock` (Lock, non sauvé : remis à 0 à l'ouverture du
 Set et quand le LC3 Mapper verrouillé disparaît).
 
 ### Pièges connus (trouvés dans Live, à ne pas défaire)

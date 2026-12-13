@@ -78,12 +78,9 @@ SLOT = {
 SETTINGS = {
     "settings_card": [0, 6, 270, 156],
     "set_title": [10, 12, 250, 14],
-    "set_pin0": [10, 30, 110, 18],
-    "set_pin1": [126, 30, 110, 18],
-    "set_pin_hint": [10, 50, 250, 12],      # right under its toggles, far from the next one
-    "set_sticky": [10, 82, 110, 18],
-    "set_sticky_hint": [10, 102, 250, 12],
-    "reset_all": [10, 134, 110, 18],        # resets every knob and the presets (2 clicks)
+    "set_sticky": [10, 30, 110, 18],
+    "set_sticky_hint": [10, 50, 250, 12],   # right under its toggle, far from the next one
+    "reset_all": [10, 82, 110, 18],        # resets every knob and the presets (2 clicks)
     # help card, right of the Settings card: what each LC3 control does
     "help_card": [276, 6, 330, 156],
     "help_title": [286, 12, 310, 14],
@@ -94,12 +91,12 @@ HELP = [
     ("Encoders", "Drive the knobs. Touch: edit that knob"),
     ("1-8 / Shift + 1-8", "Recall / store presets 1-8"),
     ("Track < >", "Previous / next LC3 Mapper of the Set"),
-    ("Shift + Track < >", "Go to the Pin A / Pin B LC3 Mapper"),
     ("Page Up", "Lock: stay on this LC3 Mapper (green)"),
     ("Shift + Page Up", "Show this LC3 Mapper in Live"),
     ("Page Down", "Edit mode (orange). Touch a knob, then"),
     ("", "1-4, click in Live, 1-4 again; 5-8 clear"),
     ("Page Down again", "Knob: 1-4 min, 9-12 max, 5 colour"),
+    ("", "Track < >: previous / next knob"),
 ]
 HELP_Y, HELP_PITCH = 30, 13
 for _i in range(len(HELP)):
@@ -303,7 +300,7 @@ label([10, 9, 66, 18], "LC3 MAPPER", style=None, textcolor=ACCENT, fontname=FONT
       annotation=DESCRIPTION)
 gear = ui("live.text", [76, 8, 18, 18], varname="gear", style="icon",
           raw=dict(mode=1, text="\u2699", texton="\u2699",
-                   annotation="Settings: the Launch Control 3's options (Pin A, Pin B, Sticky) and what each of its "
+                   annotation="Settings: the Launch Control 3's options (Sticky) and what each of its "
                               "controls does. "
                               "Click again to go back to the knobs."))
 gear.parameter("Settings")
@@ -446,12 +443,6 @@ to_mapper(rk, "resetknob", 1340, 120)
 label(None, "LAUNCH CONTROL 3", varname="set_title", style=None, textcolor=ACCENT,
       fontname=FONT_BOLD, fontsize=9.0, hidden=1)
 SETTING_TOGGLES = [
-    ("set_pin0", "Pin A", "pin 0", "Pin A",
-     "Pin A: a shortcut. Shift + Track < on the Launch Control 3 jumps to this LC3 Mapper, from "
-     "anywhere. One Pin A per Set."),
-    ("set_pin1", "Pin B", "pin 1", "Pin B",
-     "Pin B: a shortcut. Shift + Track > on the Launch Control 3 jumps to this LC3 Mapper, from "
-     "anywhere. One Pin B per Set."),
     ("set_sticky", "Sticky", "stickymode", "Sticky",
      "Sticky (on by default): selecting a track without an LC3 Mapper keeps the LC3 on the last "
      "LC3 Mapper. Off: the LC3 is released. One setting for the whole Set."),
@@ -462,8 +453,6 @@ for i, (var, text, msg, pname, note) in enumerate(SETTING_TOGGLES):
     t.parameter(pname)
     hide_param(t)
     to_mapper(t, msg, 20 + i * 110, 1000)
-label(None, "Shift + Track <: Pin A. Shift + Track >: Pin B.", varname="set_pin_hint",
-      style="slot_text", hidden=1)
 label(None, "LAUNCH CONTROL 3: WHAT EACH CONTROL DOES", varname="help_title", style=None,
       textcolor=ACCENT, fontname=FONT_BOLD, fontsize=9.0, hidden=1)
 label(None, f"LC3 Mapper {VERSION}, by MAIIRE", varname="help_version", style="slot_text", hidden=1)

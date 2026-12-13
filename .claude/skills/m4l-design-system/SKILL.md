@@ -197,7 +197,7 @@ line each (a second line: an empty control cell). Up to 10 rows. Static text, fr
 
 **Setting toggle (`live.text` mode 1, in the Settings card)**: the Button / toggle style,
 110 × 18, with a one-line hint under it in `slot_text`. Two toggles of one setting (e.g.
-Pin A / Pin B; Arpeggiation's MPE Thru: Pitch, Slide, Pressure, 70 × 18 each) sit side by
+Arpeggiation's MPE Thru: Pitch, Slide, Pressure, 70 × 18 each) sit side by
 side, 6 px apart, and share one hint. A setting shared by every device of
 the Set is saved in each device and kept in step from JS. No "learn" toggles for a fixed
 hardware control: find its number once and hard-code it (the user found Learn Function
@@ -280,7 +280,7 @@ at rest and bright when active, so a glance tells what a button does and whether
 | Mode button (Page Down: edit mode) | orange `20 5 0` | `127 40 0` (EDIT MAP), yellow `127 110 0` (EDIT KNOB) |
 | Lock (Page Up: stay on this device) | light green `6 26 8` | `0 127 16` |
 | Go to the device in Live (Page Up while Shift is held) | light violet `30 8 60` | |
-| Navigation (Track < >) | light blue `3 12 30`, always (cycle) | deeper blue `0 20 127` while Shift is held (its Shift function: pins) |
+| Navigation (Track < >) | light blue `3 12 30`, always (cycle; Shift changes nothing here) | |
 | Current item of a set (preset) | | orange `127 84 16` |
 | Filled item (preset saved) | white `24 24 28` | |
 | Assigned slot (edit mode) | | the item's colour at full brightness (grey -> white) |
@@ -334,11 +334,7 @@ This is the single source of truth for how devices look. When you build or chang
   button", "Setting toggle"). Not yet checked in Live.
 - 2026-12-09, **LC3 Mapper**: Learn Function removed (Function is CC 31 on channel 7, hard-coded);
   each hint moved right under its toggle (the user read them as the next toggle's).
-- 2026-12-09, **LC3 Mapper**: Main LC3 Mapper replaced by two toggles side by side, Pin < and Pin >
-  (Shift + Track < / > on the LC3), with one shared hint; Function no longer used. Not yet
-  checked in Live.
-- 2026-12-09, **LC3 Mapper**: Pin < / Pin > renamed Pin A / Pin B (the user's choice: a short
-  letter reads better than an arrow on a toggle; the hint says which arrow goes to which).
+- 2026-12-09, **LC3 Mapper**: Main LC3 Mapper setting removed; Function no longer used.
 - 2026-12-09, **LC3 Mapper**: knob colours decoded (gamma 2.2) for the Launch Control 3's LEDs:
   the user saw Live's red as pink there. Shift's red is now pure red (127 0 0).
 - 2026-12-09, **LC3 Mapper**: LC3 edit mode (Page Up): Page Up lit orange; bottom buttons 1-4 =
@@ -348,7 +344,7 @@ This is the single source of truth for how devices look. When you build or chang
   Not yet checked in Live.
 - 2026-12-09, **LC3 Mapper**: LC3 button LEDs get one hue per role, dim at rest and bright when
   active: Page Up orange (20 5 0 / 127 40 0: edit mode), Track < > light blue (3 12 30 /
-  24 70 127: pressed, or Shift held toward a pinned LC3 Mapper). Edit-mode slots: mapped = the
+  24 70 127: pressed). Edit-mode slots: mapped = the
   knob's colour at full brightness (grey -> white), empty = a glow (2 2 3): the user could not
   tell mapped (grey) from empty (dim white).
 - 2026-12-09, **LC3 Mapper**: final pass. "Hardware LEDs" section above sums up the LC3 LED
@@ -365,8 +361,7 @@ This is the single source of truth for how devices look. When you build or chang
   per-target or pressed colour: the user read them as changing with the selected device.
   Mode has no CC on the LC3 (its LED is the controller's). Shift + Page Up shows the linked
   LC3 Mapper in Live.
-- 2026-12-09, **LC3 Mapper**: Track < > go to Pin A / Pin B (the frequent jump), Shift + Track < >
-  cycles through the LC3 Mappers. The status line (bottom left) reads `LC3: locked` instead of
+- 2026-12-09, **LC3 Mapper**: the status line (bottom left) reads `LC3: locked` instead of
   `LC3: linked` while the Lock holds the LC3: a state shown on the controller is also shown
   in the device.
 - 2026-12-09, **LC3 Mapper**: help card in the Settings view (component "Help card"): every LC3
@@ -390,11 +385,8 @@ This is the single source of truth for how devices look. When you build or chang
   with a transparent textedit 2 px lower inside (component "Text field").
 - 2026-12-09, **LC3 Mapper**: the reference device was renamed from Mapper (folder
   `lc3-mapper/`, `LC3 Mapper.amxd`, title `LC3 MAPPER` at 10 pt to fit left of the gear).
-- 2026-12-09, **LC3 Mapper 1.2**: Track < > cycle through the LC3 Mappers again, Shift + Track < >
-  go to Pin A / Pin B (help rows and pin hints follow); the LED colours stay (light blue, deeper
-  blue with Shift).
-- 2026-12-09, **LC3 Mapper 1.2**: the Lock is a state of the LC3: moving it with Track < > or
-  Shift + Track < > keeps it on and moves it to the LC3 Mapper reached (Page Up stays bright green).
+- 2026-12-09, **LC3 Mapper 1.2**: Track < > cycle through the LC3 Mappers again.
+- 2026-12-09, **LC3 Mapper 1.2**: the Lock is a state of the LC3: moving it with Track < > keeps it on and moves it to the LC3 Mapper reached (Page Up stays bright green).
 - 2026-12-09, **Arpeggiation**: components Menu, Value meter, Static dial label, Group
   separator; layout rules Wider sidebar and Item panel. Not yet checked in Live.
 - 2026-12-10, **Arpeggiation**: a small toggle (`live.text` mode 1, 28 × 18, "Thru") next to a
@@ -442,3 +434,7 @@ This is the single source of truth for how devices look. When you build or chang
   range encoders lit in the knob's colour dim at 0 %, full at 100 %; empty slots and unused
   encoders dark; buttons 5-8 yellow when a range can go back to 0-100 %. Help card: presets on
   one row, a row for the page.
+- 2026-12-13, **LC3 Mapper 1.4**: the shortcut toggles of the Settings card are gone: Sticky alone
+  (y 30, hint y 50), Reset all knobs at y 82. Track < > have one colour (light blue): Shift no
+  longer changes them, since Shift + Track < > does the same as Track < >. Help card: a row for
+  Track < > on the EDIT KNOB page in place of the Shift + Track row.

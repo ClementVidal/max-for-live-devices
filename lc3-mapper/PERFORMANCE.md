@@ -93,7 +93,7 @@ appelait les 16 Mappers. Maintenant ils sont libérés dès qu'un Mapper lâche 
 - il se retire du Global, arrête ses observers et ses 13 timers, même si Max libère l'instance
   de toute façon ;
 - **s'il avait le LC3**, il le lâche comme dans un Track > : LEDs et mode DAW restent, et un
-  autre Mapper le reprend en moins d'une seconde (piste sélectionnée, sinon Pin A, Pin B ou
+  autre Mapper le reprend en moins d'une seconde (piste sélectionnée, sinon le
   premier du Set). Si personne ne le reprend dans les 5 s, le LC3 repasse en mode normal ;
 - si c'était le **dernier** Mapper du Set, le LC3 est rendu à Live (contrôles relâchés, mode
   normal).

@@ -25,15 +25,15 @@
 //   storepreset p        launchcontrol.js: Shift + bottom button p, save the knobs in preset p
 //   (sel k also comes from launchcontrol.js: an encoder touched)
 //   gear v               ⚙ button: open / close the Settings (in place of the knobs and the card)
-//   pin i v / stickymode v Settings toggles: Pin A (i 0), Pin B (i 1), Sticky (Launch Control 3)
-//   setpin i v, setsticky v launchcontrol.js: settings changed by another LC3 Mapper
+//   stickymode v         Settings toggle: Sticky (Launch Control 3)
+//   setsticky v          launchcontrol.js: Sticky changed by another LC3 Mapper
 //
 // Outlets:
 //   0: "r value"     r = remote index (k*4+s), value 0..1  -> live.remote~ left inlet (@normalized 1)
 //   1: "r id N"      -> live.remote~ right inlet (N = 0 releases the parameter)
 //   2: 1 / 0         -> live.map: start / stop listening for a click in Live
 //   3: "setwidth W"  -> live.thisdevice: device width follows the knob count
-//   4: knobcount / knobname / knobvalue / knobcolor / presetstate / settings / pin /
+//   4: knobcount / knobname / knobvalue / knobcolor / presetstate / settings /
 //      sticky / editstate -> launchcontrol.js
 //   5: getcount / delete i / new i name params... -> live.banks (Push banks)
 //
@@ -124,12 +124,9 @@ var LAYOUT = {
     settings: {
         settings_card: [0, 6, 270, 156],
         set_title: [10, 12, 250, 14],
-        set_pin0: [10, 30, 110, 18],
-        set_pin1: [126, 30, 110, 18],
-        set_pin_hint: [10, 50, 250, 12],      // right under its toggles, far from the next one
-        set_sticky: [10, 82, 110, 18],
-        set_sticky_hint: [10, 102, 250, 12],
-        reset_all: [10, 134, 110, 18],        // resets every knob and the presets (2 clicks)
+        set_sticky: [10, 30, 110, 18],
+        set_sticky_hint: [10, 50, 250, 12],   // right under its toggle, far from the next one
+        reset_all: [10, 82, 110, 18],        // resets every knob and the presets (2 clicks)
         // help card, right of the Settings card: what each LC3 control does (build.py HELP)
         help_card: [276, 6, 330, 156],
         help_title: [286, 12, 310, 14],
@@ -210,11 +207,9 @@ var currentPreset = -1;
 var storeMode = false;
 for (var p = 0; p < PRESETS; p++) presets[p] = null;
 
-// Settings (Launch Control 3). Pin A and Pin B are this LC3 Mapper's (one LC3 Mapper each per Set:
-// Shift + Track < / > go to it); Sticky is the LC3's, shared by all the LC3 Mappers of the Set
-// (launchcontrol.js keeps them in step). All saved with the Set.
+// Settings (Launch Control 3). Sticky is the LC3's, shared by all the LC3 Mappers of the Set
+// (launchcontrol.js keeps them in step). Saved with the Set.
 var settingsOpen = false;
-var pins = [false, false];
 var sticky = true;                // on by default (a new device, a Set saved without it)
 
 function emptySlot() {
@@ -494,13 +489,11 @@ function refreshPresets() {
 }
 
 function refreshSettings() {
-    uiSet("set_pin0", pins[0] ? 1 : 0);
-    uiSet("set_pin1", pins[1] ? 1 : 0);
     uiSet("set_sticky", sticky ? 1 : 0);
 }
 
 function sendSettings() {
-    outlet(4, "settings", pins[0] ? 1 : 0, pins[1] ? 1 : 0, sticky ? 1 : 0);
+    outlet(4, "settings", sticky ? 1 : 0);
 }
 
 // ---------------------------------------------------------------- inlet
@@ -657,28 +650,11 @@ function gear(v) {
     refreshSettings();
 }
 
-function pin(i, v) {
-    i = Number(i);
-    if (i !== 0 && i !== 1) return;
-    pins[i] = !!Number(v);
-    refreshSettings();
-    outlet(4, "pin", i, pins[i] ? 1 : 0);
-    notifyclients();
-}
-
 // (not named sticky: that is the state)
 function stickymode(v) {
     sticky = !!v;
     refreshSettings();
     outlet(4, "sticky", sticky ? 1 : 0);
-    notifyclients();
-}
-
-function setpin(i, v) {
-    i = Number(i);
-    if ((i !== 0 && i !== 1) || pins[i] === !!Number(v)) return;
-    pins[i] = !!Number(v);
-    refreshSettings();
     notifyclients();
 }
 
@@ -1061,7 +1037,7 @@ function getvalueof() {
                 out.push([k, s, t.path, t.lo, t.hi]);
         }
     return JSON.stringify({ t: out, p: presets, n: names, c: currentPreset, col: colors,
-                            pin: [pins[0] ? 1 : 0, pins[1] ? 1 : 0], st: sticky ? 1 : 0 });
+                            st: sticky ? 1 : 0 });
 }
 
 function setvalueof() {
@@ -1101,9 +1077,6 @@ function applyState(str) {
         var ci = data.col ? data.col[k] : undefined;
         colors[k] = (typeof ci === "number" && ci >= 0 && ci < PALETTE.length) ? ci : DEFAULT_COLOR;
     }
-    var pd = data.pin || [data.m, 0];                // m: Main LC3 Mapper, before the pins
-    pins[0] = pd[0] === 1;
-    pins[1] = pd[1] === 1;
     sticky = data.st !== 0;
     data = data.t || [];
     for (k = 0; k < MAX_KNOBS; k++)
