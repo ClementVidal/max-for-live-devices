@@ -1,0 +1,125 @@
+# LC3 Mapper : rapport de performance (version 1.4)
+
+Passe faite le 2026-12-13 sur `launchcontrol.js` (le lien avec le Launch Control 3) et
+`mapper.js` (les knobs et leurs cibles).
+
+## En bref
+
+- **L'audio n'est pas en jeu.**
+  - Le JavaScript du device ne tourne jamais dans le thread audio : Max interdit la Live API
+    dans le thread haute priorité.
+  - Les valeurs des knobs partent vers leurs cibles par des `live.remote~`, l'objet prévu pour
+    ça (pas d'undo, pas d'appel Live API par valeur).
+- **Ce qui pouvait peser, c'est l'interface de Live.** Les appels Live API s'exécutent sur le
+  thread principal. La passe a donc compté ces appels pour chaque événement, et réduit ceux
+  qui grossissaient avec le nombre de Mappers ou de mappings.
+- **Deux bugs trouvés en mesurant**, corrigés :
+  - après avoir **déplacé** un Mapper sur une autre piste, le LC3 restait éteint (aucun Mapper
+    ne le reprenait) ;
+  - **supprimer** le Mapper lié relâchait puis reprenait les 49 contrôles du LC3 : 98
+    reconstructions de la MIDI map de Live d'un coup.
+- Rien dans le device ne boucle sans fin. Chaque tâche répétée a une fréquence fixe et faible,
+  et chaque parcours de la Live API a une limite.
+
+## Comment c'est mesuré
+
+`lc3-mapper/test/perf.js` charge 1, 4 ou 16 LC3 Mappers dans un faux Set Live qui partage le
+Global, comme dans Max, avec une horloge virtuelle. Pour chaque événement, il compte :
+
+| Colonne | Ce que c'est |
+|---|---|
+| api | objets `LiveAPI` créés (le coût principal d'un accès à Live) |
+| get / call | lectures de propriétés / appels de fonctions Live |
+| cb | rappels d'observers reçus par le JavaScript |
+| task | exécutions de `Task` (timers) |
+| midi | messages envoyés au LC3 |
+| grab | `grab_control` / `release_control` : chacun fait reconstruire la MIDI map de Live |
+| observers | observers actifs après l'événement |
+
+Ce sont des **comptes, pas des temps** : la durée réelle d'un appel Live API ne se mesure que
+dans Live. Pour relancer la mesure :
+
+```bash
+node lc3-mapper/test/perf.js
+```
+
+## Ce qui tourne en permanence (Set au repos)
+
+| Quoi | Fréquence | Coût |
+|---|---|---|
+| Poll de chaque Mapper (`launchcontrol.js`) | toutes les 100 ms | lit le Global partagé, aucun appel Live ; 1 `get` par seconde pour voir si le device a été déplacé |
+| Vérification des chemins des cibles (`mapper.js`) | toutes les secondes | 8 slots sur 64 par seconde, 1 objet LiveAPI par slot mappé ; tour complet en 8 s |
+| Envoi MIDI au LC3 | toutes les 10 ms, **seulement** s'il y a des messages en attente | s'arrête dès que la file est vide |
+| LEDs des valeurs | regroupées toutes les 40 ms pendant qu'on tourne | rien au repos |
+
+Au repos, avec 16 Mappers : 160 polls par seconde (lecture de variables, de l'ordre de la
+microseconde chacun), 16 `get` par seconde, et au plus 128 objets LiveAPI par seconde si les
+16 Mappers ont tous leurs 64 slots mappés. Avec 4 Mappers de 16 mappings : 8 par seconde.
+
+### Observers actifs
+
+| Qui | Nombre | Rôle |
+|---|---|---|
+| Chaque Mapper | 3 | piste sélectionnée, nom de sa piste, nom du device |
+| Chaque Mapper (`mapper.js`) | 2 | pistes et pistes de retour ajoutées, supprimées ou déplacées |
+| **Seulement** le Mapper qui a le LC3 | 49 | 16 encodeurs, 16 touchers, 8 boutons, Shift, Track / Page |
+
+Avant la passe, chaque Mapper qui avait eu le LC3 une fois **gardait ses 49 observers**. Dans
+un Set de 16 Mappers parcourus, ça faisait jusqu'à 830 observers, et chaque valeur d'encodeur
+appelait les 16 Mappers. Maintenant ils sont libérés dès qu'un Mapper lâche le LC3 :
+97 observers pour 16 Mappers, et une valeur d'encodeur n'appelle qu'un seul Mapper.
+
+## Événement par événement (16 Mappers)
+
+| Événement | api avant → après | Autres changements |
+|---|---|---|
+| Ouverture du Set | 231 → 199 | une fois ; 49 grabs (contrôles pris une seule fois pour tout le Set) |
+| Sélectionner une piste **sans** Mapper | 81 → **0** | la piste sélectionnée vient de la notification ; chaque Mapper publie sa piste dans le Global |
+| Sélectionner la piste d'un autre Mapper | 109 → 56 | 56 : le Mapper qui prend le LC3 crée ses 49 observers |
+| Tourner un encodeur (100 valeurs) | 0 → 0 | cb : 1 Mapper appelé par valeur au lieu de tous ceux qui avaient eu le LC3 |
+| Track > (passer au Mapper suivant) | 20 → 69 | +49 : les observers du nouveau Mapper (le prix de la libération ci-dessus, une fois par changement) |
+| Ajouter un Mapper | 11 → 9 | |
+| Déplacer un Mapper sur une autre piste | 87 → 65 | **corrigé** : le LC3 suit maintenant le Mapper déplacé |
+| Supprimer le Mapper qui a le LC3 | grabs 98 → **49** | plus de DAW off / on ni d'effacement du LC3 : il passe comme dans un Track > |
+
+## Ajout, suppression, déplacement
+
+**Ajouter un Mapper :**
+- il trouve sa piste (2 à 3 lectures), s'inscrit dans le Global et crée ses 3 observers ;
+- `mapper.js` envoie l'état aux 64 `live.remote~` et crée ses banks Push et ses 2 observers ;
+- les autres Mappers ne font rien.
+
+**Supprimer un Mapper :**
+- il se retire du Global, arrête ses observers et ses 13 timers, même si Max libère l'instance
+  de toute façon ;
+- **s'il avait le LC3**, il le lâche comme dans un Track > : LEDs et mode DAW restent, et un
+  autre Mapper le reprend en moins d'une seconde (piste sélectionnée, sinon Pin A, Pin B ou
+  premier du Set). Si personne ne le reprend dans les 5 s, le LC3 repasse en mode normal ;
+- si c'était le **dernier** Mapper du Set, le LC3 est rendu à Live (contrôles relâchés, mode
+  normal).
+
+**Déplacer un Mapper :**
+- sur la même piste : rien à faire ;
+- vers une autre piste : il s'en aperçoit à la sélection suivante (Live sélectionne
+  généralement la piste où on le dépose), ou au pire en une seconde (1 lecture par seconde).
+  Il suit alors le nom de sa nouvelle piste et publie sa nouvelle piste aux autres Mappers ;
+- les chemins des paramètres mappés, enregistrés avec le Set pour retrouver les cibles à la
+  réouverture, sont revérifiés tout de suite quand des pistes bougent, et sinon en 8 s au plus.
+
+**Glisser un range** (champ du device ou encodeur en EDIT KNOB) : l'état du Set est enregistré
+une fois le geste fini (300 ms), et non plus à chaque pas.
+
+## Ce qui n'est pas vérifiable ici
+
+- **Les temps réels** dans Live : la mesure compte les appels, elle ne les chronomètre pas.
+  Pour vérifier :
+  1. ouvrir un Set avec beaucoup de Mappers ;
+  2. tourner un encodeur et changer de piste rapidement ;
+  3. regarder si l'interface de Live reste fluide (le CPU meter de Live mesure l'audio, pas
+     l'interface).
+- **Le déplacement d'un device dans Live** : la doc Cycling '74 ne dit pas si Live garde
+  l'instance JavaScript ou la recrée. Les deux cas sont gérés : si elle est recréée, c'est un
+  ajout plus une suppression, et la reprise du LC3 s'applique.
+- **Les observers arrêtés** avec `property = ""` : c'est la pratique courante, mais la doc ne
+  le décrit pas. Si Live ne les arrêtait pas, on reviendrait au coût d'avant (rappels ignorés
+  par les Mappers sans le LC3), sans bug.

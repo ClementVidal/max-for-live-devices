@@ -219,6 +219,9 @@ device (Info View de Live) et en bas de la page d'aide.
   `node lc3-mapper/test/mapper.test.js` et `node lc3-mapper/test/launchcontrol.test.js`.
   `mapper.test.js` vérifie aussi que la mise en page de `mapper.js` (`LAYOUT`) correspond au
   device construit : changer l'une sans l'autre fait échouer le test.
+- `test/perf.js` : plusieurs LC3 Mappers dans un faux Set, travail Live API compté par
+  événement (`node lc3-mapper/test/perf.js`). Résultats et explications : `PERFORMANCE.md`.
+  À relancer après tout changement des observers, des timers ou du lien avec le LC3.
 - UI : suivre `.claude/skills/m4l-design-system/SKILL.md` (et y consigner tout changement).
 
 JS en ES5 (le moteur v8 de Max l'accepte, et les tests le font tourner tel quel).
