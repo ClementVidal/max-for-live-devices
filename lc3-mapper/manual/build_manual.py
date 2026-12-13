@@ -2,12 +2,12 @@
 
     .venv/bin/python lc3-mapper/manual/build_manual.py
 
-The version comes from build.py (VERSION), the version history from README.md (## Versions):
-one source each. Run it at every version, with build.py, and commit the PDF with the sources.
+The version comes from build.py (VERSION). The manual is in English and keeps its own version
+history (## Version history in manual.md). Run it at every version, with build.py, and commit
+the PDF with the sources.
 
 manual.md is a small Markdown: # / ## / ### headings, paragraphs, "- " lists, "1. " lists,
-tables (| a | b |, the second row |---|), **bold**, `code`, and two placeholders:
-{{LC3_DIAGRAM}} (the Launch Control 3 map) and {{VERSIONS}} (README's version history).
+tables (| a | b |, the second row |---|), **bold**, `code`, and {{VERSION}}.
 Fonts: the PDF base fonts (Helvetica, Courier), so it builds anywhere without font files;
 characters they lack are replaced (see ASCII_FOR).
 """
@@ -15,13 +15,12 @@ import datetime
 import re
 from pathlib import Path
 
-from reportlab.graphics.shapes import Circle, Drawing, Rect, String
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_LEFT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
-from reportlab.platypus import (KeepTogether, ListFlowable, ListItem, PageBreak, Paragraph,
+from reportlab.platypus import (ListFlowable, ListItem, Paragraph,
                                 SimpleDocTemplate, Spacer, Table, TableStyle)
 
 HERE = Path(__file__).resolve().parent
@@ -44,12 +43,6 @@ ASCII_FOR = {"›": ">", "→": "->", "←": "<-", "⚙": "engrenage",
 def version():
     m = re.search(r'^VERSION = "([^"]+)"', (DEVICE / "build.py").read_text(), re.M)
     return m.group(1)
-
-
-def versions_section():
-    readme = (DEVICE / "README.md").read_text()
-    m = re.search(r"^## Versions\n(.*?)(?=\nLe numéro de version|\n## )", readme, re.S | re.M)
-    return m.group(1).strip()
 
 
 def clean(text):
@@ -78,62 +71,6 @@ H2 = ParagraphStyle("h2", fontName="Helvetica-Bold", fontSize=15, leading=19, te
 H3 = ParagraphStyle("h3", fontName="Helvetica-Bold", fontSize=11, leading=14, textColor=TEXT,
                     spaceBefore=9, spaceAfter=4, keepWithNext=1)
 CAPTION = ParagraphStyle("caption", parent=BODY, fontSize=8, leading=10, textColor=DIM)
-
-
-# ---------------------------------------------------------------- the LC3 map
-def led(rgb):
-    """An LC3 LED level (0-127, linear) as a screen colour (gamma 2.2, as launchcontrol.js)."""
-    return colors.Color(*[(v / 127.0) ** (1 / 2.2) for v in rgb])
-
-
-def lc3_diagram():
-    w, h = 170 * mm, 62 * mm
-    d = Drawing(w, h)
-    d.add(Rect(0, 0, w, h, rx=8, ry=8, fillColor=colors.HexColor("#202226"), strokeColor=None))
-    grey = led([85, 85, 85])
-    x0, pitch = 16 * mm, 14 * mm
-    for row, y in ((0, h - 14 * mm), (1, h - 30 * mm)):
-        for i in range(8):
-            x = x0 + i * pitch
-            d.add(Circle(x, y, 4.6 * mm, fillColor=colors.HexColor("#3A3D43"),
-                         strokeColor=grey, strokeWidth=1.6))
-            d.add(String(x, y - 1.2 * mm, str(row * 8 + i + 1), fontName="Helvetica-Bold",
-                         fontSize=8, fillColor=colors.white, textAnchor="middle"))
-    by = 7 * mm
-    for i in range(8):
-        x = x0 + i * pitch
-        fill = led([127, 84, 16]) if i == 0 else led([24, 24, 28]) if i < 3 else colors.black
-        d.add(Rect(x - 5 * mm, by, 10 * mm, 6 * mm, rx=1.5, ry=1.5, fillColor=fill,
-                   strokeColor=colors.HexColor("#555A62"), strokeWidth=0.6))
-        d.add(String(x, by + 1.9 * mm, str(i + 1), fontName="Helvetica", fontSize=7,
-                     fillColor=colors.white, textAnchor="middle"))
-    # function buttons, with their resting LED colour
-    fx = x0 + 8 * pitch + 6 * mm
-    func = [("Page Up", [6, 26, 8], h - 14 * mm), ("Page Down", [20, 5, 0], h - 24 * mm),
-            ("Track <", [3, 12, 30], h - 34 * mm), ("Track >", [3, 12, 30], h - 44 * mm),
-            ("Shift", None, by)]
-    for name, rgb, y in func:
-        d.add(Rect(fx, y - 2.5 * mm if name != "Shift" else y, 9 * mm, 6 * mm, rx=1.5, ry=1.5,
-                   fillColor=led(rgb) if rgb else colors.HexColor("#3A3D43"),
-                   strokeColor=colors.HexColor("#555A62"), strokeWidth=0.6))
-        d.add(String(fx + 11 * mm, (y - 0.6 * mm) if name != "Shift" else y + 1.9 * mm, name,
-                     fontName="Helvetica", fontSize=8, fillColor=colors.white))
-    d.add(String(x0 - 9 * mm, h - 15 * mm, "1-8", fontName="Helvetica", fontSize=6.5,
-                 fillColor=colors.HexColor("#9AA0A8"), textAnchor="middle"))
-    d.add(String(x0 - 9 * mm, h - 31 * mm, "9-16", fontName="Helvetica", fontSize=6.5,
-                 fillColor=colors.HexColor("#9AA0A8"), textAnchor="middle"))
-    return d
-
-
-def diagram_block():
-    return KeepTogether([
-        lc3_diagram(), Spacer(1, 3),
-        Paragraph(inline("Schéma logique du Launch Control 3, pas à l'échelle : 16 encodeurs "
-                         "en 2 rangées (les knobs du device, à la même place ; avec 8 knobs, "
-                         "les 4 de gauche de chaque rangée), 8 boutons (presets ; ici le preset "
-                         "1 courant, 2 et 3 enregistrés) et les boutons de fonction, avec "
-                         "leur couleur au repos."), CAPTION),
-        Spacer(1, 6)])
 
 
 # ---------------------------------------------------------------- Markdown
@@ -177,16 +114,9 @@ def parse(md):
         if not line.strip():
             i += 1
             continue
-        if line.strip() == "{{LC3_DIAGRAM}}":
-            # its heading stays with it (keepWithNext does not hold before a KeepTogether)
-            head = [story.pop()] if story and isinstance(story[-1], Paragraph) \
-                and story[-1].style in (H2, H3) else []
-            story.append(KeepTogether(head + [diagram_block()]))
-            i += 1
-            continue
         if line.startswith("# "):
             story.append(Paragraph(inline(line[2:]), TITLE))
-            story.append(Paragraph(inline(f"Manuel de référence, {datetime.date.today():%Y-%m-%d}"),
+            story.append(Paragraph(inline(f"Reference manual, {datetime.date.today():%Y-%m-%d}"),
                                    CAPTION))
             story.append(Spacer(1, 10))
             i += 1
@@ -240,7 +170,7 @@ def footer(canvas, doc):
     canvas.saveState()
     canvas.setFont("Helvetica", 7.5)
     canvas.setFillColor(DIM)
-    canvas.drawString(20 * mm, 10 * mm, clean(f"LC3 Mapper {version()} - manuel de référence - MAIIRE"))
+    canvas.drawString(20 * mm, 10 * mm, clean(f"LC3 Mapper {version()} - Reference manual - MAIIRE"))
     canvas.drawRightString(190 * mm, 10 * mm, str(doc.page))
     canvas.setStrokeColor(ACCENT)
     canvas.setLineWidth(1.2)
@@ -250,11 +180,10 @@ def footer(canvas, doc):
 
 def main():
     md = SOURCE.read_text().replace("{{VERSION}}", version())
-    md = md.replace("{{VERSIONS}}", versions_section())
     doc = SimpleDocTemplate(str(OUT), pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm,
                             topMargin=16 * mm, bottomMargin=18 * mm,
-                            title=f"LC3 Mapper {version()} - Manuel de référence",
-                            author="MAIIRE", subject="LC3 Mapper, device Max for Live")
+                            title=f"LC3 Mapper {version()} - Reference manual",
+                            author="MAIIRE", subject="LC3 Mapper, a Max for Live device")
     doc.build(parse(md), onFirstPage=footer, onLaterPages=footer)
     print(f"built {OUT}")
 

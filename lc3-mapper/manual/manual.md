@@ -1,214 +1,262 @@
 # LC3 Mapper {{VERSION}}
 
-Manuel de référence. Par **MAIIRE**. Pour Ableton Live 12.4 et Max 9.1.4 (macOS), avec un
-Novation Launch Control 3 (pas le XL).
+LC3 Mapper is a Max for Live audio effect by **MAIIRE**. It gives you up to **16 knobs**, and
+each knob controls **up to 4 parameters of your Live Set** at once. You play the knobs with the
+mouse, with automation, with Push, or with a **Novation Launch Control 3**, which can also
+map parameters and set the knobs up without touching the computer.
 
-LC3 Mapper est un device Max for Live (Audio Effect). Il offre jusqu'à **16 knobs**, et chaque
-knob pilote **jusqu'à 4 paramètres de Live** : paramètre de device, macro de rack, volume, pan
-ou send. Chaque cible a sa propre plage min / max. Le device garde aussi **8 presets** de
-valeurs de knobs. Il se pilote depuis un **Launch Control 3** (encodeurs, écrans, LEDs, et
-mapping presque sans souris), et ses paramètres sont rangés en banks pour **Push**.
+Requirements: Ableton Live 12.4 and Max 9.1.4 (macOS). The controller is the Launch Control 3,
+not the Launch Control XL. Audio passes through the device unchanged, so it can sit on any
+track.
 
-Le son traverse le device sans être modifié : on peut le poser sur n'importe quelle piste.
+## Concepts
+
+| Term | Meaning |
+|---|---|
+| Knob | One of the device's 16 dials. Each knob is a Live parameter (`Knob 1` to `Knob 16`). |
+| Target | A Live parameter that a knob controls: a device parameter, a rack macro, a track's volume, pan or send. |
+| Slot | One of a knob's 4 places for a target. Each slot has its own range. |
+| Range | A slot's Min and Max: the target's value when its knob is at 0 % and at 100 %. |
+| Preset | A saved set of values for all 16 knobs. Each LC3 Mapper has 8. |
+| LC3 | The Novation Launch Control 3. It controls one LC3 Mapper at a time: the one that "has" it. |
 
 ## Installation
 
-### Le device
+### The device
 
-Glisser `LC3 Mapper.amxd` sur une piste. C'est le seul fichier nécessaire : le code JavaScript
-est embarqué dedans. On peut poser plusieurs LC3 Mapper dans un Set, par exemple un par piste.
+Drag `LC3 Mapper.amxd` onto a track. It is the only file needed: the JavaScript code is built
+into it. A Set can hold several LC3 Mappers, for example one per track.
 
-### Le Launch Control 3, une fois
+### The Launch Control 3 (once)
 
-Dans Live > Settings > Link, Tempo & MIDI :
+In Live, open Settings > Link, Tempo & MIDI:
 
-- **Control Surface** : `MaxForLive`, dans un emplacement libre.
-- **Input** et **Output** de cet emplacement : le port **DAW** du Launch Control 3 (pas son
-  port MIDI principal).
-- **Aucun emplacement ne doit utiliser le script Novation `Launch Control 3`.** Mettre sa
-  Control Surface sur `None`, et pas seulement ses ports. Relancer Live si besoin. Sinon, ce
-  script reçoit les boutons (mute / solo des pistes) et redessine ses couleurs par-dessus.
+- **Control Surface**: choose `MaxForLive` in a free slot.
+- **Input** and **Output** of that slot: the Launch Control 3's **DAW** port (not its main
+  MIDI port).
+- **No slot may use Novation's `Launch Control 3` script.** Set that Control Surface to
+  `None`, not just its ports, and restart Live if needed. Otherwise the script takes the
+  buttons (track mute / solo) and repaints their colours over LC3 Mapper's.
 
-En bas à gauche du device, l'état du LC3 s'affiche : `LC3: linked` (ce LC3 Mapper a le LC3),
-`LC3: locked` (il l'a et le garde), `LC3: idle`, ou `LC3: set MaxForLive` (il manque le
-réglage ci-dessus).
+The bottom-left corner of the device shows the LC3's status:
 
-## Le device dans Live
-
-L'Info View de Live (en bas à gauche) explique chaque contrôle qu'on survole.
-
-### Colonne de gauche
-
-| Contrôle | Rôle |
+| Status | Meaning |
 |---|---|
-| Engrenage (à droite de LC3 MAPPER) | Ouvre les Settings et la page d'aide ; un 2e clic revient aux knobs. |
-| KNOBS 2 / 4 / 8 / 16 | Nombre de knobs affichés ; le device se redimensionne. Un knob masqué libère ses cibles mais garde son mapping. |
-| 1 à 8 | Presets : un appui rappelle les valeurs des 16 knobs. Orange = courant, grisé = vide. Paramètres Live Preset 1 à Preset 8, mappables en MIDI. |
-| Store | Activé, un appui sur un preset y enregistre les valeurs actuelles. |
-| LC3: | État du Launch Control 3 (voir Installation). |
+| `LC3: linked` | This LC3 Mapper has the LC3. |
+| `LC3: locked` | This LC3 Mapper has the LC3 and keeps it (Lock, see below). |
+| `LC3: idle` | Another LC3 Mapper has the LC3, or none does. |
+| `LC3: set MaxForLive` | The Control Surface above is missing. |
+
+## The device in Live
+
+Hover over any control: Live's Info View (bottom left of Live's window) says what it does.
+
+### Left column
+
+| Control | What it does |
+|---|---|
+| Gear button (right of LC3 MAPPER) | Opens the Settings and the help page. Click again to return to the knobs. |
+| KNOBS 2 / 4 / 8 / 16 | How many knobs are shown; the device resizes. A hidden knob stops controlling its targets but keeps them: show it again and they come back. |
+| 1 to 8 | Recall a preset: the 16 knobs jump to its values. Orange: the current preset. Greyed out: empty. Each is a Live parameter (`Preset 1` to `Preset 8`), so it can be MIDI-mapped. |
+| Store | Turn it on, then click a preset to save the current knob values in it. |
+| LC3: | The LC3's status (see Installation). |
 
 ### Knobs
 
-- Chaque knob est un paramètre Live (`Knob 1` à `Knob 16`) : il s'automatise et se mappe en
-  MIDI comme n'importe quel paramètre.
-- Un clic sur **le nom** sous un knob, ou sur sa barre de couleur, le sélectionne (surligné en
-  orange) et affiche ses cibles dans le panneau de droite.
-- Un nom grisé signale un knob qui ne pilote rien.
+- Turn a knob to move all its targets. Knobs can be automated and MIDI-mapped like any Live
+  parameter.
+- Click a knob's **name** (or the colour bar above it) to select it. It is highlighted in
+  orange and its targets appear in the panel on the right.
+- A greyed-out name means the knob controls nothing yet.
 
-### Panneau de droite (le knob sélectionné)
+### Right panel (the selected knob)
 
-| Contrôle | Rôle |
+| Control | What it does |
 |---|---|
-| Champ de nom | Taper un nom puis Entrée (24 caractères max). Vide : `Knob N`. Un knob sans nom prend celui de sa première cible quand on la mappe (`Echo Feedback`, `Bass Send A`). |
-| Bouton de couleur | Ouvre les 16 couleurs (palette des clips de Live). La couleur teinte l'arc du knob, sa barre, le titre et la LED de son encodeur sur le LC3. |
-| Reset knob | Sous les couleurs : remet le knob à neuf (cibles libérées, valeur 0, nom et couleur par défaut). |
-| Map | Activé, le prochain clic sur un paramètre dans Live le mappe sur cet emplacement. |
-| Min / Max | Valeur de la cible quand le knob est à 0 % et à 100 %. Min plus grand que Max inverse le sens. |
-| x | Supprime la cible : le paramètre redevient normal. |
+| Name field | Type a name and press Enter (24 characters max). Leave it empty to get `Knob N` back. A knob that still has its default name takes the name of its first target when you map one (for example `Echo Feedback`). |
+| Colour button | Opens the 16 colours (Live's clip colours). The colour is used for the knob's arc and bar, the panel title and the knob's encoder LED on the LC3. |
+| Reset knob | Below the colours (when they are open): clears the knob. Its targets are released, its value goes to 0, its name and colour go back to the defaults. |
+| Map | Turn it on, then click a parameter in Live: it becomes this slot's target. |
+| Min / Max | The target's value when the knob is at 0 % and at 100 %. Set Min above Max to reverse the direction. |
+| x | Removes the target. The parameter goes back to normal. |
 
-La ligne d'un emplacement affiche `Device > Paramètre`, ou `Piste > Send A` pour le mixer.
-Un tiret signale un emplacement libre ; Min, Max et x restent grisés tant qu'il est vide.
+Each slot line shows its target as `Device > Parameter`, or `Track > Send A` for mixer
+controls. A dash means the slot is empty; Min, Max and x stay greyed out until it has a target.
 
-### Règles de mapping
+### Mapping rules
 
-- Une cible mappée est « prise » : elle apparaît grisée dans Live et suit le knob, sans créer
-  d'étapes d'annulation.
-- Un paramètre ne peut être mappé qu'une fois (`Already on <knob>`). Les paramètres du LC3
-  Mapper lui-même sont refusés, tout comme les clics sur autre chose qu'un paramètre ; Map
-  reste alors actif pour cliquer à nouveau.
-- Les cibles sont retrouvées par leur chemin dans Live, mis à jour quand on déplace des pistes
-  ou des devices. Une cible supprimée disparaît de la liste.
+- A mapped target is "taken": Live shows it greyed out, and it follows the knob. Turning the
+  knob adds no steps to Live's undo history.
+- A parameter can be mapped only once in the Set. Mapping it again shows
+  `Already on <knob name>`.
+- LC3 Mapper's own parameters cannot be mapped, and a click on anything that is not a
+  parameter is refused. Map stays on so you can click again.
+- Targets are found again by their position in the Set, which is updated when you move tracks
+  or devices. A target whose parameter is deleted disappears from its slot.
 
-### Settings (engrenage)
+### Settings (gear button)
 
-Les Settings remplacent les knobs et le panneau de droite. À droite, une page d'aide rappelle
-chaque commande du LC3.
+The Settings replace the knobs and the right panel. On their right, a help page lists what
+each LC3 control does.
 
-- **Sticky** (activé par défaut) : quand on sélectionne une piste sans LC3 Mapper, le LC3
-  reste sur le dernier LC3 Mapper. Désactivé, le LC3 est relâché (il revient à son mode normal
-  après 1,5 s). Ce réglage vaut pour tout le Set.
-- **Reset all knobs** : remet le device à neuf (toutes les cibles libérées, knobs à 0, noms et
-  couleurs par défaut, presets vidés). Il faut deux clics : le premier demande confirmation
-  (bouton rouge, 3 s). Le nombre de knobs et le réglage Sticky ne changent pas.
+- **Sticky** (on by default): when you select a track that has no LC3 Mapper, the LC3 stays
+  with the LC3 Mapper it was on. Off: the LC3 is released and returns to its normal mode after
+  1.5 seconds. This setting is shared by every LC3 Mapper in the Set.
+- **Reset all knobs**: clears the whole device. All targets are released, the knobs go to 0
+  with their default names and colours, and the presets are emptied. It takes two clicks: the
+  first turns the button red (`Click again: reset`) for 3 seconds. The knob count and Sticky do
+  not change.
 
-## Le Launch Control 3
+## The Launch Control 3
 
-{{LC3_DIAGRAM}}
+### Quick reference
 
-### Référence rapide
-
-| Commande | Action |
+| Control | Action |
 |---|---|
-| Encodeur 1 à 16 | Pilote le knob placé au même endroit dans le device. |
-| Toucher un encodeur | Affiche son écran (nom, valeur) et sélectionne son knob dans le device. |
-| Bouton 1 à 8 | Rappelle le preset 1 à 8. |
-| Shift + bouton 1 à 8 | Enregistre les knobs dans le preset 1 à 8. |
-| Track < / > | LC3 Mapper précédent / suivant du Set, sans changer la piste sélectionnée. |
-| Page Up | Lock : le LC3 reste sur ce LC3 Mapper. Un 2e appui le déverrouille. |
-| Shift + Page Up | Live montre ce LC3 Mapper (sa piste et le device sélectionnés). |
-| Page Down | Mode édition EDIT MAP, puis EDIT KNOB, puis sortie. |
+| Encoders | Each encoder turns the knob in the same position in the device, which shows its knobs on two rows like the LC3. With 16 knobs, encoders 1 to 16 are knobs 1 to 16. With 8 knobs, knobs 1 to 4 are on encoders 1 to 4 and knobs 5 to 8 on encoders 9 to 12. |
+| Touch an encoder | Shows its screen (name and value) and selects its knob in the device. |
+| Buttons 1 to 8 | Recall presets 1 to 8. |
+| Shift + buttons 1 to 8 | Save the knobs' values in presets 1 to 8. |
+| Track < / Track > | Move the LC3 to the previous / next LC3 Mapper in the Set. The track selected in Live does not change. (On the EDIT KNOB page: previous / next knob.) |
+| Page Up | Lock: the LC3 stays on this LC3 Mapper. Press again to unlock. |
+| Shift + Page Up | Shows this LC3 Mapper in Live: selects its track and the device, and opens the device view. |
+| Page Down | Edit mode. Each press goes to the next step: EDIT MAP page, EDIT KNOB page, then off. |
 
-### Écrans
+The Mode and Function buttons are not used. The LC3 handles them itself, and pressing Mode +
+Function changes the LC3's mode, which breaks the link with LC3 Mapper.
 
-- **Écran au repos** : `LC3 MAPPER`, le nom de la piste puis, en grand, le nom du device dans
-  Live (`LC3 Mapper`, ou le nom qu'on lui a donné en le renommant).
-- **Écran d'un encodeur** : le nom du knob et sa valeur. Un knob qui n'a **qu'une cible**
-  affiche la valeur de cette cible telle que Live l'écrit (`1.20 kHz`, `-6.0 dB`, `Mid`), en
-  tenant compte de son min / max. Avec plusieurs cibles, ou aucune, il affiche son % (0 à 100).
+### Screens
+
+- **Main display, at rest**: `LC3 MAPPER`, the track's name, then (in large type) the device's
+  name in Live. Rename LC3 Mappers in Live to tell them apart here.
+- **Encoder screen** (when you touch or turn an encoder): the knob's name and its value.
+  - A knob with **one target** shows that target's value as Live displays it (Min and Max
+    taken into account): `1.20 kHz`, `-6.0 dB`, `Mid`.
+  - A knob with several targets, or none, shows its position from 0 to 100 %.
 
 ### LEDs
 
-| Élément | Au repos | Actif |
+| Control | Normally | When active |
 |---|---|---|
-| Encodeurs | couleur du knob, faible à 0 % | pleine à 100 % |
-| Boutons 1 à 8 | gris = preset enregistré, éteint = vide | orange = preset courant ; rouge clignotant avec Shift |
-| Track < > | bleu clair, toujours | |
-| Page Up | vert faible | vert vif = Lock ; violet léger avec Shift |
-| Page Down | orange faible | orange vif = EDIT MAP ; jaune = EDIT KNOB |
+| Encoders | The knob's colour; the brightness follows the knob: dim at 0 % | Full brightness at 100 % |
+| Buttons 1 to 8 | Grey: a saved preset. Off: an empty preset | Orange: the current preset. Blinking red while Shift is held |
+| Track < > | Light blue | |
+| Page Up | Dim green | Bright green: locked. Light violet while Shift is held |
+| Page Down | Dim orange | Bright orange: EDIT MAP. Yellow: EDIT KNOB |
 
-Les boutons Mode et Function ne sont pas utilisés : le LC3 s'en sert lui-même (Mode + Function
-change son mode, ce qui casserait le lien).
+In edit mode, buttons 1 to 8 and some encoders show other things: see the two edit mode
+sections below.
 
-## Quel LC3 Mapper a le LC3
+## Which LC3 Mapper has the LC3
 
-- **La piste sélectionnée** : le LC3 va au LC3 Mapper de cette piste (le premier, s'il y en a
-  plusieurs).
-- **Piste sans LC3 Mapper** : avec Sticky, le LC3 reste où il est ; sans Sticky, il est
-  relâché.
-- **Track < >** : LC3 Mapper précédent / suivant du Set (ordre des pistes, puis retours, puis
-  master), sans changer la piste sélectionnée. Shift + Track < > fait la même chose.
-- **Lock (Page Up)** : le LC3 reste sur ce LC3 Mapper, quelle que soit la piste sélectionnée.
-  Le device affiche `LC3: locked`. Track < > le déplacent quand même : le Lock reste actif et
-  passe au LC3 Mapper atteint. Page Up à nouveau : le LC3 suit de nouveau la sélection.
-- **Ouverture d'un Set** : si la piste sélectionnée n'a pas de LC3 Mapper, le LC3 va au premier
-  LC3 Mapper du Set. Un Set s'ouvre toujours déverrouillé.
-- **Suppression** du LC3 Mapper qui a le LC3, ou de sa piste : un autre LC3 Mapper le prend
-  aussitôt (celui de la piste sélectionnée, sinon le premier du Set) et le Lock est retiré. Si
-  c'était le dernier LC3 Mapper du Set, le LC3 est entièrement libéré et revient à son mode
-  normal.
-- **Déplacer** un LC3 Mapper sur une autre piste : il suit sa nouvelle piste.
+- **Selecting a track** gives the LC3 to that track's LC3 Mapper (the first one, if the track
+  has several).
+- **Selecting a track without an LC3 Mapper**: with Sticky on, the LC3 stays where it is. With
+  Sticky off, it is released.
+- **Track < >** move the LC3 to the previous / next LC3 Mapper in Set order (tracks, then
+  return tracks, then the master). Shift + Track < > do the same.
+- **Lock (Page Up)** keeps the LC3 on this LC3 Mapper whatever track you select; the device
+  shows `LC3: locked`. Track < > still move the LC3: the Lock stays on and moves with it to the
+  LC3 Mapper reached. Press Page Up again to unlock: the LC3 follows the selected track again.
+- **Opening a Set**: if the selected track has no LC3 Mapper, the LC3 goes to the first LC3
+  Mapper in the Set. A Set always opens unlocked.
+- **Deleting** the LC3 Mapper that has the LC3 (or its track): another LC3 Mapper takes it at
+  once, the one on the selected track or else the first in the Set, and the Lock is turned off.
+  If it was the last LC3 Mapper in the Set, the LC3 is released completely and returns to its
+  normal mode.
+- **Moving** an LC3 Mapper to another track: it follows its new track.
 
-## Mode édition : EDIT MAP (Page Down)
+## Edit mode, EDIT MAP page: map parameters from the LC3
 
-Ce mode sert à mapper des paramètres depuis le LC3.
+Press **Page Down** once. The LC3's main display shows `EDIT` and the knob being edited.
 
-1. **Page Down** : l'écran affiche `EDIT` et le knob édité.
-2. **Toucher un encodeur** pour choisir le knob.
-3. **Bouton 1 à 4** : démarre le mapping du slot 1 à 4. Le bouton clignote dans la couleur du
-   knob.
-4. **Cliquer un paramètre dans Live** : son nom s'affiche sur l'écran du LC3 (`2? Echo > Time`),
-   mais rien n'est encore mappé. Un autre clic le remplace. Un refus (paramètre du LC3 Mapper,
-   déjà sur un autre knob) s'affiche aussi.
-5. **Le même bouton à nouveau** valide : le dernier paramètre cliqué est mappé. Sans clic, le
-   slot garde ce qu'il avait. Un autre bouton 1 à 4 abandonne ce slot et démarre l'autre.
-6. **Boutons 5 à 8** : effacent le slot 1 à 4 (rouges quand il y a quelque chose à effacer).
+1. **Touch an encoder** to choose which knob to edit.
+2. **Press button 1, 2, 3 or 4** to start mapping slot 1, 2, 3 or 4. The button blinks in the
+   knob's colour.
+3. **Click a parameter in Live.** Its name appears on the LC3's main display, for example
+   `2? Echo > Time`, but nothing is mapped yet. Click another parameter to replace it. If the
+   parameter cannot be mapped (one of LC3 Mapper's own, or already on another knob), the
+   display says why.
+4. **Press the same button again** to confirm: the last parameter you clicked is mapped. If you
+   clicked nothing, the slot keeps what it had. Pressing a different button 1 to 4 instead
+   cancels this slot and starts that one.
+5. **Buttons 5, 6, 7 and 8** clear slots 1, 2, 3 and 4. They are red when the slot has
+   something to clear.
 
-Boutons 1 à 4 : couleur du knob à pleine intensité (blanc pour le gris) = mappé, à peine allumé
-= vide. Pendant ce mode, les encodeurs pilotent toujours leurs cibles et Shift + bouton
-enregistre toujours un preset. Changer de LC3 Mapper fait sortir du mode.
+On this page, buttons 1 to 4 show the slots: the knob's colour at full brightness (white for
+grey knobs) means mapped, a faint glow means empty. The encoders still play their knobs, and
+Shift + a button still saves a preset. Moving the LC3 to another LC3 Mapper leaves edit mode.
 
-## EDIT KNOB (Page Down une 2e fois)
+## Edit mode, EDIT KNOB page: ranges and colour from the LC3
 
-Cette page règle les plages et la couleur du knob édité. Page Down passe au jaune, l'écran
-affiche `KNOB` et le nom du knob. Chaque colonne 1 à 4 correspond au slot du bouton en dessous.
+Press **Page Down** a second time. Page Down turns yellow and the main display shows `KNOB` and
+the knob's name. Columns 1 to 4 of the LC3 match the knob's slots 1 to 4:
 
-| Contrôle | Colonnes 1 à 4 | Colonne 5 |
+| Control | Columns 1 to 4 | Column 5 |
 |---|---|---|
-| Encodeur du haut (1 à 4, 5) | min du slot 1 à 4 | couleur du knob (16 couleurs) |
-| Encodeur du bas (9 à 12) | max du slot 1 à 4 | |
-| Bouton du bas (5 à 8) | remet le slot en 0-100 % (jaune s'il ne l'est pas) | |
+| Top encoders (1 to 5) | Min of slots 1 to 4 | The knob's colour (16 colours) |
+| Bottom encoders (9 to 12) | Max of slots 1 to 4 | |
+| Buttons 5 to 8 | Put slots 1 to 4 back to 0-100 % (yellow when they are not) | |
 
-- L'écran de chaque encodeur affiche par exemple `S2 MAX Echo > Time` et la valeur ; celui de
-  la couleur affiche son nom. Un slot vide reste éteint. Les autres encodeurs sont éteints.
-- **Track < >** : knob précédent / suivant. Toucher un encodeur ne change pas de knob ici.
-- **Page Down** une 3e fois : sortie, les encodeurs reviennent sur leurs knobs.
+- Each encoder screen names what it sets, for example `S2 MAX Echo > Time`, and shows the
+  value. The colour encoder shows the colour's name.
+- Encoders of empty slots, and the encoders not listed above, stay dark and do nothing.
+- **Track < >** select the previous / next knob. Touching an encoder does not change the knob
+  on this page.
+- Press **Page Down** a third time to leave edit mode: the encoders play their knobs again.
 
 ## Presets
 
-- 8 presets par LC3 Mapper, chacun avec les valeurs des 16 knobs.
-- **Rappeler** : bouton 1 à 8 du device ou du LC3. Les knobs bougent : un knob automatisé voit
-  son automation suspendue (bouton « Re-Enable Automation » de Live), comme partout dans Live.
-- **Enregistrer** : Store puis un preset dans le device, ou Shift + bouton sur le LC3.
+- Each LC3 Mapper has 8 presets. A preset holds the values of all 16 knobs.
+- **Recall**: buttons 1 to 8 on the device or on the LC3. The knobs move, so a knob with
+  automation has it suspended (Live's "Re-Enable Automation" button lights up), as with any
+  Live parameter.
+- **Save**: Store then a preset on the device, or Shift + a button on the LC3.
 
 ## Push
 
-Les paramètres sont rangés en banks de 8 : `Knobs` (ou `Knobs 1-8` et `Knobs 9-16` avec 16
-knobs), puis `Presets`. Push affiche le nom de paramètre Live (`Knob 1`), pas le nom donné dans
-le device ni sa couleur : Live ne lit ces noms qu'au chargement.
+On Push, the device's parameters come in banks of 8: `Knobs` (or `Knobs 1-8` and `Knobs 9-16`
+with 16 knobs), then `Presets`. Push shows the Live parameter names (`Knob 1`...), not the
+names given in the device, and not their colours: Live reads parameter names only when the
+device loads.
 
-## Sauvegarde
+## What is saved
 
-Mappings, plages, noms, couleurs, presets et Sticky sont sauvés avec le Set et dans les presets
-du device. Le Lock n'est pas sauvé.
+Targets, ranges, names, colours, presets and Sticky are saved with the Set and in the device's
+Live presets. The Lock is not saved.
 
-## Dépannage
+## Troubleshooting
 
-| Symptôme | Cause et solution |
+| Problem | Cause and fix |
 |---|---|
-| `LC3: set MaxForLive` | Aucune Control Surface MaxForLive sur le port DAW du LC3 : voir Installation. |
-| Les boutons changent de couleur seuls, ou font mute / solo | Le script Novation `Launch Control 3` est actif : mettre sa Control Surface sur `None`, relancer Live. |
-| Un paramètre est refusé | Il est déjà sur un autre knob (`Already on ...`), ou c'est un paramètre du LC3 Mapper lui-même. |
+| The device shows `LC3: set MaxForLive` | No `MaxForLive` Control Surface on the LC3's DAW port. See Installation. |
+| LC3 buttons change colour by themselves, or mute / solo tracks | Novation's `Launch Control 3` script is active. Set its Control Surface to `None` and restart Live. |
+| A parameter is refused when mapping | It is already on another knob (`Already on ...`), or it belongs to LC3 Mapper itself. |
+| The LC3 stopped controlling LC3 Mapper after Mode + Function | Those buttons switch the LC3 to another of its own modes. Do not use them with LC3 Mapper. |
 
-## Versions
+## Version history
 
-{{VERSIONS}}
+- **1.5** (2026-12-13)
+  - A knob with its default name takes the name of its first target when it is mapped, from
+    the device or from the LC3.
+  - On the LC3, a knob with one target shows that target's value as Live displays it
+    (`1.20 kHz`, `-6.0 dB`) instead of a percentage.
+- **1.4** (2026-12-13)
+  - New EDIT KNOB page on the LC3 (Page Down twice): set each slot's Min and Max and the knob's
+    colour with the encoders.
+  - Pin A / Pin B removed. Shift + Track < > now do the same as Track < >.
+  - Performance pass: much less work for Live with many LC3 Mappers in a Set.
+  - Moving an LC3 Mapper to another track is followed. Deleting the LC3 Mapper that has the LC3
+    hands it to another one.
+- **1.3** (2026-12-11)
+  - EDIT MAP: a button starts mapping, the parameter clicked in Live appears on the LC3's
+    screen, the same button confirms.
+  - Deleting the LC3 Mapper that has the LC3 hands it to another LC3 Mapper; deleting the last
+    one releases the LC3.
+- **1.2** (2026-12-09): Track < > move the LC3 to the previous / next LC3 Mapper; the Lock
+  follows.
+- **1.1** (2026-12-09): renamed LC3 Mapper (it was Mapper). 16 knobs by default. Reset knob and
+  Reset all knobs.
+- **1.0** (2026-12-09): first release. 2 to 16 knobs with 4 targets each, ranges, names and
+  colours, 8 presets, the Launch Control 3 (screens, LEDs, presets, navigation, Lock, edit
+  mode, Sticky), Push banks, Settings and help page.

@@ -227,9 +227,10 @@ publiée en release GitHub (`lc3-mapper-v<version>`) avec le `.amxd` et le manue
 
 ### Fichiers
 
-- `LC3 Mapper Manual.pdf` : le manuel de référence, **généré** depuis `manual/manual.md` par
-  `.venv/bin/python lc3-mapper/manual/build_manual.py` (version prise dans `build.py`,
-  historique dans ce README). À mettre à jour et régénérer à chaque version.
+- `LC3 Mapper Manual.pdf` : le manuel de référence (en anglais), **généré** depuis
+  `manual/manual.md` par `.venv/bin/python lc3-mapper/manual/build_manual.py` (version prise
+  dans `build.py` ; le manuel a son propre historique des versions). À mettre à jour et
+  régénérer à chaque version.
 - `LC3 Mapper.amxd` : le device, **généré**. Ne pas l'éditer à la main ; le committer avec les
   sources.
 - `build.py` : génère le device avec MaxPyLang et y embarque les deux JS en `[v8 @embed 1]`.
