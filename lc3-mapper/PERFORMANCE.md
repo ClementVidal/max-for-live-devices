@@ -109,6 +109,13 @@ appelait les 16 Mappers. Maintenant ils sont libérés dès qu'un Mapper lâche 
 **Glisser un range** (champ du device ou encodeur en EDIT KNOB) : l'état du Set est enregistré
 une fois le geste fini (300 ms), et non plus à chaque pas.
 
+**Valeur à l'écran du LC3** (1.5) : seul le Mapper qui a le LC3 la calcule, et seulement pour
+un knob à une seule cible. Un appel Live API (`str_for_value`) par knob qui bouge, au plus toutes
+les 40 ms (25 par seconde pendant qu'on tourne), depuis un Task (jamais dans le thread
+haute priorité, où l'automation fait bouger les knobs). Rien quand la valeur n'a pas changé ;
+le min / max du paramètre est lu une seule fois. Les Mappers sans le LC3 ne font rien, même
+avec de l'automation.
+
 ## Ce qui n'est pas vérifiable ici
 
 - **Les temps réels** dans Live : la mesure compte les appels, elle ne les chronomètre pas.

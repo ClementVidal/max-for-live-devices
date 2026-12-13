@@ -27,6 +27,7 @@
 //   gear v               ⚙ button: open / close the Settings (in place of the knobs and the card)
 //   stickymode v         Settings toggle: Sticky (Launch Control 3)
 //   setsticky v          launchcontrol.js: Sticky changed by another LC3 Mapper
+//   lclink v             launchcontrol.js: this LC3 Mapper has the LC3 (1) or not (0)
 //
 // Outlets:
 //   0: "r value"     r = remote index (k*4+s), value 0..1  -> live.remote~ left inlet (@normalized 1)
@@ -34,7 +35,7 @@
 //   2: 1 / 0         -> live.map: start / stop listening for a click in Live
 //   3: "setwidth W"  -> live.thisdevice: device width follows the knob count
 //   4: knobcount / knobname / knobvalue / knobcolor / presetstate / settings /
-//      sticky / editstate -> launchcontrol.js
+//      sticky / editstate / knobtext -> launchcontrol.js
 //   5: getcount / delete i / new i name params... -> live.banks (Push banks)
 //
 // Presets: 8 snapshots of the 16 knob values. Recalling one sets the knobs, which
@@ -392,6 +393,7 @@ function refreshEditor() {
         uiAttr("slot_clear_" + s, "active", on);
     }
     refreshKnobNames();
+    markAllTexts();               // only what changed is sent
 }
 
 // Colour: a button in the knob's colour opens the palette of 16 colours in the card, in place
@@ -539,6 +541,90 @@ function knob(k, v) {
     if (!ready) return;
     for (var s = 0; s < SLOTS; s++) sendValue(k, s);
     outlet(4, "knobvalue", k, knobVals[k] * 100);
+    markText(k);
+}
+
+// ---------------------------------------------------------------- the value as Live shows it
+// A knob with one target: the LC3 shows the target's value as Live writes it ("1.20 kHz",
+// "-6.0 dB") in place of the knob's %. Only while this LC3 Mapper has the LC3, at most every
+// TEXT_MS, from a Task (the Live API is not for the high-priority thread: automation moves the
+// dials there), and only when the target or its value changed.
+var TEXT_MS = 40;
+var lcLinked = false;
+var textDirty = [];
+var textKey = [];         // what each knob's text was made from
+var textTask = null;
+var textQueued = false;
+var textAt = 0;           // the last flush
+var paramInfo = {};       // id -> {api, min, max, q}: read once
+
+function lclink(v) {
+    lcLinked = !!Number(v);
+    textKey = [];
+    if (lcLinked) markAllTexts();
+}
+
+function markAllTexts() { for (var k = 0; k < MAX_KNOBS; k++) markText(k); }
+
+function markText(k) {
+    if (!lcLinked || !ready) return;
+    textDirty[k] = true;
+    if (textQueued) return;
+    textQueued = true;
+    if (!textTask) textTask = new Task(flushTexts, this);
+    textTask.schedule(Math.max(0, textAt + TEXT_MS - Date.now()));
+}
+
+function flushTexts() {
+    textQueued = false;
+    textAt = Date.now();
+    for (var k = 0; k < MAX_KNOBS; k++) {
+        if (!textDirty[k]) continue;
+        textDirty[k] = false;
+        var t = singleTarget(k);
+        var n = t ? Math.max(0, Math.min(1, t.lo + (t.hi - t.lo) * knobVals[k])) : 0;
+        var key = t ? t.id + " " + n : "";
+        if (key === textKey[k]) continue;
+        textKey[k] = key;
+        var text = t ? valueString(t.id, n) : "";
+        if (text) outlet(4, "knobtext", k, text);
+        else outlet(4, "knobtext", k);
+    }
+}
+
+function singleTarget(k) {
+    var one = null;
+    for (var s = 0; s < SLOTS; s++) {
+        if (!targets[k][s].id) continue;
+        if (one) return null;
+        one = targets[k][s];
+    }
+    return one;
+}
+
+function firstOf(v) { return (v && typeof v === "object" && v.length !== undefined) ? v[0] : v; }
+
+// The parameter's value at n (0..1 of its range, what live.remote~ sets) as Live writes it
+function valueString(id, n) {
+    try {
+        var p = paramInfo[id];
+        if (!p) {
+            var api = apiForId(id);
+            if (!api) return "";
+            p = paramInfo[id] = { api: api, min: Number(firstOf(api.get("min"))),
+                                  max: Number(firstOf(api.get("max"))),
+                                  q: Number(firstOf(api.get("is_quantized"))) === 1 };
+        }
+        var v = p.min + (p.max - p.min) * n;
+        if (p.q) v = Math.round(v);
+        var r = p.api.call("str_for_value", v);
+        if (r && typeof r === "object" && r.length !== undefined) r = Array.prototype.slice.call(r).join(" ");
+        r = String(r === undefined || r === null ? "" : r).replace(/^str_for_value\s*/, "").replace(/^"|"$/g, "");
+        return r;
+    } catch (e) {
+        delete paramInfo[id];
+        return "";
+    }
 }
 
 // An encoder of the Launch Control moved: turn the dial, which outputs into knob().
@@ -881,6 +967,7 @@ function setRange(s, which, v) {
     if (t[which] === nv) return;
     t[which] = nv;
     if (ready) sendValue(editKnob, s);
+    markText(editKnob);
     notifyLater();
 }
 
@@ -922,14 +1009,21 @@ function picked() {
 // The edited knob's slot s now drives this parameter
 function assign(s, id, api) {
     var t = targets[editKnob][s];
+    var first = !mappedCount(editKnob);
     if (t.id && t.id !== id) outlet(1, remoteIndex(editKnob, s), "id", 0);
     t.id = id;
     t.path = String(api.unquotedpath);
     t.label = describeParam(api);
+    // a knob with its default name takes its first target's: "Echo Feedback"
+    if (first && !names[editKnob]) names[editKnob] = autoName(t.label);
     sendId(editKnob, s);
     sendValue(editKnob, s);
     refreshEditor();
     notifyclients();
+}
+
+function autoName(label) {
+    return label.replace(/ \u203a /g, " ").substring(0, NAME_MAX);
 }
 
 function refuse(s, msg) {

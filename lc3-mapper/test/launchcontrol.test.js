@@ -613,6 +613,17 @@ assert.ok(midi.some(function (b) { return b.join() === [0xBF, 13, Math.round(77 
 assert.strictEqual(leds(17).pop(), "0 0 0", "encoder 5 (no knob) dark again");
 assert.strictEqual(leds(107).pop(), "20 5 0", "edit mode off: Page Down dim again");
 assert.strictEqual(text(0x35, 0), "LC3 MAPPER", "the screen at rest again");
+// the value as Live shows it (knobtext, from mapper.js) in place of the %
+midi = [];
+m.knobtext(0, "1.20", "kHz"); flushMidi();
+assert.strictEqual(text(13, 1), "1.20 kHz", "encoder 1's value line: the target's value");
+midi = [];
+m.knobvalue(0, 40); flushMidi();
+assert.strictEqual(text(13, 1), null, "a new value: no % in between, its text follows");
+m.knobtext(0, "-6.0", "dB"); flushMidi();
+assert.strictEqual(text(13, 1), "-6.0 dB");
+m.knobtext(0); flushMidi();
+assert.strictEqual(text(13, 1), "40 %", "no text: the % again");
 pressButton(1, 127); pressButton(1, 0);
 assert.ok(said("pbtn 1"), "presets again");
 // Page Down three times (channel 1): EDIT MAP, EDIT KNOB, off
@@ -877,13 +888,17 @@ runTasks();
 assert.ok(!linkedNow(), "the selected track's LC3 Mapper (60) is the one");
 assert.ok(shared.rescue > 0, "left for 60");
 selected = 12; observers[0].notify();                                 // no LC3 Mapper there: the first of the Set
+toMapper = [];
 runTasks(); runTasks();
 assert.ok(linkedNow(), "the first LC3 Mapper of the Set takes the LC3");
+assert.ok(said("lclink 1"), "mapper.js told: it sends the values as Live shows them");
 assert.strictEqual(shared.owner, 30);
 assert.strictEqual(shared.rescue, 0, "found");
 assert.ok(posts.some(function (t) { return /was deleted: taking it/.test(t); }));
 // a search nobody answers is dropped
+toMapper = [];
 vm.runInContext("unlink()", sandbox);
+assert.ok(said("lclink 0"), "mapper.js told: it stops");
 shared.owner = 0; shared.rescue = Date.now() - 6000;
 runTasks();
 assert.strictEqual(shared.rescue, 0, "stale: dropped");

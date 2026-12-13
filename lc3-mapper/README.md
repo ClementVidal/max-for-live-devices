@@ -1,4 +1,4 @@
-# LC3 Mapper 1.4
+# LC3 Mapper 1.5
 
 Par **MAIIRE**.
 
@@ -40,7 +40,8 @@ En survolant n'importe quel contrôle, l'Info View de Live (en bas à gauche) ex
 
 **Panneau de droite (knob sélectionné)**
 - **Le champ de nom** : taper un nouveau nom puis Entrée (24 caractères max) ; vide remet
-  `Knob N`. Le paramètre Live garde son nom `Knob N` (Live ne renomme pas un paramètre).
+  `Knob N`. Un knob qui n'a pas de nom prend celui de sa première cible quand on la mappe
+  (`Echo Feedback`, `Bass Send A`) ; on peut toujours le renommer. Le paramètre Live garde son nom `Knob N` (Live ne renomme pas un paramètre).
 - **Le bouton de couleur** à droite de `KNOB n` : ouvre les 16 couleurs (palette des clips de
   Live) à la place des emplacements. La couleur colore l'arc du knob, sa barre, le titre, et la
   LED de son encodeur sur le LC3.
@@ -104,6 +105,9 @@ réglage pour tout le Set.
 - **Encodeurs** : à la même place que les knobs du device (2 rangées : avec 8 knobs, les 4 de
   gauche de chaque rangée). Leur LED a la couleur du knob, faible à 0 %, pleine à 100 %.
 - **Toucher** un encodeur : affiche son écran (nom, valeur) et sélectionne son knob.
+- **Valeur à l'écran** : un knob qui n'a qu'**une cible** affiche la valeur de cette cible telle
+  que Live l'écrit (`1.20 kHz`, `-6.0 dB`, `Mid`), compte tenu de son min / max. Un knob à
+  plusieurs cibles, ou sans cible, affiche son % (0-100).
 - **Écran au repos** : `LC3 MAPPER`, le nom de la piste et, en grand, le nom du device dans Live
   (`LC3 Mapper` par défaut, ou le nom qu'on lui donne en le renommant). Suit les renommages.
 - **8 boutons du bas** : rappellent les presets 1 à 8 (orange = courant, gris = enregistré,
@@ -173,6 +177,11 @@ chargement.
 
 ## Versions
 
+- **1.5** (2026-12-13)
+  - Un knob sans nom prend le nom de sa première cible quand on la mappe (depuis le device ou
+    le LC3) : `Echo Feedback`. Pratique depuis le LC3, qui n'a pas de clavier.
+  - L'écran du LC3 affiche la vraie valeur d'un knob à une seule cible (`1.20 kHz`, `-6.0 dB`)
+    au lieu de son %.
 - **1.4** (2026-12-13)
   - Page **EDIT KNOB** sur le LC3 (Page Down une 2e fois) : les encodeurs 1-4 règlent le min des
     slots 1-4, les encodeurs 9-12 leur max, l'encodeur 5 la couleur du knob (16 couleurs) ; les
@@ -250,11 +259,12 @@ pattr mapstate @bindto mapper                            (sauvegarde : getvalueo
 **mapper.js → launchcontrol.js** : `knobcount n`, `knobname k nom`, `knobvalue k 0..100`,
 `knobcolor k r g b` (0-127), `presetstate p 0|1|2`, `settings sticky`,
 `sticky v`, `editstate k slotEnAttente m0 m1 m2 m3 texte`, `editslot s lo hi label`,
-`editcolor i nom`.
+`editcolor i nom`, `knobtext k texte` (valeur telle que Live l'écrit ; sans texte : le %).
 
 **launchcontrol.js → mapper.js** : `ctl k v` (encodeur), `sel k` (toucher), `pbtn p`,
 `storepreset p`, `lcedit 0|1|2`, `editmap s`, `editclear s`, `editrange`, `editcolor`, `editresetrange`,
-`editstep`, `setsticky v`
+`editstep`, `lclink 0|1` (ce LC3 Mapper a le LC3 : il envoie alors les `knobtext`),
+`setsticky v`
 (réglage changé par un autre LC3 Mapper).
 
 **Sauvegarde** (JSON dans le pattr) : `t` = `[k, s, chemin, lo, hi]` par cible, `p` = presets,

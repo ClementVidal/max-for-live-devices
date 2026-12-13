@@ -14,7 +14,11 @@ var live = {
     30: { type: "MaxDevice", name: "LC3 Mapper", parent: 10, path: "live_set tracks 0 devices 1" },
     31: { type: "DeviceParameter", name: "Knob 1", parent: 30, path: "live_set tracks 0 devices 1 parameters 1" },
     40: { type: "AudioEffectGroupDevice", name: "Echo", parent: 10, path: "live_set tracks 0 devices 2" },
-    41: { type: "DeviceParameter", name: "Feedback", parent: 40, path: "live_set tracks 0 devices 2 parameters 5" }
+    41: { type: "DeviceParameter", name: "Feedback", parent: 40, path: "live_set tracks 0 devices 2 parameters 5",
+          min: 0, max: 2, unit: " s" },
+    44: { type: "DeviceParameter", name: "Mode", parent: 40, path: "live_set tracks 0 devices 2 parameters 8",
+          min: 0, max: 3, q: 1, items: ["Off", "Low", "Mid", "High"] },
+    43: { type: "DeviceParameter", name: "Dry/Wet", parent: 40, path: "live_set tracks 0 devices 2 parameters 7" }
 };
 
 function LiveAPI(p) {
@@ -30,7 +34,13 @@ function LiveAPI(p) {
 // this device's banks as Live reports them (from the fake live.banks below)
 var deviceParams = [];
 var posts = [];
+var strCalls = 0;
 LiveAPI.prototype.call = function (fn, i) {
+    if (fn === "str_for_value") {          // as Live writes a parameter's value
+        var p = live[Number(this.id)];
+        strCalls++;
+        return p.items ? p.items[i] : i.toFixed(2) + p.unit;
+    }
     assert.strictEqual(this.id, "30", "bank queries go to this device");
     if (fn === "get_bank_count") return deviceBanks.length;
     if (fn === "get_bank_name") return [deviceBanks[i].name];
@@ -46,6 +56,9 @@ LiveAPI.prototype.get = function (prop) {
     }
     if (prop === "name") return [o.name];
     if (prop === "canonical_parent") return ["id", o.parent || 0];
+    if (prop === "min") return [o.min];
+    if (prop === "max") return [o.max];
+    if (prop === "is_quantized") return [o.q || 0];
     throw new Error("unexpected get " + prop);
 };
 
@@ -154,6 +167,8 @@ assert.deepStrictEqual(last(0, "id"), [0, "id", 41]);
 assert.deepStrictEqual(last(0), [0, 0.5]);
 assert.strictEqual(uiState["slot_name_0"], "Echo \u203a Feedback");
 assert.strictEqual(uiState["slot_map_0"], "0", "Map button turns off after mapping");
+assert.strictEqual(uiState["knob_name"], "Echo Feedback", "a knob without a name takes its first target's");
+assert.deepStrictEqual(lc3.filter(function (o) { return o[0] === "knobname" && o[1] === 0; }).pop(), ["knobname", 0, "Echo Feedback"]);
 
 // ---- clicking something that is not a parameter: refused, live.map restarted
 picker = [];
@@ -164,6 +179,7 @@ assert.deepStrictEqual(picker, [1, 1], "live.map restarted after a refused click
 click(21);
 assert.deepStrictEqual(last(1, "id"), [1, "id", 21]);
 assert.strictEqual(uiState["slot_name_1"], "Instrument Rack \u203a Macro 1");
+assert.strictEqual(uiState["knob_name"], "Echo Feedback", "its second target does not rename it");
 
 // a click when no Map button is on does nothing
 var before = out.length;
@@ -187,7 +203,7 @@ m.map(0, 1);
 click(31);
 assert.strictEqual(uiState["slot_name_0"], "Can't map the LC3 Mapper itself");
 click(41);
-assert.strictEqual(uiState["slot_name_0"], "Already on Knob 1");
+assert.strictEqual(uiState["slot_name_0"], "Already on Echo Feedback");
 click(12);
 assert.strictEqual(uiState["slot_name_0"], "Bass \u203a Send A", "mixer params show the track name");
 assert.deepStrictEqual(last(8, "id"), [8, "id", 12]);
@@ -233,7 +249,7 @@ assert.deepStrictEqual(last(9, "id"), [9, "id", 42]);
 m.editmap(1); click(42); m.editmap(1);
 assert.deepStrictEqual(last(9, "id"), [9, "id", 42]);
 m.editmap(2); click(42);
-assert.strictEqual(editStates().pop()[7], "Already on Knob 3");
+assert.strictEqual(editStates().pop()[7], "Already on Bass Send A");
 // another slot's button while recording: that slot records instead (nothing mapped)
 click(43); m.editmap(3);
 assert.strictEqual(editStates().pop()[2], 3);
@@ -297,7 +313,7 @@ m.count(0);
 assert.deepStrictEqual(last(8, "id"), [8, "id", 0]);
 assert.strictEqual(uiState["knob_2.hidden"], 1);
 assert.strictEqual(uiState["edit_title"], "KNOB 1", "edit selection falls back to knob 1");
-assert.strictEqual(uiState["sel_0.text"], "Knob 1");
+assert.strictEqual(uiState["sel_0.text"], "Echo Feedback");
 assert.strictEqual(uiState["sel_0.activetextcolor"], "0.88 0.89 0.91 1", "a mapped knob's name is bright");
 assert.strictEqual(uiState["sel_1.activetextcolor"], "0.47 0.49 0.54 1", "an unmapped knob's name is dimmed");
 assert.strictEqual(widths[widths.length - 1], 108 + 1 * 60 + 6 + 270 + 6, "device shrinks to 2 knobs");
@@ -623,6 +639,43 @@ assert.ok(/Live sees 4 banks: Knobs 1-8 \[Knob 1, .*Knob 8\]; Knobs 9-16 \[Knob 
 m.count(1);   // 4 knobs
 assert.deepStrictEqual(deviceBanks.map(function (b) { return b.name; }), ["Knobs", "Presets"]);
 assert.deepStrictEqual(deviceBanks[0].params, ["Knob 1", "Knob 2", "Knob 3", "Knob 4", "-", "-", "-", "-"]);
+m.count(2);
+
+// ---- the value as Live shows it: knobs with one target, while this LC3 Mapper has the LC3
+function texts() { return lc3.filter(function (o) { return o[0] === "knobtext"; }); }
+function flushTexts() { vm.runInContext("textQueued = false; flushTexts()", sandbox); }
+m.count(3);
+m.setvalueof(JSON.stringify({ t: [[0, 0, "live_set tracks 0 devices 2 parameters 5", 0, 1],
+    [1, 0, "live_set tracks 0 mixer_device sends 0", 0, 1], [1, 1, "live_set tracks 0 devices 2 parameters 7", 0, 1],
+    [2, 2, "live_set tracks 0 devices 2 parameters 8", 0, 1]], p: [], st: 1 }));
+lc3 = []; strCalls = 0;
+m.knob(0, 25);
+flushTexts();
+assert.strictEqual(texts().length, 0, "not linked: nothing computed");
+assert.strictEqual(strCalls, 0);
+m.lclink(1);
+flushTexts();
+assert.deepStrictEqual(texts().filter(function (o) { return o[1] === 0; }), [["knobtext", 0, "0.50 s"]],
+    "knob 0 at 25 % of Feedback's 0-2 range");
+assert.deepStrictEqual(texts().filter(function (o) { return o[1] === 1; }), [["knobtext", 1]], "two targets: the %");
+assert.deepStrictEqual(texts().filter(function (o) { return o[1] === 3; }), [["knobtext", 3]], "no target: the %");
+m.knob(2, 50);
+lc3 = []; strCalls = 0;
+flushTexts();
+assert.deepStrictEqual(texts(), [["knobtext", 2, "Mid"]], "quantized: the nearest item (1.5 -> 2)");
+lc3 = []; strCalls = 0;
+m.sel(0); m.sel(1);              // the editor redrawn: nothing changed, nothing asked to Live
+flushTexts();
+assert.strictEqual(texts().length + strCalls, 0, "unchanged: no Live API call");
+m.sel(0);
+m.rmax(0, 50);                   // its range changes: so does the value
+flushTexts();
+assert.deepStrictEqual(texts(), [["knobtext", 0, "0.25 s"]]);
+m.lclink(0);
+lc3 = []; strCalls = 0;
+m.knob(0, 90);
+flushTexts();
+assert.strictEqual(texts().length + strCalls, 0, "unlinked: stops");
 m.count(2);
 
 // ---- the layout in mapper.js matches the built device (16 knobs, as saved)

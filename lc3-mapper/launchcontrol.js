@@ -12,6 +12,8 @@
 //   knobcount n         knob count (2, 4, 8, 16)            (from mapper.js)
 //   knobname k <words>  knob k's name                       (from mapper.js)
 //   knobvalue k v       knob k's value, 0..100              (from mapper.js)
+//   knobtext k <words>  knob k's value as Live shows it (one target), shown in place of its %;
+//                       no words: the % again                (from mapper.js)
 //   knobcolor k r g b   knob k's colour, 0..127 a channel   (from mapper.js)
 //   presetstate p s     preset p (0-7): 0 empty, 1 filled, 2 current (from mapper.js)
 //   settings st         saved settings (from mapper.js, at load): Sticky (0/1)
@@ -25,6 +27,7 @@
 //   "storepreset p"  Shift held + bottom button p: save the knobs in preset p
 //   "sel k"     encoder of knob k touched: edit that knob in the device
 //   "lcedit v"  edit mode on / off (Page Down)
+//   "lclink v"  this LC3 Mapper has the LC3 (1) or not (0): mapper.js sends knobtext meanwhile
 //   "editmap s", "editclear s"  edit mode: bottom button 1-4 maps slot s, 5-8 clears it
 //   "setsticky v"
 //               Sticky changed by another LC3 Mapper (shared by all the LC3 Mappers of the Set):
@@ -164,9 +167,10 @@ var thePatcher = null;
 var knobCount = 16;               // the default (build.py DEFAULT_COUNT); the saved count follows
 var names = [];
 var values = [];
+var texts = [];                   // knobtext: the value as Live shows it, "" = none
 var colors = [];
 for (var k = 0; k < MAX_KNOBS; k++) {
-    names[k] = "Knob " + (k + 1); values[k] = 0; colors[k] = GREY;
+    names[k] = "Knob " + (k + 1); values[k] = 0; texts[k] = ""; colors[k] = GREY;
 }
 
 var myDeviceId = 0;
@@ -287,6 +291,9 @@ function setText(target, field, text) { sysex([0x06, target, field].concat(textB
 function led(cc, rgb) { sysex([0x01, 0x53, cc].concat(rgb)); }
 
 function valueText(v) { return Math.round(v) + " %"; }
+
+// An encoder's value line: the target's value as Live shows it, else the knob's %
+function shownValue(k) { return texts[k] ? ascii(texts[k], 24) : valueText(values[k]); }
 
 // Knob k -> encoder index (0-15). LC3 Mapper shows its knobs on 2 rows like the LC3: keep the
 // same spot on the controller (with 8 knobs, the 4 left encoders of each row).
@@ -462,6 +469,7 @@ function link() {
     wait(SETTLE_MS);
     paint();
     linked = true;
+    outlet(0, "lclink", 1);
     showLinked();
 }
 
@@ -498,6 +506,7 @@ function unlink(now) {
     releaseControls(!!now);
     var g = sharedState();
     linked = false;
+    outlet(0, "lclink", 0);
     if (g.owner === myDeviceId) g.owner = 0;
     if (now) {
         if (!g.owner) g.lock = 0;                // the locked LC3 Mapper is gone: unlocked
@@ -556,6 +565,7 @@ function yieldLC3() {
     grabbedButtons = [];
     shiftGrabbed = false;
     auxGrabbed = [];
+    if (linked) outlet(0, "lclink", 0);
     linked = false;
     status("LC3: idle", THEME.dim);
 }
@@ -603,7 +613,7 @@ function releaseControls(sendMidi) {
 function showName(l) {
     configure(ENC_CC + l.enc, CFG_ENCODER);
     setText(ENC_CC + l.enc, 0, ascii(names[l.k], 24));
-    setText(ENC_CC + l.enc, 1, valueText(values[l.k]));
+    setText(ENC_CC + l.enc, 1, shownValue(l.k));
 }
 
 // ---------------------------------------------------------------- the screen at rest
@@ -1611,8 +1621,18 @@ function knobvalue(k, v) {
     if (at >= 0) l.pending.splice(0, at + 1);
     if (knobPage) return;                  // the encoders edit ranges: shown when leaving it
     if (at < 0) setPosition(l, cc);
-    setText(ENC_CC + l.enc, 1, valueText(v));
+    if (!texts[k]) setText(ENC_CC + l.enc, 1, valueText(v));   // else: its knobtext follows
     ledLater(k);
+}
+
+function knobtext(k) {
+    var a = arrayfromargs(arguments);
+    k = Number(a.shift());
+    var text = a.join(" ");
+    if (k < 0 || k >= MAX_KNOBS || text === texts[k]) return;
+    texts[k] = text;
+    var l = linked && !knobPage ? linkFor(k) : null;
+    if (l) setText(ENC_CC + l.enc, 1, shownValue(k));
 }
 
 // The colours are screen colours (Live's clip palette). An LED's light grows with its level

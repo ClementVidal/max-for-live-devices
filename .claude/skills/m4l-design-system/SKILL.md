@@ -438,3 +438,8 @@ This is the single source of truth for how devices look. When you build or chang
   (y 30, hint y 50), Reset all knobs at y 82. Track < > have one colour (light blue): Shift no
   longer changes them, since Shift + Track < > does the same as Track < >. Help card: a row for
   Track < > on the EDIT KNOB page in place of the Shift + Track row.
+- 2026-12-13, **LC3 Mapper 1.5**: copy rules. A control with no name of its own takes its target's
+  (`<device> <parameter>`, the `›` dropped, cut to the name length) when it gets its first
+  target, never later. A value on a controller screen is written as Live writes the target's
+  value (`str_for_value`: `1.20 kHz`, `-6.0 dB`, an item's name) when there is one target;
+  a % for several targets or none. No % flashes in between when the value changes.
