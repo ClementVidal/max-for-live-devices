@@ -525,9 +525,18 @@ function bang() {
     sendSettings();
     sendBanks();
     if (!refreshTask) {
-        refreshTask = new Task(refreshPaths, this);
-        refreshTask.interval = 2000;
+        refreshTask = new Task(refreshPathsStep, this);
+        refreshTask.interval = PATH_TICK_MS;
         refreshTask.repeat();
+    }
+    if (!tracksWatch.length) {
+        // tracks or return tracks added, deleted or moved: the paths change now
+        var props = ["tracks", "return_tracks"];
+        for (var w = 0; w < props.length; w++) {
+            var o = new LiveAPI(tracksChanged, "live_set");
+            o.property = props[w];
+            tracksWatch.push(o);
+        }
     }
 }
 
@@ -896,7 +905,15 @@ function setRange(s, which, v) {
     if (t[which] === nv) return;
     t[which] = nv;
     if (ready) sendValue(editKnob, s);
-    notifyclients();
+    notifyLater();
+}
+
+// A range dragged (a number box, an LC3 encoder) changes many times a second: the saved state
+// (pattr: getvalueof, the whole mapping as JSON) is told once it rests
+var notifyTask = null;
+function notifyLater() {
+    if (!notifyTask) notifyTask = new Task(function () { notifyclients(); }, this);
+    notifyTask.schedule(300);
 }
 
 // ---------------------------------------------------------------- mapping
@@ -947,26 +964,46 @@ function refuse(s, msg) {
 
 // Paths change when tracks or devices move; keep them current so the saved state
 // reloads onto the right parameters. Runs in a Task (low-priority thread).
-function refreshPaths() {
-    var changed = false;
-    for (var k = 0; k < MAX_KNOBS; k++) {
-        for (var s = 0; s < SLOTS; s++) {
-            var t = targets[k][s];
-            if (!t.id) continue;
-            var api = apiForId(t.id);
-            if (!api) {               // target was deleted
-                t.id = 0; t.path = ""; t.label = "";
-                changed = true;
-                continue;
-            }
-            var p = String(api.unquotedpath);
-            if (p !== t.path) { t.path = p; t.label = describeParam(api); changed = true; }
+// A rolling check: PATH_STEP slots a tick (each mapped one costs a LiveAPI), all 64 in
+// PATH_CYCLE_MS; every slot at once when tracks are added, deleted or moved (tracksChanged).
+// Was: every mapped slot every 2 s (up to 32 LiveAPI a second for each LC3 Mapper).
+var PATH_TICK_MS = 1000, PATH_STEP = 8;     // 64 slots in 8 s
+var pathCursor = 0;
+var tracksWatch = [];
+var tracksSeen = 0;
+var fullRefreshTask = null;
+
+function refreshPathsStep() { refreshPaths(PATH_STEP); }
+
+function refreshPaths(count) {
+    var changed = false, total = MAX_KNOBS * SLOTS;
+    var n = count ? Math.min(count, total) : total;
+    for (var i = 0; i < n; i++) {
+        var r = count ? pathCursor : i;
+        if (count) pathCursor = (pathCursor + 1) % total;
+        var k = Math.floor(r / SLOTS), s = r % SLOTS;
+        var t = targets[k][s];
+        if (!t.id) continue;
+        var api = apiForId(t.id);
+        if (!api) {                   // target was deleted
+            t.id = 0; t.path = ""; t.label = "";
+            changed = true;
+            continue;
         }
+        var p = String(api.unquotedpath);
+        if (p !== t.path) { t.path = p; t.label = describeParam(api); changed = true; }
     }
     if (changed) {
         refreshEditor();
         notifyclients();
     }
+}
+
+// The first report of each observer (when made) is not a change
+function tracksChanged() {
+    if (tracksSeen < tracksWatch.length) { tracksSeen++; return; }
+    if (!fullRefreshTask) fullRefreshTask = new Task(function () { refreshPaths(0); }, this);
+    fullRefreshTask.schedule(250);        // a burst of changes: one check
 }
 
 // ---------------------------------------------------------------- presets

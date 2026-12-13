@@ -342,10 +342,30 @@ assert.deepStrictEqual(last(12, "id"), [12, "id", 12], "knob 4 slot 1 mapped");
 // ---- target deleted: the refresh task drops it, keeps the range
 m.setvalueof(saved);
 delete live[21];
-vm.runInContext("refreshTask", sandbox).run();
+for (var step = 0; step < 8; step++) vm.runInContext("refreshTask", sandbox).run();   // 8 slots a step
 var after = JSON.parse(m.getvalueof()).t;
 assert.strictEqual(after.length, 2);
 assert.strictEqual(after[1][2], "", "path dropped");
+// tracks added / moved: every slot checked at once (after the observers' first reports)
+m.setvalueof(saved);
+live[141].path = "live_set tracks 1 devices 2 parameters 5";     // its track moved
+var seen = vm.runInContext("tracksWatch.length", sandbox);
+for (var f = 0; f < seen; f++) m.tracksChanged();                 // the first reports: nothing
+assert.strictEqual(vm.runInContext("fullRefreshTask", sandbox), null);
+m.tracksChanged();
+vm.runInContext("fullRefreshTask", sandbox).run();
+assert.ok(JSON.parse(m.getvalueof()).t.some(function (e) { return e[2] === "live_set tracks 1 devices 2 parameters 5"; }),
+    "the moved target's path is current");
+live[141].path = "live_set tracks 0 devices 2 parameters 5";
+m.setvalueof(saved);
+// a range dragged: saved once it rests, not at each step
+m.sel(0);
+var nr = notified;
+for (var st = 0; st < 20; st++) m.rmin(0, st);
+assert.strictEqual(notified, nr, "not at each step");
+vm.runInContext("notifyTask", sandbox).run();
+assert.strictEqual(notified, nr + 1, "once");
+m.setvalueof(saved);
 
 // ---- presets: momentary buttons (mouse, MIDI mapping); the current one is orange
 var ORANGE = "1 0.66 0.26 1", SURF = "0.188 0.196 0.22 1";

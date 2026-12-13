@@ -411,6 +411,7 @@ live[60] = { type: "MaxDevice", name: "LC3 Mapper", parent: 11, path: "live_set 
 live[61] = { type: "MaxDevice", name: "LC3 Mapper", parent: 0, path: "live_set return_tracks 0 devices 0" };
 live[62] = { type: "MaxDevice", name: "LC3 Mapper", parent: 0, path: "live_set tracks 0 devices 4" };
 shared.mappers = "30 61 60 62 77";   // 77: deleted since
+shared.tracks[60] = 11;              // each LC3 Mapper publishes its track (60: on track 11)
 midi = []; sent = [];
 function pressCC(cc, v) { notifyControl("Mapper_Button_CC" + cc, v); }
 function shiftOn() { notifyControl("Mapper_Shift", 127); }     // (let go with the link)
@@ -840,7 +841,7 @@ assert.strictEqual(shared.pin0, 60);
 assert.ok(said("setpin 0 0") && said("setsticky 0"), "the Set's settings win");
 
 // at Set open, a track without an LC3 Mapper selected: the LC3 goes to Pin A...
-selected = 12;
+selected = 12; observers[0].notify(); runTasks();
 vm.runInContext("startTask = null", sandbox);
 m.bang(); runTasks(); runTasks(1000); runTasks();
 assert.ok(!linkedNow(), "Pin A is LC3 Mapper 60: not this one");
@@ -908,12 +909,12 @@ vm.runInContext("knobcount(16)", sandbox);
 // (here, this one is one of the others: the rescue flag is what the deleted one leaves)
 assert.ok(!linkedNow());
 shared.mappers = "30 60"; shared.owner = 0; shared.pin0 = 0; shared.pin1 = 0;
-selected = 11;                                   // LC3 Mapper 60's track: it takes it, not this one
+selected = 11; observers[0].notify();                                 // LC3 Mapper 60's track: it takes it, not this one
 shared.rescue = Date.now();
 runTasks();
 assert.ok(!linkedNow(), "the selected track's LC3 Mapper (60) is the one");
 assert.ok(shared.rescue > 0, "left for 60");
-selected = 12;                                   // no LC3 Mapper there: Pin A
+selected = 12; observers[0].notify();                                 // no LC3 Mapper there: Pin A
 shared.pin0 = 30;
 runTasks(); runTasks();
 assert.ok(linkedNow(), "Pin A takes the LC3");
@@ -933,10 +934,14 @@ assert.ok(linkedNow());
 // deleted with the LC3, other LC3 Mappers left: they are told to find who takes it
 shared.mappers = "30 60";
 shared.pin0 = 30; shared.pin1 = 30;
-midi = [];
+midi = []; grabCalls = 0;
 m.notifydeleted(); flushMidi();
 assert.ok(!linkedNow());
 assert.ok(shared.rescue > 0, "the others look for who takes the LC3");
+assert.ok(!dawOff(), "as in a hand-over: DAW mode stays for the next LC3 Mapper");
+assert.strictEqual(grabCalls, 0, "no release (the next one grabs again: Live may drop these grabs)");
+assert.strictEqual(shared.grabbed, "", "the next one grabs its controls again");
+assert.ok(shared.handAt > 0, "it trusts DAW mode is on");
 assert.strictEqual(shared.mappers, "60");
 assert.strictEqual(shared.pin0, 0, "deleted while pinned: no pin left");
 assert.strictEqual(shared.pin1, 0);

@@ -300,9 +300,17 @@ function encoderFor(k, n) {
 
 // ---------------------------------------------------------------- where am I
 
+// This device's track, and the selected track: read once, then kept up to date from the
+// notifications (selection) and a cheap check of this device's parent (moves).
+var meApi = null;                 // this device (kept: no LiveAPI made for each check)
+var myParent = 0;                 // its canonical_parent when myTrackId was found
+var selectedId = 0;               // the selected track, from the selection observer
+
 function findMyTrack() {
-    var api = new LiveAPI("this_device");
+    if (!meApi) meApi = new LiveAPI("this_device");
+    var api = meApi;
     myDeviceId = Number(api.id);
+    myParent = idFrom(api.get("canonical_parent"));
     for (var guard = 0; guard < 20 && api && Number(api.id) !== 0; guard++) {
         if (api.type === "Track") return Number(api.id);
         api = new LiveAPI("id " + idFrom(api.get("canonical_parent")));
@@ -326,7 +334,30 @@ function isFirstMapperOnTrack() {
 }
 
 function selectedTrackId() {
-    return idFrom(new LiveAPI("live_set view").get("selected_track"));
+    if (!selectedId) selectedId = idFrom(new LiveAPI("live_set view").get("selected_track"));
+    return selectedId;
+}
+
+// Moved to another place in Live (another track, into a rack): its track found again. One get
+// when nothing moved. The track is published in the Global (tracks), for the other LC3 Mappers.
+function checkMoved() {
+    if (!meApi) return;
+    var parent = idFrom(meApi.get("canonical_parent"));
+    if (parent === myParent && myTrackId) return;
+    var was = myTrackId;
+    myTrackId = findMyTrack();
+    publishTrack();
+    if (myTrackId === was) return;
+    post("LC3 Mapper: moved to another track\n");
+    observeNames(true);
+    readNames();
+    if (linked && !editMode) showIdle();
+}
+
+function publishTrack() {
+    var g = sharedState();
+    if (!g.tracks) g.tracks = {};
+    g.tracks[myDeviceId] = myTrackId;
 }
 
 // ---------------------------------------------------------------- the surface
@@ -494,6 +525,8 @@ var dawCheckTask = null;
 function dawCheck() {
     var g = sharedState();
     if (linked || g.owner || !g.daw) return;
+    if (!surface) surface = findSurface();       // (an LC3 Mapper that never had the LC3)
+    if (!surface) return;
     post("LC3 Mapper: no LC3 Mapper took the LC3: back to standalone\n");
     releaseAll();
     for (var e = 0; e < MAX_KNOBS; e++) { configure(ENC_CC + e, CFG_DEFAULT); led(ENC_CC + e, OFF); }
@@ -519,6 +552,7 @@ function yieldLC3() {
     // the controls are grabbed by name, and the other LC3 Mapper has just grabbed the same names:
     // releasing them would release its grabs. Only forget them.
     stopBlink();
+    dropObservers();
     shiftHeld = false;
     dirtyLeds = {};
     links = [];
@@ -529,8 +563,22 @@ function yieldLC3() {
     status("LC3: idle", THEME.dim);
 }
 
+// The controls' observers: only the LC3 Mapper that has the LC3 keeps them. Kept by the others,
+// every encoder move called every LC3 Mapper of the Set that ever had the LC3 (each returned at
+// once, but Live still sent them each value). Made again at the next link.
+function dropObservers() {
+    var maps = [encObservers, touchObservers, btnObservers, auxObservers];
+    for (var i = 0; i < maps.length; i++) {
+        for (var c in maps[i]) maps[i][c].property = "";
+    }
+    encObservers = {}; touchObservers = {}; btnObservers = {}; auxObservers = {};
+    if (shiftObserver) shiftObserver.property = "";
+    shiftObserver = null;
+}
+
 // Release what this LC3 Mapper grabbed; with sendMidi, its LEDs off and the screens as they were
 function releaseControls(sendMidi) {
+    dropObservers();
     stopBlink();
     shiftHeld = false;
     dirtyLeds = {};
@@ -573,8 +621,10 @@ function readNames() {
 }
 
 // The track or this device renamed in Live: the screen at rest follows
-function observeNames() {
-    if (nameObservers.length) return;
+function observeNames(again) {
+    if (nameObservers.length && !again) return;
+    for (var n = 0; n < nameObservers.length; n++) nameObservers[n].property = "";
+    nameObservers = [];
     var ids = [myTrackId, myDeviceId];
     for (var i = 0; i < ids.length; i++) {
         if (!ids[i]) continue;
@@ -1129,7 +1179,9 @@ function isMine() {
     return myTrackId && selectedTrackId() === myTrackId && isFirstMapperOnTrack();
 }
 
-function selectionChanged() {
+function selectionChanged(args) {
+    selectedId = idFrom(args);           // (0: read again when asked)
+    checkMoved();
     // the LC3 follows the selection again; not after Shift + Page Up (focus) brought Live here
     var keep = focusing && linked && selectedTrackId() === myTrackId;
     focusing = false;
@@ -1197,20 +1249,28 @@ function orderedMappers() {
     return out;
 }
 
-// Is there an LC3 Mapper on the selected track?
+// Is there an LC3 Mapper on the selected track? From the tracks the LC3 Mappers publish (each
+// one checks its own at every selection change, before this runs from a Task); only one found
+// there is checked in Live (gone without telling: dropped).
 function selectedHasMapper() {
-    var sel = selectedTrackId(), ids = orderedMappers();
-    for (var i = 0; i < ids.length; i++) if (trackOf(ids[i]) === sel) return true;
-    return false;
+    return mappersOnTrack(selectedTrackId()).length > 0;
 }
 
-function trackOf(id) {
-    var api = new LiveAPI("id " + id);
-    for (var guard = 0; guard < 20 && api && Number(api.id) !== 0; guard++) {
-        if (api.type === "Track") return Number(api.id);
-        api = new LiveAPI("id " + idFrom(api.get("canonical_parent")));
+function mappersOnTrack(track) {
+    var g = sharedState(), ids = mapperIds(), out = [];
+    if (!track || !g.tracks) return out;
+    for (var i = 0; i < ids.length; i++) {
+        if (g.tracks[ids[i]] !== track) continue;
+        if (Number(new LiveAPI("id " + ids[i]).id) === 0) { forgetMapper(ids[i]); continue; }
+        out.push(ids[i]);
     }
-    return 0;
+    return out;
+}
+
+function forgetMapper(id) {
+    var g = sharedState(), ids = mapperIds(), at = ids.indexOf(id);
+    if (at >= 0) { ids.splice(at, 1); setMapperIds(ids); }
+    if (g.tracks) delete g.tracks[id];
 }
 
 // ---------------------------------------------------------------- Track and Page buttons
@@ -1492,8 +1552,11 @@ function ownedNames() {
     return out.concat(auxGrabbed);
 }
 
+var pollCount = 0;
+
 function poll() {
     pollTask.schedule(POLL_MS);              // first: an error below must not stop the poll
+    if (++pollCount % 10 === 0) checkMoved();   // once a second: moved without a selection change
     var g = sharedState();
     if ((g.regrab || 0) !== regrabSeen) {
         regrabSeen = g.regrab || 0;
@@ -1512,7 +1575,11 @@ function poll() {
 var RESCUE_MS = 5000;
 
 function rescue(g) {
-    if (Date.now() - g.rescue > RESCUE_MS) { g.rescue = 0; return; }
+    if (Date.now() - g.rescue > RESCUE_MS) {      // nobody took it: not left dark in DAW mode
+        g.rescue = 0;
+        dawCheck();
+        return;
+    }
     var target = rescueTarget(g);
     if (!target) { g.rescue = 0; return; }
     if (target !== myDeviceId) return;
@@ -1525,8 +1592,8 @@ function rescue(g) {
 }
 
 function rescueTarget(g) {
-    var ids = orderedMappers(), sel = selectedTrackId();
-    for (var i = 0; i < ids.length; i++) if (trackOf(ids[i]) === sel) return ids[i];
+    var ids = orderedMappers(), here = mappersOnTrack(selectedTrackId());
+    for (var i = 0; i < ids.length; i++) if (here.indexOf(ids[i]) >= 0) return ids[i];
     if (g.pin0 && ids.indexOf(g.pin0) >= 0) return g.pin0;
     if (g.pin1 && ids.indexOf(g.pin1) >= 0) return g.pin1;
     return ids.length ? ids[0] : 0;
@@ -1551,6 +1618,7 @@ function bang() {
     ready = true;
     myTrackId = findMyTrack();
     registerMapper();
+    publishTrack();
     applySettings();
     if (!startTask) {
         startTask = new Task(safe(startup), this);
@@ -1641,8 +1709,12 @@ function notifydeleted() {
     if (g.pin0 === myDeviceId) g.pin0 = 0;
     if (g.pin1 === myDeviceId) g.pin1 = 0;
     unregisterMapper();
-    unlink(true);
+    if (g.tracks) delete g.tracks[myDeviceId];
     var others = mapperIds().length > 0;
+    // Others left: let go as in a hand-over (DAW mode, LEDs and grabs stay; the next LC3 Mapper
+    // paints over them): no DAW off / on, no release then grab again (each rebuilds Live's
+    // MIDI map). The last one: the LC3 back to standalone at once.
+    if (had && others) { unlink(); g.lock = 0; } else unlink(true);
     if (!others) {
         g.rescue = 0;
         g.lock = 0;
@@ -1663,4 +1735,12 @@ function notifydeleted() {
     }
     flush();
     sharedState().busyUntil = 0;   // sent: nothing to wait for
+    // nothing of this LC3 Mapper keeps running or listening (Max frees it; not relied on)
+    dropObservers();
+    if (selObserver) selObserver.property = "";
+    for (var n = 0; n < nameObservers.length; n++) nameObservers[n].property = "";
+    var ts = [pollTask, startTask, linkTask, unlinkTask, giveBackTask, dawCheckTask, ledTask,
+              blinkTask, editBlinkTask, navTask, pinTask, focusTask, pumpTask];
+    for (var t = 0; t < ts.length; t++) if (ts[t]) ts[t].cancel();
+    ready = false;
 }
