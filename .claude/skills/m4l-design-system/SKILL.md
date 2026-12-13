@@ -277,7 +277,7 @@ at rest and bright when active, so a glance tells what a button does and whether
 | Role | At rest | Active |
 |---|---|---|
 | Item colour (encoder) | its colour at 12 % (value 0 %) | full at 100 % |
-| Mode button (Page Down: edit mode) | orange `20 5 0` | `127 40 0` |
+| Mode button (Page Down: edit mode) | orange `20 5 0` | `127 40 0` (EDIT MAP), yellow `127 110 0` (EDIT KNOB) |
 | Lock (Page Up: stay on this device) | light green `6 26 8` | `0 127 16` |
 | Go to the device in Live (Page Up while Shift is held) | light violet `30 8 60` | |
 | Navigation (Track < >) | light blue `3 12 30`, always (cycle) | deeper blue `0 20 127` while Shift is held (its Shift function: pins) |
@@ -437,3 +437,8 @@ This is the single source of truth for how devices look. When you build or chang
   clicked in Live becomes the candidate, shown on the LC3 screen (`2? Echo > Time`) and in the
   device's slot (`→ Echo › Time`, accent); the button again maps the last one. Help row
   `1-4, click in Live, 1-4 again; 5-8 clear`.
+- 2026-12-13, **LC3 Mapper 1.4**: LC3 **EDIT KNOB** page (Page Down a second time; Page Down LED
+  yellow `127 110 0`). Encoder screens `S1 MIN <parameter>` / value, `COLOUR` / colour name;
+  range encoders lit in the knob's colour dim at 0 %, full at 100 %; empty slots and unused
+  encoders dark; buttons 5-8 yellow when a range can go back to 0-100 %. Help card: presets on
+  one row, a row for the page.

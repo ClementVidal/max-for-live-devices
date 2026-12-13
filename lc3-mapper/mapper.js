@@ -78,6 +78,9 @@ var PALETTE = [
     "8BC5FF", "10A4EE", "5480E4", "886CE4", "D86CE4", "FF39D4", "FF94A6", "AAAAAA"
 ];
 var DEFAULT_COLOR = 15;  // grey
+// short names, for the LC3's screen (EDIT KNOB page)
+var COLOR_NAMES = ["Red", "Orange", "Amber", "Yellow", "Lime", "Green", "Mint", "Cyan",
+                   "Sky", "Blue", "Indigo", "Violet", "Purple", "Magenta", "Pink", "Grey"];
 
 function paletteRGB(i) {
     var h = PALETTE[i];
@@ -798,17 +801,54 @@ function sendEditState(msg) {
     if (!text) text = listenSlot < 0 ? "1-4 map, 5-8 clear" : "Slot " + (listenSlot + 1) + ": click in Live";
     out.push(text);
     outlet.apply(this, [4].concat(out));
+    // the EDIT KNOB page: each slot's range and parameter, the knob's colour
+    for (s = 0; s < SLOTS; s++) {
+        var t = targets[editKnob][s];
+        outlet(4, "editslot", s, Math.round(t.lo * 100), Math.round(t.hi * 100), t.id ? t.label : "-");
+    }
+    outlet(4, "editcolor", colors[editKnob], COLOR_NAMES[colors[editKnob]]);
 }
 
+// lcedit 1: EDIT MAP page, 2: EDIT KNOB page (ranges and colour from the LC3's encoders), 0: off
 function lcedit(v) {
     lcEditing = !!v;
-    if (!lcEditing) { setListening(-1); refreshEditor(); return; }
+    if (!lcEditing || v === 2) { setListening(-1); refreshEditor(); if (!lcEditing) return; }
     if (settingsOpen) {           // the editor card is what edit mode shows in the device
         uiSet("gear", 0);
         gear(0);
     }
     closePop();
     sendEditState();
+}
+
+// EDIT KNOB page, from the LC3's encoders: a slot's min (which 0) or max (1) in %, the colour,
+// a slot's range back to 0-100 %, the previous / next knob. The LC3 shows the values itself:
+// nothing is sent back for a range (its encoder is already there).
+function editrange(s, which, v) {
+    if (s < 0 || s >= SLOTS || !targets[editKnob][s].id) return;
+    v = Math.max(0, Math.min(100, Math.round(v)));
+    setRange(s, which ? "hi" : "lo", v);
+    uiSet(which ? "slot_max_" + s : "slot_min_" + s, v);
+}
+
+function editcolor(i) {
+    if (i < 0 || i >= PALETTE.length || i === colors[editKnob]) return;
+    pickcolor(i);
+}
+
+function editresetrange(s) {
+    if (s < 0 || s >= SLOTS) return;
+    var t = targets[editKnob][s];
+    if (!t.id || (t.lo === 0 && t.hi === 1)) return;
+    t.lo = 0; t.hi = 1;
+    if (ready) sendValue(editKnob, s);
+    refreshEditor();
+    notifyclients();
+}
+
+function editstep(dir) {
+    if (!knobCount) return;
+    sel((editKnob + (dir > 0 ? 1 : -1) + knobCount) % knobCount);
 }
 
 // A slot button: records that slot (see candidate); pressed again, the last parameter clicked

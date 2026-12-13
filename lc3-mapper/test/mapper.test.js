@@ -255,6 +255,39 @@ m.lcedit(1);
 assert.strictEqual(vm.runInContext("settingsOpen", sandbox), false, "edit mode on: the Settings close");
 assert.strictEqual(uiState.gear, "0", "the gear follows");
 m.lcedit(0);
+// ---- EDIT KNOB page (lcedit 2): ranges and colour from the LC3's encoders
+m.sel(2); m.lcedit(1); m.editmap(0); click(43); m.editmap(0);    // knob 3: slot 1 on Dry/Wet
+lc3 = [];
+m.lcedit(2);
+assert.deepStrictEqual(lc3.filter(function (o) { return o[0] === "editslot"; })[0],
+    ["editslot", 0, 0, 100, "Echo \u203a Dry/Wet"], "each slot's range and parameter sent");
+assert.deepStrictEqual(lc3.filter(function (o) { return o[0] === "editcolor"; }).pop(), ["editcolor", 15, "Grey"]);
+picker = [];
+m.editmap(1);                                 // (no mapping from this page: the LC3 sends none)
+m.lcedit(2);
+assert.deepStrictEqual(picker.slice(-1), [0], "EDIT KNOB page: any mapping stops");
+out = [];
+m.editrange(0, 1, 60);
+assert.strictEqual(targets(2, 0).hi, 0.6, "slot 1's max");
+assert.strictEqual(uiState.slot_max_0, "60", "the device's field follows");
+m.editrange(0, 0, 20);
+assert.strictEqual(targets(2, 0).lo, 0.2);
+m.editrange(1, 0, 50);
+assert.strictEqual(targets(2, 1).lo, 0, "an empty slot: nothing");
+lc3 = [];
+m.editcolor(4);
+assert.strictEqual(vm.runInContext("colors[2]", sandbox), 4, "the colour");
+assert.deepStrictEqual(lc3.filter(function (o) { return o[0] === "editcolor"; }).pop(), ["editcolor", 4, "Lime"]);
+assert.ok(lc3.some(function (o) { return o[0] === "knobcolor" && o[1] === 2; }), "the LEDs follow");
+m.editresetrange(0);
+assert.strictEqual(targets(2, 0).lo, 0);
+assert.strictEqual(targets(2, 0).hi, 1, "range back to 0-100 %");
+m.editstep(1);
+assert.strictEqual(vm.runInContext("editKnob", sandbox), 3, "Track >: next knob");
+m.editstep(-1); m.editstep(-1); m.editstep(-1); m.editstep(-1);
+assert.strictEqual(vm.runInContext("editKnob", sandbox), vm.runInContext("knobCount", sandbox) - 1, "wraps");
+m.sel(2); m.lcedit(1); m.editmap(0); click(12); m.editmap(0); m.pickcolor(15);   // as before
+m.lcedit(0);
 lc3 = [];
 m.sel(2);
 assert.strictEqual(editStates().length, 0);

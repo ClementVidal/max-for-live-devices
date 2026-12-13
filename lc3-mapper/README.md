@@ -1,4 +1,4 @@
-# LC3 Mapper 1.3
+# LC3 Mapper 1.4
 
 Par **MAIIRE**.
 
@@ -137,8 +137,25 @@ réglage pour tout le Set.
 
 Boutons 1 à 4 : couleur du knob à pleine intensité (blanc pour le gris) = mappé, à peine
 allumé = vide. Les encodeurs pilotent toujours leurs cibles. Shift + bouton enregistre
-toujours un preset. **Page Down** à nouveau sort du mode ; changer de LC3 Mapper
-aussi. Ouvrir le mode ferme les Settings du device (on voit la carte du knob).
+toujours un preset. **Page Down** à nouveau passe à EDIT KNOB (ci-dessous) ; changer de LC3
+Mapper sort du mode. Ouvrir le mode ferme les Settings du device (on voit la carte du knob).
+
+### EDIT KNOB (Page Down une 2e fois) : ranges et couleur depuis le LC3
+
+Page Down devient jaune, l'écran affiche `KNOB` et le nom du knob. Chaque colonne 1 à 4 est le
+slot du bouton en dessous :
+
+| | Colonnes 1 à 4 | Colonne 5 |
+|---|---|---|
+| Encodeur du haut (1-4, 5) | **min** du slot 1 à 4 | **couleur** du knob (16 couleurs) |
+| Encodeur du bas (9-12) | **max** du slot 1 à 4 | - |
+| Bouton du bas (5-8) | remet le slot en 0-100 % (jaune si ce n'est pas le cas) | - |
+
+- L'écran de chaque encodeur affiche `S2 MAX Echo > Time` et la valeur ; la couleur affiche son
+  nom. Un slot vide reste éteint et ne fait rien. Les autres encodeurs sont éteints.
+- **Track < >** : knob précédent / suivant (Shift + Track < > va toujours aux pins).
+- Toucher un encodeur ne change pas de knob sur cette page.
+- **Page Down** une 3e fois : sortie, les encodeurs reviennent sur leurs knobs.
 
 ### Settings (⚙)
 
@@ -163,6 +180,8 @@ chargement.
 
 ## Versions
 
+- **1.4** (2026-12-13) : page **EDIT KNOB** sur le LC3 (Page Down une 2e fois) : min / max des 4
+  slots et couleur du knob sur les encodeurs. Passe de performance (voir `PERFORMANCE.md`).
 - **1.3** (2026-12-11) : mode édition du LC3 : un bouton 1 à 4 démarre le mapping, le paramètre
   cliqué dans Live s'affiche sur l'écran du LC3, réappuyer le mappe (le dernier cliqué gagne).
   Avant : le premier clic mappait aussitôt.

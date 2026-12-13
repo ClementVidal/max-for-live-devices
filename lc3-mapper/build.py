@@ -92,14 +92,14 @@ SETTINGS = {
 # help rows: the control (TEXT) and what it does (DIM), one row every 13 px
 HELP = [
     ("Encoders", "Drive the knobs. Touch: edit that knob"),
-    ("Buttons 1-8", "Recall presets 1-8"),
-    ("Shift + 1-8", "Store the knobs in that preset"),
+    ("1-8 / Shift + 1-8", "Recall / store presets 1-8"),
     ("Track < >", "Previous / next LC3 Mapper of the Set"),
     ("Shift + Track < >", "Go to the Pin A / Pin B LC3 Mapper"),
     ("Page Up", "Lock: stay on this LC3 Mapper (green)"),
     ("Shift + Page Up", "Show this LC3 Mapper in Live"),
     ("Page Down", "Edit mode (orange). Touch a knob, then"),
     ("", "1-4, click in Live, 1-4 again; 5-8 clear"),
+    ("Page Down again", "Knob: 1-4 min, 9-12 max, 5 colour"),
 ]
 HELP_Y, HELP_PITCH = 30, 13
 for _i in range(len(HELP)):
@@ -139,7 +139,7 @@ def layout_for(n):
     return rects
 
 
-VERSION = "1.3"
+VERSION = "1.4"
 DESCRIPTION = (f"LC3 Mapper {VERSION}, by MAIIRE. Maps up to 16 knobs to any parameters anywhere in the Live Set "
                "(up to 4 targets per knob, each with its own range), with 8 presets. Binds itself "
                "automatically to a Novation Launch Control 3: its encoders, screen and LEDs follow"

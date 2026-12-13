@@ -553,19 +553,77 @@ runTasks(); runTasks(); runTasks();
 assert.ok(leds(38).length >= 2, "slot 2 blinks while it waits for a click");
 m.editstate(0, -1, 1, 1, 0, 0, "Slot", "2:", "Cutoff"); flushMidi();
 assert.strictEqual(text(0x35, 1), "Slot 2: Cutoff");
-// Page Down again leaves it: presets back
+// ---- Page Down again: EDIT KNOB page (ranges on encoders 1-4 / 9-12, colour on encoder 5)
+vm.runInContext("knobcount(8)", sandbox); flushMidi();   // (encoder 5 drives no knob then)
+toMapper = []; midi = [];
+notifyControl("Mapper_Ch16_CC107", 127); flushMidi();
+notifyControl("Mapper_Ch16_CC107", 0);
+assert.ok(said("lcedit 2"), "EDIT KNOB page: mapper.js told");
+assert.strictEqual(leds(107).pop(), "127 110 0", "Page Down yellow on the EDIT KNOB page");
+assert.ok(grabbed["Mapper_Encoder_5"], "encoder 5 grabbed for the colour, even with 8 knobs");
+m.editslot(0, 0, 100, "Echo", "\u203a", "Time");
+m.editslot(1, 20, 80, "Echo", "\u203a", "Dry/Wet");
+m.editslot(2, 0, 100, "-"); m.editslot(3, 0, 100, "-");
+m.editstate(0, -1, 1, 1, 0, 0, "x");
+m.editcolor(4, "Lime"); flushMidi();
+assert.strictEqual(text(13, 0), "S1 MIN Echo > Time", "encoder 1: slot 1's min and its parameter");
+assert.strictEqual(text(13, 1), "0 %");
+assert.strictEqual(text(22, 0), "S2 MAX Echo > Dry/Wet", "encoder 10: slot 2's max");
+assert.strictEqual(text(22, 1), "80 %");
+assert.strictEqual(text(17, 0), "COLOUR");
+assert.strictEqual(text(17, 1), "Lime");
+assert.strictEqual(text(15, 1), "-", "slot 3 empty: nothing to set");
+assert.strictEqual(leds(15).pop(), "0 0 0");
+assert.strictEqual(text(0x35, 0).indexOf("KNOB "), 0, "screen: KNOB and its name");
+assert.strictEqual(leds(42).pop(), "127 110 0", "button 6: slot 2's range can go back to 0-100 %");
+assert.strictEqual(leds(41).pop(), "0 0 0", "button 5: slot 1 already 0-100 %");
+// turns
+toMapper = [];
+var sentPos = vm.runInContext("kpSent[9]", sandbox);
+moveEncoder(9, sentPos); assert.strictEqual(toMapper.length, 0, "the position's echo is no turn");
+moveEncoder(9, 64);
+assert.deepStrictEqual(toMapper.pop(), ["editrange", 1, 1, 50], "encoder 10: slot 2's max to 50 %");
+moveEncoder(0, 127);
+assert.deepStrictEqual(toMapper.pop(), ["editrange", 0, 0, 100], "encoder 1: slot 1's min");
+moveEncoder(2, 90);
+assert.strictEqual(toMapper.length, 0, "slot 3 empty: nothing sent");
+moveEncoder(4, 100);
+assert.deepStrictEqual(toMapper.pop(), ["editcolor", 12], "encoder 5: the colour (16 steps)");
+moveEncoder(6, 50);
+assert.strictEqual(toMapper.length, 0, "an encoder outside the page does nothing");
+assert.ok(!toMapper.some(function (o) { return o[0] === "ctl"; }), "no knob driven on the page");
+// touch: no other knob
+toMapper = [];
+notifyControl("Mapper_Touch_1", 127); notifyControl("Mapper_Touch_1", 0);
+assert.ok(!toMapper.some(function (o) { return o[0] === "sel"; }), "touch: the knob stays");
+// buttons 5-8 reset a range, 1-4 do nothing; Track < > the knob before / after
+pressButton(5, 127); pressButton(5, 0);
+assert.deepStrictEqual(toMapper.pop(), ["editresetrange", 1]);
+pressButton(1, 127); pressButton(1, 0);
+assert.ok(!said("editmap 1"), "no mapping on this page");
+pressCC(102, 127); pressCC(102, 0);
+assert.deepStrictEqual(toMapper.pop(), ["editstep", 1], "Track >: next knob");
+assert.strictEqual(vm.runInContext("navDir", sandbox), 0, "no hand-over");
+// knob values from mapper.js do not move the page's encoders
+midi = [];
+m.knobvalue(0, 77); flushMidi();
+assert.ok(!midi.some(function (b) { return b[0] === 0xBF && b[1] === 13; }), "encoder 1 stays on the range");
+// Page Down a third time: off, encoders back to their knobs
 toMapper = []; midi = [];
 notifyControl("Mapper_Ch16_CC107", 127); flushMidi();
 notifyControl("Mapper_Ch16_CC107", 0);
 assert.ok(said("lcedit 0"));
+assert.ok(midi.some(function (b) { return b.join() === [0xBF, 13, Math.round(77 * 1.27)].join(); }),
+    "encoder 1 back on knob 1's value");
+assert.strictEqual(leds(17).pop(), "0 0 0", "encoder 5 (no knob) dark again");
 assert.strictEqual(leds(107).pop(), "20 5 0", "edit mode off: Page Down dim again");
 assert.strictEqual(text(0x35, 0), "LC3 MAPPER", "the screen at rest again");
 pressButton(1, 127); pressButton(1, 0);
 assert.ok(said("pbtn 1"), "presets again");
-// Page Down twice (channel 1): on, off
+// Page Down three times (channel 1): EDIT MAP, EDIT KNOB, off
 toMapper = [];
-pressCC(107, 127); pressCC(107, 0); pressCC(107, 127); pressCC(107, 0);
-assert.ok(said("lcedit 1") && said("lcedit 0"), "Page Down (CC 107, channel 1) toggles");
+pressCC(107, 127); pressCC(107, 0); pressCC(107, 127); pressCC(107, 0); pressCC(107, 127); pressCC(107, 0);
+assert.ok(said("lcedit 1") && said("lcedit 2") && said("lcedit 0"), "Page Down (CC 107, channel 1) cycles");
 assert.ok(!registered["Mapper_Button_CC104"] && !registered["Mapper_Ch16_CC105"], "no guessed numbers registered");
 // unlinked in edit mode: mapper.js told
 notifyControl("Mapper_Ch16_CC107", 127); notifyControl("Mapper_Ch16_CC107", 0);

@@ -56,7 +56,9 @@
 //     knob; bottom buttons 1-4 record its slots 1-4 (the button blinks: click a parameter in
 //     Live, its name shows on the screen; the button again maps the last one clicked; lit in
 //     the knob's colour when mapped), 5-8 clear them (red when there is something to clear).
-//     Page Down again leaves it.
+//   - Page Down again: EDIT KNOB (yellow). Columns 1-4 are slots 1-4: top encoder its min,
+//     bottom encoder its max; encoder 5 the knob's colour; buttons 5-8 put a slot's range back
+//     to 0-100 %; Track < > the previous / next knob. Page Down a third time leaves edit mode.
 //   - at Set open, if the selected track has no LC3 Mapper, the LC3 goes to the Pin A LC3 Mapper,
 //     else the Pin B one, else the first LC3 Mapper of the Set.
 //
@@ -119,7 +121,8 @@ var TRACK_LEFT_CC = 103, TRACK_RIGHT_CC = 102;
 var NAV_DIM = [3, 12, 30];       // Track buttons: light blue, always
 var NAV_SHIFT = [0, 20, 127];    // Shift held (Shift + Track: Pin A / Pin B): deeper blue
 var PAGE_DIM = [20, 5, 0];       // Page Down: dim orange, always (edit mode is there)
-var PAGE_ON = [127, 40, 0];      // edit mode on
+var PAGE_ON = [127, 40, 0];      // edit mode on (EDIT MAP page)
+var PAGE_KNOB = [127, 110, 0];   // EDIT KNOB page: yellow
 var LOCK_DIM = [6, 26, 8];       // Page Up: dim light green, always (Lock is there)
 var LOCK_ON = [0, 127, 16];      // locked
 var FOCUS = [30, 8, 60];         // Page Up while Shift is held (Shift + Page Up: show in Live): light violet
@@ -450,6 +453,7 @@ function paint() {
     showButtons();
     for (i = 0; i < links.length; i++) setPosition(links[i], Math.round(values[links[i].k] * 1.27));
     for (i = 0; i < links.length; i++) showName(links[i]);
+    if (knobPage) paintKnobPage();
     if (editMode) showEdit(); else showIdle();
     showNav();
     showPage();
@@ -626,7 +630,7 @@ function ledLater(k) {
 
 function sendDirtyLeds() {
     ledPending = false;
-    if (!linked) { dirtyLeds = {}; return; }
+    if (!linked || knobPage) { dirtyLeds = {}; return; }
     for (var k in dirtyLeds) {
         var l = linkFor(Number(k));
         if (l) led(ENC_CC + l.enc, ledColour(l.k));
@@ -664,6 +668,7 @@ function encoderMoved(e, control) {
         if (a[0] !== "value") return;
         // Values while linking (the value at observe time, the position echo) are not moves
         if (!linked) return;
+        if (knobPage) { knobPageTurn(e, Number(a[1])); return; }
         var l = linkForEncoder(e, control);
         if (!l) return;   // this encoder drives no knob now
         var cc = Number(a[1]);
@@ -712,6 +717,7 @@ var touchSeen = false;
 function touched(e) {
     return function (args) {
         if (args[0] !== "value" || !linked || Number(args[1]) <= 0) return;
+        if (knobPage) { configure(ENC_CC + e, SHOW); return; }
         var k = knobOnEncoder(e);
         if (k < 0) return;
         if (!touchSeen) {
@@ -719,7 +725,7 @@ function touched(e) {
             post("LC3 Mapper: touch on encoder " + (e + 1) + " (CC " + (ENC_CC + e) + ", channel 15) -> knob " + (k + 1) + "\n");
         }
         configure(ENC_CC + e, SHOW);   // bring up its screen: name, targets, value
-        outlet(0, "sel", k);
+        if (!knobPage) outlet(0, "sel", k);
     };
 }
 
@@ -802,6 +808,7 @@ function buttonPressed(p) {
         if (args[0] !== "value" || !linked) return;
         if (Number(args[1]) <= 0) return;               // on press, not on release
         if (shiftHeld) outlet(0, "storepreset", p);
+        else if (knobPage) { if (p >= SLOTS) outlet(0, "editresetrange", p % SLOTS); }
         else if (editMode) outlet(0, p < SLOTS ? "editmap" : "editclear", p % SLOTS);
         else outlet(0, "pbtn", p);
     };
@@ -813,6 +820,10 @@ function presetColour(st) { return st === 2 ? ORANGE : st === 1 ? DIM_WHITE : OF
 function buttonColour(p) {
     if (!editMode) return presetColour(presetStates[p]);
     var s = p % SLOTS;
+    if (knobPage) {              // 1-4: the slot (mapped or not), 5-8: its range back to 0-100 %
+        if (p < SLOTS) return editMapped[s] ? slotColour() : SLOT_EMPTY;
+        return editMapped[s] && !rangeIsFull(s) ? PAGE_KNOB : OFF;
+    }
     if (p < SLOTS) return editMapped[s] ? slotColour() : SLOT_EMPTY;
     return editMapped[s] ? RED : OFF;
 }
@@ -833,7 +844,7 @@ var editBlinking = false;
 // function). Page Down: edit mode, dim orange, bright on.
 function showPage() {
     led(PAGE_UP_CC, shiftHeld ? FOCUS : lockOn ? LOCK_ON : LOCK_DIM);
-    led(PAGE_DOWN_CC, editMode ? PAGE_ON : PAGE_DIM);
+    led(PAGE_DOWN_CC, knobPage ? PAGE_KNOB : editMode ? PAGE_ON : PAGE_DIM);
 }
 
 // Track < >: two colours only, the same whatever the LC3 Mapper: light blue (previous / next
@@ -846,7 +857,13 @@ function showNav() {
 
 function setEdit(on) {
     if (!linked || on === editMode) return;
-    if (!on) { leaveEdit(); showPage(); showButtons(); showIdle(); return; }
+    if (!on) {
+        var wasKnob = knobPage;
+        leaveEdit();
+        if (wasKnob) { clearOthers = true; paint(); return; }   // the encoders back to their knobs
+        showPage(); showButtons(); showIdle();
+        return;
+    }
     editMode = true;
     showPage();
     outlet(0, "lcedit", 1);          // mapper.js answers with editstate
@@ -857,9 +874,137 @@ function setEdit(on) {
 // Edit mode off, nothing redrawn (unlink: the next LC3 Mapper paints the LC3)
 function leaveEdit() {
     editMode = false;
+    knobPage = false;
     editListen = -1;
     stopEditBlink();
     outlet(0, "lcedit", 0);
+}
+
+// ---------------------------------------------------------------- EDIT KNOB page
+// Page Down a second time. Each column 1-4 is a slot (the button under it): top encoder its min,
+// bottom encoder its max; encoder 5 (top) the knob's colour. Buttons 5-8 put a slot's range
+// back to 0-100 %; Track < > the previous / next knob. mapper.js keeps the values (editslot,
+// editcolor); the encoders show them and send theirs (editrange, editcolor).
+var knobPage = false;
+var KP_COLOR_ENC = 4;
+var KP_ENCODERS = [0, 1, 2, 3, 4, 8, 9, 10, 11];
+var editSlots = [];               // s -> {lo, hi (0-100), label}
+for (var _s = 0; _s < 4; _s++) editSlots.push({ lo: 0, hi: 100, label: "-" });
+var editColor = 15, editColorName = "Grey";
+var kpSent = {};                  // encoder -> the position sent (its echo is not a turn)
+
+function rangeIsFull(s) { return editSlots[s].lo === 0 && editSlots[s].hi === 100; }
+
+function setKnobPage(on) {
+    if (!linked || !editMode || on === knobPage) return;
+    knobPage = on;
+    outlet(0, "lcedit", on ? 2 : 1);  // mapper.js stops any mapping, sends the slots again
+    // the page's encoders, grabbed and observed even when they drive no knob (few knobs)
+    for (var i = 0; i < KP_ENCODERS.length; i++) {
+        var e = KP_ENCODERS[i], control = encoderControl(e);
+        if (!control) continue;
+        grab(controlName(e));
+        observe(e, control);
+    }
+    if (on) {
+        for (var e2 = 0; e2 < MAX_KNOBS; e2++) {    // the others: dark, they do nothing here
+            if (KP_ENCODERS.indexOf(e2) >= 0) continue;
+            led(ENC_CC + e2, OFF);
+            configure(ENC_CC + e2, CFG_DEFAULT);
+        }
+        paintKnobPage();
+    } else {
+        clearOthers = true;
+        paint();
+    }
+    showPage();
+    showButtons();
+    showEdit();
+}
+
+function kpSlot(e) { return e >= 8 ? e - 8 : e; }
+
+function kpPosition(e, cc) {
+    send([ENC_STATUS, ENC_CC + e, cc]);
+    kpSent[e] = cc;
+}
+
+// One encoder of the page: screen (what, value), LED, position
+function paintKpEncoder(e) {
+    configure(ENC_CC + e, CFG_ENCODER);
+    if (e === KP_COLOR_ENC) {
+        setText(ENC_CC + e, 0, "COLOUR");
+        setText(ENC_CC + e, 1, ascii(editColorName, 24));
+        led(ENC_CC + e, slotColour());
+        kpPosition(e, editColor * 8 + 4);
+        return;
+    }
+    var s = kpSlot(e), hi = e >= 8, v = hi ? editSlots[s].hi : editSlots[s].lo;
+    setText(ENC_CC + e, 0, ascii("S" + (s + 1) + (hi ? " MAX " : " MIN ") + editSlots[s].label, 24));
+    if (!editMapped[s]) {
+        setText(ENC_CC + e, 1, "-");
+        led(ENC_CC + e, OFF);
+        return;
+    }
+    setText(ENC_CC + e, 1, valueText(v));
+    led(ENC_CC + e, rangeColour(v));
+    kpPosition(e, Math.round(v * 1.27));
+}
+
+// The knob's colour, dim at 0 %, full at 100 % (like a knob's value)
+function rangeColour(v) {
+    var c = slotColour(), f = LED_MIN + (1 - LED_MIN) * v / 100, out = [];
+    for (var i = 0; i < 3; i++) out.push(Math.round(c[i] * f));
+    return out;
+}
+
+function paintKnobPage() {
+    if (!knobPage) return;
+    for (var i = 0; i < KP_ENCODERS.length; i++) paintKpEncoder(KP_ENCODERS[i]);
+}
+
+// An encoder of the page turned (cc 0-127)
+function knobPageTurn(e, cc) {
+    if (KP_ENCODERS.indexOf(e) < 0) return;
+    if (kpSent[e] === cc) { kpSent[e] = -1; return; }   // the position we sent, echoed
+    kpSent[e] = -1;
+    if (e === KP_COLOR_ENC) {
+        var i = Math.min(15, Math.floor(cc / 8));
+        if (i !== editColor) outlet(0, "editcolor", i);
+        return;
+    }
+    var s = kpSlot(e), hi = e >= 8;
+    if (!editMapped[s]) return;
+    var v = Math.round(cc / 1.27);
+    if (hi) editSlots[s].hi = v; else editSlots[s].lo = v;
+    setText(ENC_CC + e, 1, valueText(v));
+    led(ENC_CC + e, rangeColour(v));
+    led(BTN_CC + SLOTS + s, buttonColour(SLOTS + s));
+    outlet(0, "editrange", s, hi ? 1 : 0, v);
+}
+
+// From mapper.js: slot s's range and parameter; the knob's colour
+function editslot(s, lo, hi) {
+    var a = arrayfromargs(arguments);
+    s = Number(a[0]);
+    if (s < 0 || s >= SLOTS) return;
+    var label = a.slice(3).join(" ");
+    var sl = editSlots[s], changed = sl.lo !== Number(lo) || sl.hi !== Number(hi) || sl.label !== label;
+    sl.lo = Number(lo); sl.hi = Number(hi); sl.label = label;
+    if (!changed || !linked || !knobPage) return;
+    paintKpEncoder(s);
+    paintKpEncoder(s + 8);
+    led(BTN_CC + SLOTS + s, buttonColour(SLOTS + s));
+}
+
+function editcolor(i) {
+    var a = arrayfromargs(arguments);
+    i = Number(a[0]);
+    var name = a.slice(1).join(" ");
+    if (i === editColor && name === editColorName) return;
+    editColor = i;
+    editColorName = name;
+    if (linked && knobPage) paintKnobPage();
 }
 
 function editstate() {
@@ -877,8 +1022,8 @@ function editstate() {
 function showEdit() {
     var name = editKnob >= 0 ? (names[editKnob] || "Knob " + (editKnob + 1)) : "";
     configure(STATIONARY, CFG_IDLE);
-    setText(STATIONARY, 0, ascii("EDIT " + name, 24));
-    setText(STATIONARY, 1, ascii(editText, 24));
+    setText(STATIONARY, 0, ascii((knobPage ? "KNOB " : "EDIT ") + name, 24));
+    setText(STATIONARY, 1, ascii(knobPage ? "Range 1-4, colour 5" : editText, 24));
     configure(STATIONARY, SHOW);
 }
 
@@ -1134,8 +1279,14 @@ function auxPressed(code) {
             return;
         }
         if (page > 0) { setLock(!lockOn); return; }
-        if (page < 0) { setEdit(!editMode); return; }
+        if (page < 0) {                  // Page Down: EDIT MAP -> EDIT KNOB -> off
+            if (!editMode) setEdit(true);
+            else if (!knobPage) setKnobPage(true);
+            else setEdit(false);
+            return;
+        }
         if (!dir) return;
+        if (knobPage && !shiftHeld) { outlet(0, "editstep", dir); return; }   // previous / next knob
         // Live does not allow changes from a notification: hand over from a Task
         if (shiftHeld) {                 // Shift + Track < / >: to the pinned LC3 Mapper (Pin A / Pin B)
             pinTo = dir < 0 ? 0 : 1;
@@ -1435,7 +1586,7 @@ function knobname(k) {
     if (k < 0 || k >= MAX_KNOBS || text === names[k]) return;
     names[k] = text;
     if (linked && editMode && k === editKnob) showEdit();
-    var l = linked ? linkFor(k) : null;
+    var l = linked && !knobPage ? linkFor(k) : null;
     if (!l) return;
     setText(ENC_CC + l.enc, 0, ascii(text, 24));
 }
@@ -1452,7 +1603,8 @@ function knobvalue(k, v) {
     // (preset recall, mouse, automation) moves the encoder.
     var at = l.pending.indexOf(cc);
     if (at >= 0) l.pending.splice(0, at + 1);
-    else setPosition(l, cc);
+    if (knobPage) return;                  // the encoders edit ranges: shown when leaving it
+    if (at < 0) setPosition(l, cc);
     setText(ENC_CC + l.enc, 1, valueText(v));
     ledLater(k);
 }
@@ -1469,6 +1621,7 @@ function knobcolor(k, r, g, b) {
     if (c.join() === colors[k].join()) return;
     colors[k] = c;
     if (linked && editMode && k === editKnob) showButtons();
+    if (knobPage) { if (k === editKnob) paintKnobPage(); return; }
     var l = linked ? linkFor(k) : null;
     if (l) led(ENC_CC + l.enc, ledColour(k));
 }
