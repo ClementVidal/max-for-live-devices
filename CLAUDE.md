@@ -19,5 +19,14 @@ Target: Ableton Live 12.4, Max 9.1.4, macOS.
 - **UI follows the design system** in `.claude/skills/m4l-design-system/SKILL.md` (dark theme,
   tokens, layout, component styles). Read it before building or changing a device's UI, and
   extend it whenever a device adds a component, a state or a rule, so all devices look alike.
+- **Every version of a device** (its `VERSION` in `build.py`):
+  1. add the version's entry to the README's `## Versions` (the release note);
+  2. update the reference manual's source, `<device>/manual/manual.md`, for every change of
+     behaviour, control or UI, then rebuild the PDF with
+     `.venv/bin/python <device>/manual/build_manual.py` (it takes the version from `build.py`
+     and the history from the README) and commit `<device>/<Device> Manual.pdf`;
+  3. once on main, publish a GitHub release tagged `<device>-v<VERSION>` (e.g.
+     `lc3-mapper-v1.5`) with the release note as its text and the `.amxd` and the manual PDF
+     attached.
 - MaxPyLang comes from GitHub, not PyPI (the PyPI release is older than its docs): see
   `requirements.txt`.

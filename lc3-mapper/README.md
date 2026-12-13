@@ -220,12 +220,16 @@ chargement.
   - Settings et page d'aide dans le device.
 
 Le numéro de version est dans `build.py` (`VERSION`) : il apparaît dans la description du
-device (Info View de Live) et en bas de la page d'aide.
+device (Info View de Live), en bas de la page d'aide et dans le manuel PDF. Chaque version est
+publiée en release GitHub (`lc3-mapper-v<version>`) avec le `.amxd` et le manuel.
 
 ## Développement
 
 ### Fichiers
 
+- `LC3 Mapper Manual.pdf` : le manuel de référence, **généré** depuis `manual/manual.md` par
+  `.venv/bin/python lc3-mapper/manual/build_manual.py` (version prise dans `build.py`,
+  historique dans ce README). À mettre à jour et régénérer à chaque version.
 - `LC3 Mapper.amxd` : le device, **généré**. Ne pas l'éditer à la main ; le committer avec les
   sources.
 - `build.py` : génère le device avec MaxPyLang et y embarque les deux JS en `[v8 @embed 1]`.
