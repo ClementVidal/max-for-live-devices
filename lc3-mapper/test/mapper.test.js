@@ -214,49 +214,49 @@ lc3 = [];
 m.sel(2);
 assert.strictEqual(editStates().length, 0, "nothing sent outside edit mode");
 m.lcedit(1);
-assert.deepStrictEqual(editStates().pop(), ["editstate", 2, -1, 1, 0, 0, 0, "1-4 map, 5-8 clear"]);
+assert.deepStrictEqual(editStates().pop(), ["editstate", 2, -1, 1, 0, 0, 0, "MAP 1-4", "|", "Buttons 1-4 map a slot, 5-8 clear it"]);
 picker = [];
 m.editmap(1);
 assert.deepStrictEqual(picker, [1], "live.map listens");
-assert.deepStrictEqual(editStates().pop(), ["editstate", 2, 1, 1, 0, 0, 0, "Slot 2: click in Live"]);
+assert.deepStrictEqual(editStates().pop(), ["editstate", 2, 1, 1, 0, 0, 0, "SLOT 2", "|", "Click a parameter in Live"]);
 assert.strictEqual(uiState.slot_map_1, "1", "the device's Map button follows");
 click(31);
-assert.deepStrictEqual(editStates().pop(), ["editstate", 2, 1, 1, 0, 0, 0, "Can't map the LC3 Mapper itself"]);
+assert.deepStrictEqual(editStates().pop(), ["editstate", 2, 1, 1, 0, 0, 0, "REFUSED", "|", "Can't map the LC3 Mapper itself"]);
 live[42] = { type: "DeviceParameter", name: "Time", parent: 40, path: "live_set tracks 0 devices 2 parameters 6" };
 live[43] = { type: "DeviceParameter", name: "Dry/Wet", parent: 40, path: "live_set tracks 0 devices 2 parameters 7" };
 picker = [];
 click(42);
-assert.deepStrictEqual(editStates().pop(), ["editstate", 2, 1, 1, 0, 0, 0, "2? Echo › Time"],
+assert.deepStrictEqual(editStates().pop(), ["editstate", 2, 1, 1, 0, 0, 0, "SLOT 2 ?", "|", "Echo › Time"],
     "clicked: shown on the LC3, not mapped yet");
 assert.deepStrictEqual(picker, [1], "live.map listens again");
 assert.strictEqual(targets(2, 1).id, 0);
 assert.strictEqual(uiState.slot_name_1, "→ Echo › Time");
 click(43);
-assert.strictEqual(editStates().pop()[7], "2? Echo › Dry/Wet", "another click: the new candidate");
+assert.deepStrictEqual(editStates().pop().slice(7), ["SLOT 2 ?", "|", "Echo › Dry/Wet"], "another click: the new candidate");
 click(42);
 picker = [];
 m.editmap(1);                                 // pressed again: the last one clicked is mapped
 var es = editStates().pop();
-assert.deepStrictEqual(es, ["editstate", 2, -1, 1, 1, 0, 0, "Slot 2 set: Echo › Time"]);
+assert.deepStrictEqual(es, ["editstate", 2, -1, 1, 1, 0, 0, "SET 2", "|", "Echo › Time"]);
 assert.deepStrictEqual(last(9, "id"), [9, "id", 42]);
 assert.deepStrictEqual(picker, [0], "live.map stops");
 assert.strictEqual(uiState.slot_map_1, "0");
 // pressed, nothing clicked, pressed again: the slot keeps what it had
 m.editmap(1); m.editmap(1);
-assert.strictEqual(editStates().pop()[7], "Slot 2: nothing mapped");
+assert.deepStrictEqual(editStates().pop().slice(7), ["SLOT 2", "|", "Nothing mapped"]);
 assert.deepStrictEqual(last(9, "id"), [9, "id", 42]);
 // re-mapping a slot: its own parameter is fine, another knob's is refused
 m.editmap(1); click(42); m.editmap(1);
 assert.deepStrictEqual(last(9, "id"), [9, "id", 42]);
 m.editmap(2); click(42);
-assert.strictEqual(editStates().pop()[7], "Already on Bass Send A");
+assert.deepStrictEqual(editStates().pop().slice(7), ["REFUSED", "|", "Already on Bass Send A"]);
 // another slot's button while recording: that slot records instead (nothing mapped)
 click(43); m.editmap(3);
 assert.strictEqual(editStates().pop()[2], 3);
 assert.strictEqual(targets(2, 2).id, 0, "slot 3's candidate dropped");
 m.editmap(3);
 m.editclear(1);
-assert.deepStrictEqual(editStates().pop(), ["editstate", 2, -1, 1, 0, 0, 0, "Slot 2 cleared"]);
+assert.deepStrictEqual(editStates().pop(), ["editstate", 2, -1, 1, 0, 0, 0, "CLEARED 2", "|", "Slot 2 is empty"]);
 assert.deepStrictEqual(last(9, "id"), [9, "id", 0], "slot 2 released");
 lc3 = [];
 m.editclear(3);

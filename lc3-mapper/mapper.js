@@ -348,7 +348,7 @@ function candidate(id, api) {
     pending = id;
     var label = describeParam(api);
     setSlotText(s, "\u2192 " + label, THEME.accent);
-    sendEditState((s + 1) + "? " + label);
+    sendEditState("SLOT " + (s + 1) + " ?", label);
     outlet(2, 1);                     // live.map stopped at the click: listen again
 }
 
@@ -359,11 +359,11 @@ function validate() {
     setListening(-1);
     if (!api || api.type !== "DeviceParameter") {
         refreshEditor();
-        sendEditState("Slot " + (s + 1) + ": nothing mapped");
+        sendEditState("SLOT " + (s + 1), "Nothing mapped");
         return;
     }
     assign(s, id, api);
-    sendEditState("Slot " + (s + 1) + " set: " + targets[editKnob][s].label);
+    sendEditState("SET " + (s + 1), targets[editKnob][s].label);
 }
 
 // ---------------------------------------------------------------- display
@@ -860,17 +860,20 @@ function resetall() {
 // knob's slots (click a parameter in Live, shown on the LC3; the button again maps it), 5-8
 // clear them.
 // launchcontrol.js shows it on the LC3:
-// "editstate k listen m0 m1 m2 m3 <text>" (listen: the slot recording, -1 none;
-// m: slot mapped 1 / 0; text: the screen's big line).
+// "editstate k listen m0 m1 m2 m3 <status> | <detail>" (listen: the slot recording, -1 none;
+// m: slot mapped 1 / 0; status: a few words for the screen's big line, "SET 2"; detail: the
+// whole parameter name or what to do, on the line above, scrolled there when too long).
 var lcEditing = false;
 
-function sendEditState(msg) {
+function sendEditState(status, detail) {
     if (!lcEditing) return;
     var out = ["editstate", editKnob, listenSlot];
     for (var s = 0; s < SLOTS; s++) out.push(targets[editKnob][s].id ? 1 : 0);
-    var text = msg;
-    if (!text) text = listenSlot < 0 ? "1-4 map, 5-8 clear" : "Slot " + (listenSlot + 1) + ": click in Live";
-    out.push(text);
+    if (!status) {
+        status = listenSlot < 0 ? "MAP 1-4" : "SLOT " + (listenSlot + 1);
+        detail = listenSlot < 0 ? "Buttons 1-4 map a slot, 5-8 clear it" : "Click a parameter in Live";
+    }
+    out.push(status, "|", detail || "");
     outlet.apply(this, [4].concat(out));
     // the EDIT KNOB page: each slot's range and parameter, the knob's colour
     for (s = 0; s < SLOTS; s++) {
@@ -936,7 +939,7 @@ function editclear(s) {
     if (s < 0 || s >= SLOTS) return;
     if (!targets[editKnob][s].id && listenSlot !== s) return;
     clear(s);
-    sendEditState("Slot " + (s + 1) + " cleared");
+    sendEditState("CLEARED " + (s + 1), "Slot " + (s + 1) + " is empty");
 }
 
 function map(s, v) {
@@ -1003,7 +1006,7 @@ function picked() {
     }
     listenSlot = -1;  // live.map has already stopped
     assign(s, id, api);
-    sendEditState("Slot " + (s + 1) + ": " + targets[editKnob][s].label);
+    sendEditState("SET " + (s + 1), targets[editKnob][s].label);
 }
 
 // The edited knob's slot s now drives this parameter
@@ -1028,7 +1031,7 @@ function autoName(label) {
 
 function refuse(s, msg) {
     setSlotText(s, msg, THEME.error);
-    sendEditState(msg);
+    sendEditState("REFUSED", msg);
     outlet(2, 1);                    // live.map stopped at the click: listen again
 }
 

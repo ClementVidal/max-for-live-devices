@@ -1,4 +1,4 @@
-# LC3 Mapper 1.5
+# LC3 Mapper 1.6
 
 Par **MAIIRE**.
 
@@ -123,11 +123,13 @@ réglage pour tout le Set.
 
 ### Mode édition (Page Down) : mapper depuis le LC3
 
-1. **Page Down** : l'écran affiche `EDIT` et le knob édité.
+1. **Page Down** : l'écran principal passe sur 3 lignes : `EDIT` et le knob édité (titre), le
+   nom complet du paramètre ou ce qu'il faut faire (ligne du milieu, qui défile si le nom est
+   trop long), et l'état en gros (`MAP 1-4`, `SLOT 2 ?`, `SET 2`, `CLEARED 2`, `REFUSED`).
 2. **Toucher un encodeur** choisit le knob.
 3. **Bouton 1 à 4** : démarre le mapping du slot 1 à 4. Le bouton clignote dans la couleur du
-   knob. **Cliquer** un paramètre dans Live : son nom s'affiche sur l'écran du LC3 (`2? Echo >
-   Time`), rien n'est encore mappé. Cliquer un autre paramètre le remplace. Un refus (paramètre
+   knob. **Cliquer** un paramètre dans Live : son nom complet s'affiche sur l'écran du LC3
+   (`Echo > Time`, avec `SLOT 2 ?` en gros), rien n'est encore mappé. Cliquer un autre paramètre le remplace. Un refus (paramètre
    du LC3 Mapper, déjà sur un autre knob) s'affiche aussi.
 4. **Réappuyer sur le même bouton** valide : le dernier paramètre cliqué est mappé (son bouton
    d'effacement 5 à 8 s'allume en rouge). Sans clic, le slot garde ce qu'il avait. Appuyer sur
@@ -151,7 +153,8 @@ slot du bouton en dessous :
 | Bouton du bas (5-8) | remet le slot en 0-100 % (jaune si ce n'est pas le cas) | - |
 
 - L'écran de chaque encodeur affiche `S2 MAX Echo > Time` et la valeur ; la couleur affiche son
-  nom. Un slot vide reste éteint et ne fait rien. Les autres encodeurs sont éteints.
+  nom. Le nom de l'encodeur qu'on touche ou tourne défile s'il est trop long (deux fois, puis
+  il revient au début). Un slot vide reste éteint et ne fait rien. Les autres encodeurs sont éteints.
 - **Track < >** : knob précédent / suivant.
 - Toucher un encodeur ne change pas de knob sur cette page.
 - **Page Down** une 3e fois : sortie, les encodeurs reviennent sur leurs knobs.
@@ -177,6 +180,10 @@ chargement.
 
 ## Versions
 
+- **1.6** (2026-12-14) : l'écran du LC3 en mode édition passe sur 3 lignes : le nom complet du
+  paramètre cliqué a sa propre ligne, et défile s'il est trop long ; l'état (`SLOT 2 ?`,
+  `SET 2`, `REFUSED`…) est en gros en dessous. En EDIT KNOB, le nom de l'encodeur qu'on
+  utilise défile aussi.
 - **1.5** (2026-12-13)
   - Un knob sans nom prend le nom de sa première cible quand on la mappe (depuis le device ou
     le LC3) : `Echo Feedback`. Pratique depuis le LC3, qui n'a pas de clavier.
@@ -263,7 +270,7 @@ pattr mapstate @bindto mapper                            (sauvegarde : getvalueo
 
 **mapper.js → launchcontrol.js** : `knobcount n`, `knobname k nom`, `knobvalue k 0..100`,
 `knobcolor k r g b` (0-127), `presetstate p 0|1|2`, `settings sticky`,
-`sticky v`, `editstate k slotEnAttente m0 m1 m2 m3 texte`, `editslot s lo hi label`,
+`sticky v`, `editstate k slotEnAttente m0 m1 m2 m3 état | détail`, `editslot s lo hi label`,
 `editcolor i nom`, `knobtext k texte` (valeur telle que Live l'écrit ; sans texte : le %).
 
 **launchcontrol.js → mapper.js** : `ctl k v` (encodeur), `sel k` (toucher), `pbtn p`,

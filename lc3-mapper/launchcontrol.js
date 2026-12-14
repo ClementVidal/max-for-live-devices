@@ -574,6 +574,7 @@ function yieldLC3() {
 // every encoder move called every LC3 Mapper of the Set that ever had the LC3 (each returned at
 // once, but Live still sent them each value). Made again at the next link.
 function dropObservers() {
+    stopScrolls();
     var maps = [encObservers, touchObservers, btnObservers, auxObservers];
     for (var i = 0; i < maps.length; i++) {
         for (var c in maps[i]) maps[i][c].property = "";
@@ -774,7 +775,7 @@ var touchSeen = false;
 function touched(e) {
     return function (args) {
         if (args[0] !== "value" || !linked || Number(args[1]) <= 0) return;
-        if (knobPage) { configure(ENC_CC + e, SHOW); return; }
+        if (knobPage) { configure(ENC_CC + e, SHOW); kpUse(e); return; }
         var k = knobOnEncoder(e);
         if (k < 0) return;
         if (!touchSeen) {
@@ -891,7 +892,8 @@ function buttonColour(p) {
 
 var SLOTS = 4;
 var editMode = false;
-var editKnob = -1, editListen = -1, editMapped = [0, 0, 0, 0], editText = "";
+var editKnob = -1, editListen = -1, editMapped = [0, 0, 0, 0];
+var editStatus = "", editDetail = "";     // editstate: the big line, the line above it
 var editBlinkTask = null;
 var editBlinkOn = false;
 var editBlinking = false;
@@ -929,6 +931,8 @@ function setEdit(on) {
 function leaveEdit() {
     editMode = false;
     knobPage = false;
+    stopScrolls();
+    kpInUse = -1;
     editListen = -1;
     stopEditBlink();
     outlet(0, "lcedit", 0);
@@ -952,6 +956,8 @@ function rangeIsFull(s) { return editSlots[s].lo === 0 && editSlots[s].hi === 10
 function setKnobPage(on) {
     if (!linked || !editMode || on === knobPage) return;
     knobPage = on;
+    stopScrolls();
+    kpInUse = -1;
     outlet(0, "lcedit", on ? 2 : 1);  // mapper.js stops any mapping, sends the slots again
     // the page's encoders, grabbed and observed even when they drive no knob (few knobs)
     for (var i = 0; i < KP_ENCODERS.length; i++) {
@@ -978,6 +984,20 @@ function setKnobPage(on) {
 
 function kpSlot(e) { return e >= 8 ? e - 8 : e; }
 
+function kpName(e) {
+    var s = kpSlot(e);
+    return "S" + (s + 1) + (e >= 8 ? " MAX " : " MIN ") + editSlots[s].label;
+}
+
+// The encoder in use (touched or turned) shows its whole name: it scrolls when too long
+var kpInUse = -1;
+function kpUse(e) {
+    if (e === kpInUse || e === KP_COLOR_ENC || KP_ENCODERS.indexOf(e) < 0) return;
+    if (kpInUse >= 0) stopScroll(ENC_CC + kpInUse, 0);
+    kpInUse = e;
+    scrollText(ENC_CC + e, 0, kpName(e), ENC_WIDTH, SCROLL_PASSES);
+}
+
 function kpPosition(e, cc) {
     send([ENC_STATUS, ENC_CC + e, cc]);
     kpSent[e] = cc;
@@ -994,7 +1014,8 @@ function paintKpEncoder(e) {
         return;
     }
     var s = kpSlot(e), hi = e >= 8, v = hi ? editSlots[s].hi : editSlots[s].lo;
-    setText(ENC_CC + e, 0, ascii("S" + (s + 1) + (hi ? " MAX " : " MIN ") + editSlots[s].label, 24));
+    scrollText(ENC_CC + e, 0, kpName(e), ENC_WIDTH, SCROLL_PASSES);
+    if (e !== kpInUse) stopScroll(ENC_CC + e, 0);             // only the one in use scrolls
     if (!editMapped[s]) {
         setText(ENC_CC + e, 1, "-");
         led(ENC_CC + e, OFF);
@@ -1022,6 +1043,7 @@ function knobPageTurn(e, cc) {
     if (KP_ENCODERS.indexOf(e) < 0) return;
     if (kpSent[e] === cc) { kpSent[e] = -1; return; }   // the position we sent, echoed
     kpSent[e] = -1;
+    kpUse(e);
     if (e === KP_COLOR_ENC) {
         var i = Math.min(15, Math.floor(cc / 8));
         if (i !== editColor) outlet(0, "editcolor", i);
@@ -1066,19 +1088,84 @@ function editstate() {
     editKnob = Number(a[0]);
     editListen = Number(a[1]);
     for (var s = 0; s < SLOTS; s++) editMapped[s] = Number(a[2 + s]) ? 1 : 0;
-    editText = a.slice(2 + SLOTS).join(" ");
+    var text = a.slice(2 + SLOTS).join(" "), bar = text.indexOf(" | ");
+    if (text.slice(-2) === " |") { editStatus = text.slice(0, -2); editDetail = ""; }
+    else if (bar < 0) { editStatus = text; editDetail = ""; }
+    else { editStatus = text.slice(0, bar); editDetail = text.slice(bar + 3); }
     if (!linked || !editMode) return;
     showEdit();
     showButtons();
 }
 
-// The screen at rest: EDIT and the knob (small), what to do or what happened (big)
+// The screen in edit mode, 3 lines: EDIT and the knob (title); the parameter clicked or what to
+// do (the middle line, the longest one: scrolled when too long); what happened, in a few words
+// (big): "SLOT 2 ?", "SET 2", "REFUSED"
 function showEdit() {
     var name = editKnob >= 0 ? (names[editKnob] || "Knob " + (editKnob + 1)) : "";
-    configure(STATIONARY, CFG_IDLE);
+    configure(STATIONARY, CFG_REST);
     setText(STATIONARY, 0, ascii((knobPage ? "KNOB " : "EDIT ") + name, 24));
-    setText(STATIONARY, 1, ascii(knobPage ? "Range 1-4, colour 5" : editText, 24));
+    scrollText(STATIONARY, 1, knobPage ? "Min 1-4 Max 9-12" : editDetail, MAIN_WIDTH, 0);
+    setText(STATIONARY, 2, ascii(knobPage ? "RANGES" : editStatus, 24));
     configure(STATIONARY, SHOW);
+}
+
+// ---------------------------------------------------------------- scrolling text
+// A text longer than its line scrolls: a pause on its start, one character every SCROLL_MS,
+// a pause on its end, then again. The widths are what the lines show (Novation's guide gives
+// none: measured on the LC3, to adjust here). The main display's line scrolls as long as it is
+// shown; an encoder's (EDIT KNOB page: the one in use) for SCROLL_PASSES passes, then rests on
+// its start (its screen goes away on its own).
+var MAIN_WIDTH = 16;              // main display, middle line (3-line arrangement)
+var ENC_WIDTH = 12;               // encoder display, name line
+var SCROLL_MS = 250;
+var SCROLL_HOLD = 4;              // ticks of pause at each end
+var SCROLL_PASSES = 2;
+var scrolls = {};                 // "target field" -> {target, field, text, width, pos, hold, passes}
+var scrollTask = null;
+var scrolling = false;
+
+// Shows text on that line; scrolls it if longer than width. passes: 0 = without end
+function scrollText(target, field, text, width, passes) {
+    var t = ascii(text, 200), key = target + " " + field;
+    if (scrolls[key] && scrolls[key].text === t) return;     // already on it: not restarted
+    stopScroll(target, field);
+    setText(target, field, t.length > width ? t.substring(0, width) : t);
+    if (t.length <= width) return;
+    scrolls[key] = { target: target, field: field, text: t, width: width, pos: 0,
+                     hold: SCROLL_HOLD, passes: passes || 0 };
+    if (!scrollTask) scrollTask = new Task(safe(scrollTick), this);
+    if (!scrolling) { scrollTask.interval = SCROLL_MS; scrollTask.repeat(); scrolling = true; }
+}
+
+function stopScroll(target, field) {
+    delete scrolls[target + " " + field];
+    for (var k in scrolls) return;
+    stopScrolls();                                // none left: the Task stops
+}
+
+function stopScrolls() {
+    scrolls = {};
+    if (scrollTask && scrolling) scrollTask.cancel();
+    scrolling = false;
+}
+
+function scrollTick() {
+    var any = false;
+    for (var key in scrolls) {
+        var c = scrolls[key], end = c.text.length - c.width;
+        any = true;
+        if (c.hold > 0) { c.hold--; continue; }
+        if (c.pos < end) {
+            c.pos++;
+            if (c.pos === end) c.hold = SCROLL_HOLD;
+        } else {                                  // the end shown: back to the start
+            c.pos = 0;
+            c.hold = SCROLL_HOLD;
+            if (c.passes && --c.passes === 0) delete scrolls[key];
+        }
+        setText(c.target, c.field, c.text.substring(c.pos, c.pos + c.width));
+    }
+    if (!any) stopScrolls();
 }
 
 // The 8 bottom buttons: presets, or the slots in edit mode
@@ -1696,7 +1783,7 @@ function notifydeleted() {
     if (selObserver) selObserver.property = "";
     for (var n = 0; n < nameObservers.length; n++) nameObservers[n].property = "";
     var ts = [pollTask, startTask, linkTask, unlinkTask, giveBackTask, dawCheckTask, ledTask,
-              blinkTask, editBlinkTask, navTask, focusTask, pumpTask];
+              blinkTask, editBlinkTask, navTask, focusTask, pumpTask, scrollTask];
     for (var t = 0; t < ts.length; t++) if (ts[t]) ts[t].cancel();
     ready = false;
 }

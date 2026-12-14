@@ -443,3 +443,10 @@ This is the single source of truth for how devices look. When you build or chang
   target, never later. A value on a controller screen is written as Live writes the target's
   value (`str_for_value`: `1.20 kHz`, `-6.0 dB`, an item's name) when there is one target;
   a % for several targets or none. No % flashes in between when the value changes.
+- 2026-12-14, **LC3 Mapper 1.6**: controller screen rules. In edit mode the main display uses
+  the 3-line arrangement: title (`EDIT <knob>`), the middle line for the long text (a
+  parameter's full name, or what to do), the big line for a state of a few words (`SLOT 2 ?`,
+  `SET 2`, `CLEARED 2`, `REFUSED`). A text longer than its line scrolls: a pause (1 s) on its
+  start, a character every 250 ms, a pause on its end, again; on an encoder's screen only for
+  the encoder in use, twice, then back to its start. Line widths (main middle line 16, encoder
+  name line 12) are constants in `launchcontrol.js`, to adjust once measured on the LC3.

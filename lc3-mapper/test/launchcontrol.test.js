@@ -99,6 +99,7 @@ Task.prototype.schedule = function (ms) { this.due = true; this.delay = ms || 0;
 // a repeating Task (the MIDI queue) runs until it cancels itself: time passes instantly
 Task.prototype.repeat = function () {
     this.running = true;
+    if (this.interval === vm.runInContext("SCROLL_MS", sandbox)) return;   // scrolling: run by hand
     for (var guard = 0; this.running && guard < 10000; guard++) this.fn.call(this.obj);
     assert.ok(!this.running, "the MIDI queue drains");
 };
@@ -528,9 +529,11 @@ notifyControl("Mapper_Ch16_CC107", 127); flushMidi();
 assert.ok(said("lcedit 1"), "edit mode on: mapper.js told");
 assert.strictEqual(leds(107).pop(), "127 40 0", "Page Down bright in edit mode");
 notifyControl("Mapper_Ch16_CC107", 0);
-m.editstate(0, -1, 1, 0, 0, 0, "1-4", "map,", "5-8", "clear"); flushMidi();
+m.editstate(0, -1, 1, 0, 0, 0, "MAP", "1-4", "|", "Buttons", "1-4", "map"); flushMidi();
 assert.strictEqual(text(0x35, 0), "EDIT " + vm.runInContext("names[0]", sandbox), "screen: EDIT and the knob");
-assert.strictEqual(text(0x35, 1), "1-4 map, 5-8 clear");
+assert.strictEqual(text(0x35, 1), "Buttons 1-4 map", "the middle line: the detail");
+assert.strictEqual(text(0x35, 2), "MAP 1-4", "the big line: the status");
+assert.ok(sysexes(0x04).some(function (b) { return b[7] === 0x35 && b[8] === 0x02; }), "3 lines");
 assert.strictEqual(leds(37).pop(), vm.runInContext("slotColour().join(' ')", sandbox), "slot 1 mapped: knob colour");
 assert.strictEqual(Math.max.apply(null, vm.runInContext("slotColour()", sandbox)), 127, "at full brightness");
 assert.strictEqual(leds(38).pop(), "2 2 3", "slot 2 empty: a glow, far from a mapped slot");
@@ -546,8 +549,31 @@ m.editstate(0, 1, 1, 0, 0, 0, "Slot", "2:", "click", "in", "Live"); flushMidi();
 midi = [];
 runTasks(); runTasks(); runTasks();
 assert.ok(leds(38).length >= 2, "slot 2 blinks while it waits for a click");
-m.editstate(0, -1, 1, 1, 0, 0, "Slot", "2:", "Cutoff"); flushMidi();
-assert.strictEqual(text(0x35, 1), "Slot 2: Cutoff");
+m.editstate(0, -1, 1, 1, 0, 0, "SET", "2", "|", "Filter", "\u203a", "Cutoff"); flushMidi();
+assert.strictEqual(text(0x35, 1), "Filter > Cutoff");
+assert.strictEqual(text(0x35, 2), "SET 2");
+// a name too long for its line scrolls: a pause on its start, a character a tick, a pause on its end
+function scrollTask() { return tasks.filter(function (t) { return t.running && t.interval === 250; })[0]; }
+function ticks(n) { var t = scrollTask(); for (var i = 0; i < n; i++) if (t && t.running) t.fn.call(t.obj); }
+assert.ok(!scrollTask(), "a short name does not scroll");
+midi = [];
+m.editstate(0, 1, 1, 1, 0, 0, "SLOT", "2", "?", "|", "Instrument", "Rack", "\u203a", "Filter", "Frequency"); flushMidi();
+var full = "Instrument Rack > Filter Frequency";        // 34 characters, 16 shown
+assert.strictEqual(text(0x35, 1), full.substring(0, 16), "its start first");
+assert.strictEqual(text(0x35, 2), "SLOT 2 ?");
+ticks(4); flushMidi();
+assert.strictEqual(text(0x35, 1), full.substring(0, 16), "a pause on the start");
+ticks(1); flushMidi();
+assert.strictEqual(text(0x35, 1), full.substring(1, 17), "then one character a tick");
+ticks(17); flushMidi();
+assert.strictEqual(text(0x35, 1), full.substring(18), "up to its end");
+ticks(5); flushMidi();
+assert.strictEqual(text(0x35, 1), full.substring(0, 16), "a pause on the end, then the start again");
+midi = [];
+m.editstate(0, 1, 1, 1, 0, 0, "SLOT", "2", "?", "|", "Instrument", "Rack", "\u203a", "Filter", "Frequency"); flushMidi();
+assert.strictEqual(text(0x35, 1), null, "the same name again: not restarted");
+m.editstate(0, -1, 1, 1, 0, 0, "SET", "2", "|", "Filter", "\u203a", "Cutoff"); flushMidi();
+assert.ok(!scrollTask(), "a short name: the scrolling stops");
 // ---- Page Down again: EDIT KNOB page (ranges on encoders 1-4 / 9-12, colour on encoder 5)
 vm.runInContext("knobcount(8)", sandbox); flushMidi();   // (encoder 5 drives no knob then)
 toMapper = []; midi = [];
@@ -561,9 +587,10 @@ m.editslot(1, 20, 80, "Echo", "\u203a", "Dry/Wet");
 m.editslot(2, 0, 100, "-"); m.editslot(3, 0, 100, "-");
 m.editstate(0, -1, 1, 1, 0, 0, "x");
 m.editcolor(4, "Lime"); flushMidi();
-assert.strictEqual(text(13, 0), "S1 MIN Echo > Time", "encoder 1: slot 1's min and its parameter");
+assert.strictEqual(text(13, 0), "S1 MIN Echo ", "encoder 1: slot 1's min and its parameter (its line's width)");
 assert.strictEqual(text(13, 1), "0 %");
-assert.strictEqual(text(22, 0), "S2 MAX Echo > Dry/Wet", "encoder 10: slot 2's max");
+assert.strictEqual(text(22, 0), "S2 MAX Echo ", "encoder 10: slot 2's max");
+assert.ok(!scrollTask(), "nothing scrolls until an encoder is used");
 assert.strictEqual(text(22, 1), "80 %");
 assert.strictEqual(text(17, 0), "COLOUR");
 assert.strictEqual(text(17, 1), "Lime");
@@ -578,8 +605,17 @@ var sentPos = vm.runInContext("kpSent[9]", sandbox);
 moveEncoder(9, sentPos); assert.strictEqual(toMapper.length, 0, "the position's echo is no turn");
 moveEncoder(9, 64);
 assert.deepStrictEqual(toMapper.pop(), ["editrange", 1, 1, 50], "encoder 10: slot 2's max to 50 %");
+// the encoder in use shows its whole name: it scrolls, twice, then rests on its start
+var name10 = "S2 MAX Echo > Dry/Wet";
+midi = []; ticks(5); flushMidi();
+assert.strictEqual(text(22, 0), name10.substring(1, 13), "encoder 10's name scrolls");
+for (var n = 0; n < 200 && scrollTask(); n++) ticks(1);
+assert.ok(!scrollTask(), "two passes, then it stops");
+midi = []; flushMidi();
 moveEncoder(0, 127);
 assert.deepStrictEqual(toMapper.pop(), ["editrange", 0, 0, 100], "encoder 1: slot 1's min");
+assert.ok(scrollTask(), "encoder 1 in use: its name scrolls");
+assert.deepStrictEqual(Object.keys(vm.runInContext("scrolls", sandbox)), [String(13) + " 0"], "only encoder 1's");
 moveEncoder(2, 90);
 assert.strictEqual(toMapper.length, 0, "slot 3 empty: nothing sent");
 moveEncoder(4, 100);

@@ -168,15 +168,21 @@ sections below.
 
 ## Edit mode, EDIT MAP page: map parameters from the LC3
 
-Press **Page Down** once. The LC3's main display shows `EDIT` and the knob being edited.
+Press **Page Down** once. The LC3's main display then has three lines:
+
+| Line | Shows |
+|---|---|
+| Top | `EDIT` and the name of the knob being edited. |
+| Middle | The full name of the parameter clicked, or what to do next. A name too long for the line scrolls. |
+| Bottom (large) | The state, in a few words: `MAP 1-4`, `SLOT 2` (waiting for a click), `SLOT 2 ?` (a parameter clicked, not confirmed yet), `SET 2`, `CLEARED 2`, `REFUSED`. |
 
 1. **Touch an encoder** to choose which knob to edit.
 2. **Press button 1, 2, 3 or 4** to start mapping slot 1, 2, 3 or 4. The button blinks in the
    knob's colour.
-3. **Click a parameter in Live.** Its name appears on the LC3's main display, for example
-   `2? Echo > Time`, but nothing is mapped yet. Click another parameter to replace it. If the
+3. **Click a parameter in Live.** Its full name appears on the middle line of the main display
+   (for example `Echo > Time`, with `SLOT 2 ?` below it), but nothing is mapped yet. Click another parameter to replace it. If the
    parameter cannot be mapped (one of LC3 Mapper's own, or already on another knob), the
-   display says why.
+   display shows `REFUSED` and the reason.
 4. **Press the same button again** to confirm: the last parameter you clicked is mapped. If you
    clicked nothing, the slot keeps what it had. Pressing a different button 1 to 4 instead
    cancels this slot and starts that one.
@@ -199,7 +205,9 @@ the knob's name. Columns 1 to 4 of the LC3 match the knob's slots 1 to 4:
 | Buttons 5 to 8 | Put slots 1 to 4 back to 0-100 % (yellow when they are not) | |
 
 - Each encoder screen names what it sets, for example `S2 MAX Echo > Time`, and shows the
-  value. The colour encoder shows the colour's name.
+  value. The colour encoder shows the colour's name. The name of the encoder you touch or turn
+  scrolls if it is too long for its screen (twice, then it returns to the start).
+- The main display shows `KNOB`, the knob's name, and a reminder: `Min 1-4 Max 9-12`.
 - Encoders of empty slots, and the encoders not listed above, stay dark and do nothing.
 - **Track < >** select the previous / next knob. Touching an encoder does not change the knob
   on this page.
@@ -236,6 +244,10 @@ Live presets. The Lock is not saved.
 
 ## Version history
 
+- **1.6** (2026-12-14): in edit mode, the LC3's main display uses three lines. The full name of
+  the parameter clicked gets its own line and scrolls when it is too long; the state
+  (`SLOT 2 ?`, `SET 2`, `REFUSED`) is shown large below it. On the EDIT KNOB page, the name of
+  the encoder in use scrolls too.
 - **1.5** (2026-12-13)
   - A knob with its default name takes the name of its first target when it is mapped, from
     the device or from the LC3.
