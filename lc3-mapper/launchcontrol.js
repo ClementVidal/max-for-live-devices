@@ -951,6 +951,9 @@ var SLOTS = 4;
 var editMode = false;
 var editKnob = -1, editListen = -1, editMapped = [0, 0, 0, 0];
 var editStatus = "", editDetail = "";     // editstate: the big line, the line above it
+var editBase = ["", ""];                  // the state a moment's message ("SET 2") goes back to
+var editMomentTask = null;
+var editMoment = false;
 var editBlinkTask = null;
 var editBlinkOn = false;
 var editBlinking = false;
@@ -988,6 +991,9 @@ function setEdit(on) {
 function leaveEdit() {
     editMode = false;
     knobPage = false;
+    endEditMomentNow();
+    editStatus = editDetail = "";
+    editBase = ["", ""];
     stopScrolls();
     encInUse = -1;
     editListen = -1;
@@ -1064,9 +1070,10 @@ function kpValue(e) {
 function kpMain() {
     var e = encInUse;
     if (e === KP_COLOR_ENC) return ["Colour", editColorName];
-    if (e < 0 || KP_ENCODERS.indexOf(e) < 0 || !editMapped[kpSlot(e)]) return ["Min 1-4 Max 9-12", "RANGES"];
-    var s = kpSlot(e);
-    return ["S" + (s + 1) + " " + editSlots[s].label, kpValue(e)];
+    if (e < 0 || KP_ENCODERS.indexOf(e) < 0 || !editMapped[kpSlot(e)]) return ["Min 1-4 Max 9-12", editKnobName()];
+    var s = kpSlot(e), label = editSlots[s].label, at = label.lastIndexOf("\u203a");
+    if (at >= 0) label = kpParam(s) + " (" + label.substring(0, at).replace(/\s+$/, "") + ")";
+    return ["S" + (s + 1) + " " + label, kpValue(e)];
 }
 
 // The encoder in use (touched or turned) shows its whole name: it scrolls when too long (the
@@ -1079,6 +1086,7 @@ function encName(e) {
 }
 
 function useEncoder(e) {
+    encUsedAt = Date.now();
     if (e === encInUse) return;
     if (encInUse >= 0) stopScroll(ENC_CC + encInUse, 0);
     encInUse = e;
@@ -1203,24 +1211,52 @@ function editstate() {
     editKnob = Number(a[0]);
     editListen = Number(a[1]);
     for (var s = 0; s < SLOTS; s++) editMapped[s] = Number(a[2 + s]) ? 1 : 0;
-    var text = a.slice(2 + SLOTS).join(" "), bar = text.indexOf(" | ");
-    if (text.slice(-2) === " |") { editStatus = text.slice(0, -2); editDetail = ""; }
-    else if (bar < 0) { editStatus = text; editDetail = ""; }
-    else { editStatus = text.slice(0, bar); editDetail = text.slice(bar + 3); }
+    var parts = (a.slice(2 + SLOTS).join(" ") + " ").split(" | ");
+    var status = parts[0].replace(/\s+$/, ""), detail = (parts[1] || "").replace(/\s+$/, "");
+    if (detail === "-") detail = "";
+    if ((parts[2] || "").replace(/\s+$/, "") === "!") {
+        // what just happened: for a moment, then the state before it
+        editStatus = status; editDetail = detail;
+        editMoment = true;
+        if (!editMomentTask) editMomentTask = new Task(safe(endEditMoment), this);
+        editMomentTask.schedule(FLASH_MS);
+    } else {
+        var same = status === editBase[0] && detail === editBase[1];
+        editBase = [status, detail];
+        if (editMoment && same) { showButtons(); return; }     // the moment stays
+        endEditMomentNow();
+        editStatus = status; editDetail = detail;
+    }
     if (!linked || !editMode) return;
     showEdit();
     showButtons();
 }
 
-// The screen in edit mode, 3 lines: EDIT and the knob (title); the parameter clicked or what to
-// do (the middle line, the longest one: scrolled when too long); what happened, in a few words
-// (big): "SLOT 2 ?", "SET 2", "REFUSED"
+function endEditMoment() {
+    if (!editMoment) return;
+    endEditMomentNow();
+    editStatus = editBase[0]; editDetail = editBase[1];
+    if (linked && editMode) showEdit();
+}
+
+function endEditMomentNow() {
+    editMoment = false;
+    if (editMomentTask) editMomentTask.cancel();
+}
+
+// The screen in edit mode, 3 lines, one job each: where you are (the step, "EDIT 1/2 MAP");
+// what to do, or the detail of what happened (16 characters, scrolled when longer: a
+// parameter's name); in large type the knob edited, or what is going on ("SLOT 2 ?", "SET 2")
+var EDIT_TITLES = ["EDIT 1/2 MAP", "EDIT 2/2 RANGE"];
+var EDIT_HELP = "1-4 map 5-8 clr";
+
+function editKnobName() { return editKnob >= 0 ? (names[editKnob] || "Knob " + (editKnob + 1)) : ""; }
+
 function showEdit() {
-    var name = editKnob >= 0 ? (names[editKnob] || "Knob " + (editKnob + 1)) : "";
-    var lines = knobPage ? kpMain() : [editDetail, editStatus];
+    var lines = knobPage ? kpMain() : editStatus ? [editDetail, editStatus] : [EDIT_HELP, editKnobName()];
     cancelFlash();
     configure(STATIONARY, CFG_REST);
-    setText(STATIONARY, 0, ascii((knobPage ? "KNOB " : "EDIT ") + name, 24));
+    setText(STATIONARY, 0, EDIT_TITLES[knobPage ? 1 : 0]);
     scrollText(STATIONARY, 1, lines[0], MAIN_WIDTH, 0);
     setText(STATIONARY, 2, ascii(lines[1], 24));
     configure(STATIONARY, SHOW);
@@ -1236,7 +1272,9 @@ var MAIN_WIDTH = 16;              // main display, middle line (3-line arrangeme
 var ENC_WIDTH = 12;               // encoder display, name line
 var SCROLL_MS = 250;
 var SCROLL_HOLD = 4;              // ticks of pause at each end
-var SCROLL_PASSES = 2;
+var SCROLL_PASSES = 1;            // an encoder's name: once (its screen is kept up meanwhile)
+var OVERLAY_MS = 1500;            // an encoder's screen covers the main display this long
+var encUsedAt = 0;                // when an encoder was last touched or turned
 var scrolls = {};                 // "target field" -> {target, field, text, width, pos, hold, passes}
 var scrollTask = null;
 var scrolling = false;
@@ -1276,7 +1314,12 @@ function scrollTick() {
     for (var key in scrolls) {
         var c = scrolls[key], end = c.text.length - c.width;
         any = true;
-        if (c.hold > 0) { c.hold--; continue; }
+        var main = c.target === STATIONARY;
+        if (c.hold > 0) {
+            c.hold--;
+            if (!main) configure(c.target, SHOW);   // an encoder's screen would go away meanwhile
+            continue;
+        }
         if (c.pos < end) {
             c.pos++;
             if (c.pos === end) c.hold = SCROLL_HOLD;
@@ -1286,6 +1329,10 @@ function scrollTick() {
             if (c.passes && --c.passes === 0) delete scrolls[key];
         }
         setText(c.target, c.field, c.text.substring(c.pos, c.pos + c.width));
+        // the LC3 redraws a screen when told to show it: an encoder's screen (kept up while its
+        // name scrolls), the main display unless an encoder's screen covers it
+        if (!main) configure(c.target, SHOW);
+        else if (Date.now() - encUsedAt > OVERLAY_MS) configure(STATIONARY, SHOW);
     }
     if (!any) stopScrolls();
 }
@@ -1906,7 +1953,7 @@ function notifydeleted() {
     if (selObserver) selObserver.property = "";
     for (var n = 0; n < nameObservers.length; n++) nameObservers[n].property = "";
     var ts = [pollTask, startTask, linkTask, unlinkTask, giveBackTask, dawCheckTask, ledTask,
-              blinkTask, editBlinkTask, navTask, focusTask, pumpTask, scrollTask, flashTask];
+              blinkTask, editBlinkTask, navTask, focusTask, pumpTask, scrollTask, flashTask, editMomentTask];
     for (var t = 0; t < ts.length; t++) if (ts[t]) ts[t].cancel();
     ready = false;
 }

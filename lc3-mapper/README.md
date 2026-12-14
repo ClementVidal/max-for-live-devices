@@ -123,18 +123,21 @@ réglage pour tout le Set.
 
 ### Mode édition (Page Down) : mapper depuis le LC3
 
-1. **Page Down** : l'écran principal passe sur 3 lignes : `EDIT` et le knob édité (titre), le
-   nom complet du paramètre ou ce qu'il faut faire (ligne du milieu, qui défile si le nom est
-   trop long), et l'état en gros (`MAP 1-4`, `SLOT 2 ?`, `SET 2`, `CLEARED 2`, `REFUSED`).
+1. **Page Down** : l'écran principal passe sur 3 lignes, chacune avec un seul rôle : où on est
+   (`EDIT 1/2 MAP`) ; ce qu'il faut faire ou le détail de ce qui vient de se passer (16
+   caractères, un nom de paramètre plus long défile) ; en gros, le knob édité, ou ce qui est en
+   cours. Au repos : `1-4 map 5-8 clr` et le nom du knob.
 2. **Toucher un encodeur** choisit le knob.
-3. **Bouton 1 à 4** : démarre le mapping du slot 1 à 4. Le bouton clignote dans la couleur du
-   knob. **Cliquer** un paramètre dans Live : son nom complet s'affiche sur l'écran du LC3
-   (`Echo > Time`, avec `SLOT 2 ?` en gros), rien n'est encore mappé. Cliquer un autre paramètre le remplace. Un refus (paramètre
-   du LC3 Mapper, déjà sur un autre knob) s'affiche aussi.
-4. **Réappuyer sur le même bouton** valide : le dernier paramètre cliqué est mappé (son bouton
-   d'effacement 5 à 8 s'allume en rouge). Sans clic, le slot garde ce qu'il avait. Appuyer sur
+3. **Bouton 1 à 4** : démarre le mapping du slot 1 à 4 (`SLOT 2 ?` en gros, `Click in Live`
+   au-dessus). Le bouton clignote dans la couleur du knob. **Cliquer** un paramètre dans Live :
+   son nom s'affiche (`Time (Echo)`) avec `PRESS 2 = OK` en gros ; rien n'est encore mappé.
+   Cliquer un autre paramètre le remplace. Un refus s'affiche 1,5 s : `ALREADY USED` (et sur
+   quel knob), `NOT ALLOWED` (un paramètre du LC3 Mapper), `NOT A PARAM`.
+4. **Réappuyer sur le même bouton** valide : le dernier paramètre cliqué est mappé (`SET 2`
+   pendant 1,5 s ; son bouton d'effacement 5 à 8 s'allume en rouge). Sans clic, le slot garde ce qu'il avait. Appuyer sur
    un autre bouton 1 à 4 abandonne et démarre ce slot-là.
-5. **Boutons 5 à 8** : effacer le slot 1 à 4 (rouges quand il y a quelque chose à effacer).
+5. **Boutons 5 à 8** : effacer le slot 1 à 4 (rouges quand il y a quelque chose à effacer ;
+   `CLEARED 2` et le paramètre retiré pendant 1,5 s).
 
 Boutons 1 à 4 : couleur du knob à pleine intensité (blanc pour le gris) = mappé, à peine
 allumé = vide. Les encodeurs pilotent toujours leurs cibles. Shift + bouton enregistre
@@ -143,7 +146,8 @@ Mapper sort du mode. Ouvrir le mode ferme les Settings du device (on voit la car
 
 ### EDIT KNOB (Page Down une 2e fois) : ranges et couleur depuis le LC3
 
-Page Down devient jaune, l'écran affiche `KNOB` et le nom du knob. Chaque colonne 1 à 4 est le
+Page Down devient jaune, l'écran affiche `EDIT 2/2 RANGE`, `Min 1-4 Max 9-12` et, en gros, le
+nom du knob. Chaque colonne 1 à 4 est le
 slot du bouton en dessous :
 
 | | Colonnes 1 à 4 | Colonne 5 |
@@ -154,8 +158,9 @@ slot du bouton en dessous :
 
 - L'écran de chaque encodeur affiche le paramètre de son slot (`Time`) et `MIN` / `MAX` avec la
   valeur telle que Live l'écrit (`MIN 200 Hz`) ; la couleur affiche son nom. L'écran principal
-  montre le slot et son paramètre en entier (`S2 Echo > Time`) et, en gros, le dernier réglage. Le nom de l'encodeur qu'on touche ou tourne défile s'il est trop long (deux fois, puis
-  il revient au début). Un slot vide reste éteint et ne fait rien. Les autres encodeurs sont éteints.
+  montre le slot et son paramètre (`S2 Time (Echo)`) et, en gros, le dernier réglage. Le nom de
+  l'encodeur qu'on touche ou tourne défile une fois s'il est trop long (son écran reste affiché
+  pendant ce temps), puis revient au début. Un slot vide reste éteint et ne fait rien. Les autres encodeurs sont éteints.
 - **Track < >** : knob précédent / suivant.
 - Toucher un encodeur ne change pas de knob sur cette page.
 - **Page Down** une 3e fois : sortie, les encodeurs reviennent sur leurs knobs.
@@ -181,6 +186,14 @@ chargement.
 
 ## Versions
 
+- **1.8** (2026-12-14) : l'écran du LC3 en mode édition, plus clair.
+  - Chaque ligne a un rôle : l'étape (`EDIT 1/2 MAP`, `EDIT 2/2 RANGE`), ce qu'il faut faire
+    ou le détail (16 caractères : `1-4 map 5-8 clr`, `Click in Live`), en gros le knob édité
+    ou ce qui est en cours (`SLOT 2 ?`, `PRESS 2 = OK`).
+  - `SET 2`, `CLEARED 2` et les refus (`ALREADY USED`, `NOT ALLOWED`, `NOT A PARAM`) restent
+    1,5 s, puis l'écran revient à l'état d'avant.
+  - Défilement corrigé : le LC3 ne redessinait pas l'écran principal ; l'écran d'un encodeur
+    disparaissait avant que son nom bouge (il reste maintenant affiché le temps d'un passage).
 - **1.7** (2026-12-14) : l'écran du LC3, plus lisible.
   - Accents : la lettre sans accent au lieu de rien (`Mélodie` → `Melodie`, et non `Mlodie`).
   - Nom automatique d'un knob : le paramètre d'abord, `Feedback (Echo)` au lieu de

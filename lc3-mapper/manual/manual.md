@@ -133,7 +133,8 @@ Function changes the LC3's mode, which breaks the link with LC3 Mapper.
     preset recalled), `STORED 3` (a preset saved), `LOCKED` or `UNLOCKED`.
 - **Encoder screen** (when you touch or turn an encoder): the knob's name and its value.
   - A name too long for the screen shows its start. On the encoder you touch or turn, it
-    scrolls to show the whole name (twice, then it returns to the start).
+    scrolls once to show the whole name (its screen stays up meanwhile), then returns to the
+    start.
   - A knob with **one target** shows that target's value as Live displays it (Min and Max
     taken into account): `1.20 kHz`, `-6.0 dB`, `Mid`.
   - A knob with several targets, or none, shows its position from 0 to 100 %.
@@ -174,21 +175,35 @@ sections below.
 
 ## Edit mode, EDIT MAP page: map parameters from the LC3
 
-Press **Page Down** once. The LC3's main display then has three lines:
+Press **Page Down** once. The LC3's main display then has three lines, each with one job:
 
 | Line | Shows |
 |---|---|
-| Top | `EDIT` and the name of the knob being edited. |
-| Middle | The full name of the parameter clicked, or what to do next. A name too long for the line scrolls. |
-| Bottom (large) | The state, in a few words: `MAP 1-4`, `SLOT 2` (waiting for a click), `SLOT 2 ?` (a parameter clicked, not confirmed yet), `SET 2`, `CLEARED 2`, `REFUSED`. |
+| Top | Where you are: `EDIT 1/2 MAP` (step 1 of edit mode). |
+| Middle | What to do, or the detail of what just happened: `1-4 map 5-8 clr` (buttons 1 to 4 map, 5 to 8 clear), `Click in Live`, a parameter's name. A name longer than the line (16 characters) scrolls. |
+| Bottom (large) | The knob being edited, or what is going on: `SLOT 2 ?`, `PRESS 2 = OK`, `SET 2`... |
+
+What the display shows at each step:
+
+| Step | Middle | Bottom (large) |
+|---|---|---|
+| Nothing going on | `1-4 map 5-8 clr` | The knob's name |
+| Button 2 pressed: waiting for a click | `Click in Live` | `SLOT 2 ?` |
+| A parameter clicked: press button 2 to confirm | Its name, for example `Time (Echo)` | `PRESS 2 = OK` |
+| Confirmed (1.5 seconds) | The parameter | `SET 2` |
+| Confirmed with nothing clicked (1.5 seconds) | `Slot 2` | `NOTHING SET` |
+| Button 6: slot 2 cleared (1.5 seconds) | The parameter removed | `CLEARED 2` |
+| Refused (1.5 seconds) | The reason's detail | `ALREADY USED` (on another knob: the middle line names it), `NOT ALLOWED` (a parameter of LC3 Mapper itself), `NOT A PARAM` (not a knob or slider) |
+
+After a 1.5-second message, the display goes back to the step before it.
 
 1. **Touch an encoder** to choose which knob to edit.
 2. **Press button 1, 2, 3 or 4** to start mapping slot 1, 2, 3 or 4. The button blinks in the
    knob's colour.
-3. **Click a parameter in Live.** Its full name appears on the middle line of the main display
-   (for example `Echo > Time`, with `SLOT 2 ?` below it), but nothing is mapped yet. Click another parameter to replace it. If the
-   parameter cannot be mapped (one of LC3 Mapper's own, or already on another knob), the
-   display shows `REFUSED` and the reason.
+3. **Click a parameter in Live.** Its name appears on the middle line of the main display
+   (for example `Time (Echo)`, with `PRESS 2 = OK` below it), but nothing is mapped yet. Click
+   another parameter to replace it. If the parameter cannot be mapped, the display says why
+   for 1.5 seconds (see the table above).
 4. **Press the same button again** to confirm: the last parameter you clicked is mapped. If you
    clicked nothing, the slot keeps what it had. Pressing a different button 1 to 4 instead
    cancels this slot and starts that one.
@@ -201,8 +216,8 @@ Shift + a button still saves a preset. Moving the LC3 to another LC3 Mapper leav
 
 ## Edit mode, EDIT KNOB page: ranges and colour from the LC3
 
-Press **Page Down** a second time. Page Down turns yellow and the main display shows `KNOB` and
-the knob's name. Columns 1 to 4 of the LC3 match the knob's slots 1 to 4:
+Press **Page Down** a second time. Page Down turns yellow and the main display shows
+`EDIT 2/2 RANGE` (step 2 of edit mode). Columns 1 to 4 of the LC3 match the knob's slots 1 to 4:
 
 | Control | Columns 1 to 4 | Column 5 |
 |---|---|---|
@@ -214,11 +229,13 @@ the knob's name. Columns 1 to 4 of the LC3 match the knob's slots 1 to 4:
   device), then `MIN` or `MAX` and the value as Live displays it, for example `MIN 200 Hz` or
   `MAX 8.0 kHz` (a percentage of the parameter's range while Live's value is not known). The
   colour encoder shows `COLOUR` and the colour's name. The name of the encoder you touch or
-  turn scrolls if it is too long for its screen (twice, then it returns to the start).
-- The main display shows `KNOB` and the knob's name on top. Below:
-  - before you use an encoder: a reminder, `Min 1-4 Max 9-12`, and `RANGES` in large type;
-  - then: the slot and its parameter in full, for example `S2 Echo > Time` (scrolled when too
-    long), and in large type the last value set, for example `MAX 8.0 kHz`.
+  turn scrolls once if it is too long for its screen (the screen stays up meanwhile), then
+  returns to the start.
+- The main display shows `EDIT 2/2 RANGE` on top. Below:
+  - before you use an encoder: a reminder, `Min 1-4 Max 9-12`, and the knob's name in large
+    type;
+  - then: the slot and its parameter, for example `S2 Time (Echo)` (scrolled when too long),
+    and in large type the last value set, for example `MAX 8.0 kHz`.
 - Encoders of empty slots, and the encoders not listed above, stay dark and do nothing.
 - **Track < >** select the previous / next knob. Touching an encoder does not change the knob
   on this page.
@@ -255,6 +272,12 @@ Live presets. The Lock is not saved.
 
 ## Version history
 
+- **1.8** (2026-12-14): clearer edit-mode display on the LC3.
+  - Each line has one job: the step (`EDIT 1/2 MAP`, `EDIT 2/2 RANGE`), what to do or the
+    detail (16 characters at most), and in large type the knob edited or what is going on.
+  - `SET 2`, `CLEARED 2` and refusals show for 1.5 seconds, then the display goes back.
+  - Scrolling fixed: the main display was not redrawn, and an encoder's screen went away
+    before its name moved.
 - **1.7** (2026-12-14): clearer LC3 screens.
   - Accented letters show without their accent instead of disappearing.
   - A knob's automatic name puts the parameter first: `Feedback (Echo)`.

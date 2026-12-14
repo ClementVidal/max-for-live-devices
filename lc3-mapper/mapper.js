@@ -327,6 +327,7 @@ function setListening(s, rec) {
     listenSlot = s;
     recording = s >= 0 && !!rec;
     pending = 0;
+    pendingName = "";
     if (was < 0 && s >= 0) outlet(2, 1);
     if (was >= 0 && s < 0) outlet(2, 0);
 }
@@ -336,19 +337,21 @@ function setListening(s, rec) {
 // slot's button pressed again maps the last one clicked.
 var recording = false;
 var pending = 0;          // the candidate's id
+var pendingName = "";     // and its name for the LC3: "Feedback (Echo)"
 
 function candidate(id, api) {
     var s = listenSlot;
-    if (isOwnParam(api)) { refuse(s, "Can't map the LC3 Mapper itself"); return; }
+    if (isOwnParam(api)) { refuse(s, "Can't map the LC3 Mapper itself", "NOT ALLOWED", "LC3 Mapper"); return; }
     var other = findMapping(id);
     if (other && !(other[0] === editKnob && other[1] === s)) {
-        refuse(s, "Already on " + knobName(other[0]));
+        refuse(s, "Already on " + knobName(other[0]), "ALREADY USED", "by " + knobName(other[0]));
         return;
     }
     pending = id;
     var label = describeParam(api);
+    pendingName = paramFirst(label);
     setSlotText(s, "\u2192 " + label, THEME.accent);
-    sendEditState("SLOT " + (s + 1) + " ?", label);
+    sendEditState();
     outlet(2, 1);                     // live.map stopped at the click: listen again
 }
 
@@ -359,11 +362,11 @@ function validate() {
     setListening(-1);
     if (!api || api.type !== "DeviceParameter") {
         refreshEditor();
-        sendEditState("SLOT " + (s + 1), "Nothing mapped");
+        sendEditState("NOTHING SET", "Slot " + (s + 1), true);
         return;
     }
     assign(s, id, api);
-    sendEditState("SET " + (s + 1), targets[editKnob][s].label);
+    sendEditState("SET " + (s + 1), paramFirst(targets[editKnob][s].label), true);
 }
 
 // ---------------------------------------------------------------- display
@@ -894,21 +897,29 @@ function resetall() {
 // knob's slots (click a parameter in Live, shown on the LC3; the button again maps it), 5-8
 // clear them.
 // launchcontrol.js shows it on the LC3:
-// "editstate k listen m0 m1 m2 m3 <status> | <detail>" (listen: the slot recording, -1 none;
-// m: slot mapped 1 / 0; status: a few words for the screen's big line, "SET 2"; detail: the
-// whole parameter name or what to do, on the line above, scrolled there when too long).
+// "editstate k listen m0 m1 m2 m3 [<status> | <detail> [| !]]" (listen: the slot recording,
+// -1 none; m: slot mapped 1 / 0; status: a few words for the screen's big line, "SLOT 2 ?";
+// detail: the line above, 16 characters if it can, scrolled there when longer (a parameter's
+// name); "!": what just happened ("SET 2"), shown for a moment, then the state before it.
+// No status: nothing going on, the screen says what the buttons do.
 var lcEditing = false;
 var lcKnobPage = false;
 
-function sendEditState(status, detail) {
+function sendEditState(status, detail, moment) {
     if (!lcEditing) return;
     var out = ["editstate", editKnob, listenSlot];
     for (var s = 0; s < SLOTS; s++) out.push(targets[editKnob][s].id ? 1 : 0);
-    if (!status) {
-        status = listenSlot < 0 ? "MAP 1-4" : "SLOT " + (listenSlot + 1);
-        detail = listenSlot < 0 ? "Buttons 1-4 map a slot, 5-8 clear it" : "Click a parameter in Live";
+    if (!status && listenSlot >= 0) {
+        if (recording && pending) {
+            status = "PRESS " + (listenSlot + 1) + " = OK";
+            detail = pendingName;
+        } else {
+            status = "SLOT " + (listenSlot + 1) + " ?";
+            detail = "Click in Live";
+        }
     }
-    out.push(status, "|", detail || "");
+    if (status) out.push(status, "|", detail || "-");
+    if (status && moment) out.push("|", "!");
     outlet.apply(this, [4].concat(out));
     // the EDIT KNOB page: each slot's range and parameter, the knob's colour
     for (s = 0; s < SLOTS; s++) {
@@ -975,8 +986,9 @@ function editmap(s) {
 function editclear(s) {
     if (s < 0 || s >= SLOTS) return;
     if (!targets[editKnob][s].id && listenSlot !== s) return;
+    var label = targets[editKnob][s].label;
     clear(s);
-    sendEditState("CLEARED " + (s + 1), "Slot " + (s + 1) + " is empty");
+    sendEditState("CLEARED " + (s + 1), label ? paramFirst(label) : "Slot " + (s + 1), true);
 }
 
 function map(s, v) {
@@ -1029,22 +1041,22 @@ function picked() {
     // live.map stops listening by itself after a click; restart it if the click is refused
     var api = apiForId(id);
     if (!api || api.type !== "DeviceParameter") {
-        refuse(s, "Not a parameter: click a knob or slider");
+        refuse(s, "Not a parameter: click a knob or slider", "NOT A PARAM", "Click a knob");
         return;
     }
     if (recording) { candidate(id, api); return; }
     if (isOwnParam(api)) {
-        refuse(s, "Can't map the LC3 Mapper itself");
+        refuse(s, "Can't map the LC3 Mapper itself", "NOT ALLOWED", "LC3 Mapper");
         return;
     }
     var other = findMapping(id);
     if (other && !(other[0] === editKnob && other[1] === s)) {
-        refuse(s, "Already on " + knobName(other[0]));
+        refuse(s, "Already on " + knobName(other[0]), "ALREADY USED", "by " + knobName(other[0]));
         return;
     }
     listenSlot = -1;  // live.map has already stopped
     assign(s, id, api);
-    sendEditState("SET " + (s + 1), targets[editKnob][s].label);
+    sendEditState("SET " + (s + 1), paramFirst(targets[editKnob][s].label), true);
 }
 
 // The edited knob's slot s now drives this parameter
@@ -1064,15 +1076,16 @@ function assign(s, id, api) {
 }
 
 // "Echo › Feedback" -> "Feedback (Echo)": the parameter first, what tells knobs apart
-function autoName(label) {
+function autoName(label) { return paramFirst(label).substring(0, NAME_MAX); }
+
+function paramFirst(label) {
     var at = label.lastIndexOf(" \u203a ");
-    if (at < 0) return label.substring(0, NAME_MAX);
-    return (label.substring(at + 3) + " (" + label.substring(0, at) + ")").substring(0, NAME_MAX);
+    return at < 0 ? label : label.substring(at + 3) + " (" + label.substring(0, at) + ")";
 }
 
-function refuse(s, msg) {
+function refuse(s, msg, status, detail) {
     setSlotText(s, msg, THEME.error);
-    sendEditState("REFUSED", msg);
+    sendEditState(status, detail, true);
     outlet(2, 1);                    // live.map stopped at the click: listen again
 }
 

@@ -459,3 +459,12 @@ This is the single source of truth for how devices look. When you build or chang
   middle line (`S2 Echo > Time`). At rest, a button's effect is said in the big line for 1.5 s
   (`PRESET 3`, `STORED 3`, `LOCKED`, `UNLOCKED`), then the screen at rest comes back; never in
   edit mode. The encoder in use scrolls its name in play mode too.
+- 2026-12-14, **LC3 Mapper 1.8**: controller screen rules. Each line of a 3-line screen has one
+  job, never repeated by another line: top = where you are (`EDIT 1/2 MAP`, the step out of
+  how many); middle = what to do or the detail (16 characters at most, only names may be
+  longer and scroll); big = the subject at rest (the knob edited), else what is going on
+  (`SLOT 2 ?`, `PRESS 2 = OK`). What just happened (`SET 2`, `CLEARED 2`, a refusal in words:
+  `ALREADY USED`, `NOT ALLOWED`) shows for 1.5 s, then the state before it. Big-line texts: 12
+  characters at most. The LC3 redraws a screen only when told to show it: a scrolling line is
+  followed by a show (the main display's only when no encoder's screen covers it), and an
+  encoder's screen is kept up while its name scrolls (once).
