@@ -98,7 +98,8 @@ Live > Settings > Link, Tempo & MIDI :
 dernier LC3 Mapper. Désactivé : le LC3 est relâché (mode normal du LC3 après 1,5 s). Un seul
 réglage pour tout le Set.
 - À l'ouverture d'un Set, si la piste sélectionnée n'a pas de LC3 Mapper : le premier LC3 Mapper
-  du Set.
+  du Set. Si personne n'a pris le LC3 2,5, 5 ou 10 s après l'ouverture, le LC3 Mapper de la
+  piste sélectionnée, sinon le premier du Set, le prend.
 
 ### Sur le LC3
 
@@ -186,6 +187,13 @@ chargement.
 
 ## Versions
 
+- **1.9** (2026-12-14) : ouvrir un Set lie le LC3 à coup sûr.
+  - L'état partagé entre LC3 Mappers survit au Set (il est à Max, pour toute la session Live).
+    Un LC3 Mapper du Set fermé pouvait y rester comme celui qui a le LC3, voire verrouillé :
+    aucun LC3 Mapper du nouveau Set ne prenait alors le LC3. Un LC3 Mapper qui n'existe plus est
+    maintenant oublié, avec son Lock, ses contrôles pris et le mode DAW (renvoyé au LC3).
+  - Filet de sécurité : si personne n'a le LC3 2,5, 5 ou 10 s après l'ouverture, le LC3 Mapper
+    de la piste sélectionnée, sinon le premier du Set, le prend.
 - **1.8** (2026-12-14) : l'écran du LC3 en mode édition, plus clair.
   - Chaque ligne a un rôle : l'étape (`EDIT 1/2 MAP`, `EDIT 2/2 RANGE`), ce qu'il faut faire
     ou le détail (16 caractères : `1-4 map 5-8 clr`, `Click in Live`), en gros le knob édité

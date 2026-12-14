@@ -166,7 +166,9 @@ sections below.
   shows `LC3: locked`. Track < > still move the LC3: the Lock stays on and moves with it to the
   LC3 Mapper reached. Press Page Up again to unlock: the LC3 follows the selected track again.
 - **Opening a Set**: if the selected track has no LC3 Mapper, the LC3 goes to the first LC3
-  Mapper in the Set. A Set always opens unlocked.
+  Mapper in the Set. A Set always opens unlocked. If no LC3 Mapper has taken the LC3 a few
+  seconds after the Set opened, the selected track's LC3 Mapper takes it, or else the first in
+  the Set.
 - **Deleting** the LC3 Mapper that has the LC3 (or its track): another LC3 Mapper takes it at
   once, the one on the selected track or else the first in the Set, and the Lock is turned off.
   If it was the last LC3 Mapper in the Set, the LC3 is released completely and returns to its
@@ -272,6 +274,10 @@ Live presets. The Lock is not saved.
 
 ## Version history
 
+- **1.9** (2026-12-14): opening a Set always links the LC3. An LC3 Mapper of a Set closed
+  before could still count as the one that had the LC3 (even locked), so no LC3 Mapper of the
+  new Set took it. Such a leftover is now ignored, and the LC3 is checked again a few seconds
+  after the Set opens.
 - **1.8** (2026-12-14): clearer edit-mode display on the LC3.
   - Each line has one job: the step (`EDIT 1/2 MAP`, `EDIT 2/2 RANGE`), what to do or the
     detail (16 characters at most), and in large type the knob edited or what is going on.
