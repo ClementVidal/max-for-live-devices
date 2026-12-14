@@ -73,7 +73,7 @@ Hover over any control: Live's Info View (bottom left of Live's window) says wha
 
 | Control | What it does |
 |---|---|
-| Name field | Type a name and press Enter (24 characters max). Leave it empty to get `Knob N` back. A knob that still has its default name takes the name of its first target when you map one (for example `Echo Feedback`). |
+| Name field | Type a name and press Enter (24 characters max). Leave it empty to get `Knob N` back. A knob that still has its default name takes the name of its first target when you map one: the parameter, then its device or track in brackets (for example `Feedback (Echo)`). |
 | Colour button | Opens the 16 colours (Live's clip colours). The colour is used for the knob's arc and bar, the panel title and the knob's encoder LED on the LC3. |
 | Reset knob | Below the colours (when they are open): clears the knob. Its targets are released, its value goes to 0, its name and colour go back to the defaults. |
 | Map | Turn it on, then click a parameter in Live: it becomes this slot's target. |
@@ -129,10 +129,16 @@ Function changes the LC3's mode, which breaks the link with LC3 Mapper.
 
 - **Main display, at rest**: `LC3 MAPPER`, the track's name, then (in large type) the device's
   name in Live. Rename LC3 Mappers in Live to tell them apart here.
+  - For 1.5 seconds after a button, the large line says what it did instead: `PRESET 3` (a
+    preset recalled), `STORED 3` (a preset saved), `LOCKED` or `UNLOCKED`.
 - **Encoder screen** (when you touch or turn an encoder): the knob's name and its value.
+  - A name too long for the screen shows its start. On the encoder you touch or turn, it
+    scrolls to show the whole name (twice, then it returns to the start).
   - A knob with **one target** shows that target's value as Live displays it (Min and Max
     taken into account): `1.20 kHz`, `-6.0 dB`, `Mid`.
   - A knob with several targets, or none, shows its position from 0 to 100 %.
+- Accented letters show without their accent (`Mélodie` shows as `Melodie`): the LC3's screens
+  have no accents.
 
 ### LEDs
 
@@ -204,10 +210,15 @@ the knob's name. Columns 1 to 4 of the LC3 match the knob's slots 1 to 4:
 | Bottom encoders (9 to 12) | Max of slots 1 to 4 | |
 | Buttons 5 to 8 | Put slots 1 to 4 back to 0-100 % (yellow when they are not) | |
 
-- Each encoder screen names what it sets, for example `S2 MAX Echo > Time`, and shows the
-  value. The colour encoder shows the colour's name. The name of the encoder you touch or turn
-  scrolls if it is too long for its screen (twice, then it returns to the start).
-- The main display shows `KNOB`, the knob's name, and a reminder: `Min 1-4 Max 9-12`.
+- Each encoder screen shows the parameter of its slot (for example `Time`, without its
+  device), then `MIN` or `MAX` and the value as Live displays it, for example `MIN 200 Hz` or
+  `MAX 8.0 kHz` (a percentage of the parameter's range while Live's value is not known). The
+  colour encoder shows `COLOUR` and the colour's name. The name of the encoder you touch or
+  turn scrolls if it is too long for its screen (twice, then it returns to the start).
+- The main display shows `KNOB` and the knob's name on top. Below:
+  - before you use an encoder: a reminder, `Min 1-4 Max 9-12`, and `RANGES` in large type;
+  - then: the slot and its parameter in full, for example `S2 Echo > Time` (scrolled when too
+    long), and in large type the last value set, for example `MAX 8.0 kHz`.
 - Encoders of empty slots, and the encoders not listed above, stay dark and do nothing.
 - **Track < >** select the previous / next knob. Touching an encoder does not change the knob
   on this page.
@@ -244,6 +255,13 @@ Live presets. The Lock is not saved.
 
 ## Version history
 
+- **1.7** (2026-12-14): clearer LC3 screens.
+  - Accented letters show without their accent instead of disappearing.
+  - A knob's automatic name puts the parameter first: `Feedback (Echo)`.
+  - The name of the encoder in use scrolls when it is too long, when playing too.
+  - EDIT KNOB page: each encoder shows its slot's parameter and its Min or Max as Live displays
+    it; the main display shows the slot, its parameter and the last value set.
+  - Short messages on the main display at rest: `PRESET 3`, `STORED 3`, `LOCKED`, `UNLOCKED`.
 - **1.6** (2026-12-14): in edit mode, the LC3's main display uses three lines. The full name of
   the parameter clicked gets its own line and scrolls when it is too long; the state
   (`SLOT 2 ?`, `SET 2`, `REFUSED`) is shown large below it. On the EDIT KNOB page, the name of

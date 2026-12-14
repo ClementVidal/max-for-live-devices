@@ -136,7 +136,7 @@ def layout_for(n):
     return rects
 
 
-VERSION = "1.6"
+VERSION = "1.7"
 DESCRIPTION = (f"LC3 Mapper {VERSION}, by MAIIRE. Maps up to 16 knobs to any parameters anywhere in the Live Set "
                "(up to 4 targets per knob, each with its own range), with 8 presets. Binds itself "
                "automatically to a Novation Launch Control 3: its encoders, screen and LEDs follow"

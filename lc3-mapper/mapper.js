@@ -35,7 +35,7 @@
 //   2: 1 / 0         -> live.map: start / stop listening for a click in Live
 //   3: "setwidth W"  -> live.thisdevice: device width follows the knob count
 //   4: knobcount / knobname / knobvalue / knobcolor / presetstate / settings /
-//      sticky / editstate / knobtext -> launchcontrol.js
+//      sticky / editstate / knobtext / editvalue -> launchcontrol.js
 //   5: getcount / delete i / new i name params... -> live.banks (Push banks)
 //
 // Presets: 8 snapshots of the 16 knob values. Recalling one sets the knobs, which
@@ -561,6 +561,7 @@ var paramInfo = {};       // id -> {api, min, max, q}: read once
 function lclink(v) {
     lcLinked = !!Number(v);
     textKey = [];
+    rangeKey = [];
     if (lcLinked) markAllTexts();
 }
 
@@ -569,6 +570,37 @@ function markAllTexts() { for (var k = 0; k < MAX_KNOBS; k++) markText(k); }
 function markText(k) {
     if (!lcLinked || !ready) return;
     textDirty[k] = true;
+    queueTexts();
+}
+
+// The EDIT KNOB page shows each slot's min and max as Live writes them: "editvalue s which
+// <text>" (which 0 min, 1 max; no text: none, the LC3 shows the %), sent with the knob texts
+var rangeDirty = false;
+var rangeKey = [];        // [s * 2 + which]: what was sent
+
+function markRanges() {
+    if (!lcLinked || !ready || !lcKnobPage) return;
+    rangeDirty = true;
+    queueTexts();
+}
+
+function flushRanges() {
+    rangeDirty = false;
+    if (!lcKnobPage) return;
+    for (var s = 0; s < SLOTS; s++) {
+        var t = targets[editKnob][s];
+        for (var w = 0; w < 2; w++) {
+            var n = w ? t.hi : t.lo, key = t.id ? t.id + " " + n : "";
+            if (key === rangeKey[s * 2 + w]) continue;
+            rangeKey[s * 2 + w] = key;
+            var text = t.id ? valueString(t.id, n) : "";
+            if (text) outlet(4, "editvalue", s, w, text);
+            else outlet(4, "editvalue", s, w);
+        }
+    }
+}
+
+function queueTexts() {
     if (textQueued) return;
     textQueued = true;
     if (!textTask) textTask = new Task(flushTexts, this);
@@ -577,7 +609,9 @@ function markText(k) {
 
 function flushTexts() {
     textQueued = false;
+    if (!lcLinked) { textDirty = []; rangeDirty = false; return; }   // unlinked meanwhile
     textAt = Date.now();
+    if (rangeDirty) flushRanges();
     for (var k = 0; k < MAX_KNOBS; k++) {
         if (!textDirty[k]) continue;
         textDirty[k] = false;
@@ -864,6 +898,7 @@ function resetall() {
 // m: slot mapped 1 / 0; status: a few words for the screen's big line, "SET 2"; detail: the
 // whole parameter name or what to do, on the line above, scrolled there when too long).
 var lcEditing = false;
+var lcKnobPage = false;
 
 function sendEditState(status, detail) {
     if (!lcEditing) return;
@@ -881,11 +916,13 @@ function sendEditState(status, detail) {
         outlet(4, "editslot", s, Math.round(t.lo * 100), Math.round(t.hi * 100), t.id ? t.label : "-");
     }
     outlet(4, "editcolor", colors[editKnob], COLOR_NAMES[colors[editKnob]]);
+    markRanges();
 }
 
 // lcedit 1: EDIT MAP page, 2: EDIT KNOB page (ranges and colour from the LC3's encoders), 0: off
 function lcedit(v) {
     lcEditing = !!v;
+    lcKnobPage = Number(v) === 2;
     if (!lcEditing || v === 2) { setListening(-1); refreshEditor(); if (!lcEditing) return; }
     if (settingsOpen) {           // the editor card is what edit mode shows in the device
         uiSet("gear", 0);
@@ -971,6 +1008,7 @@ function setRange(s, which, v) {
     t[which] = nv;
     if (ready) sendValue(editKnob, s);
     markText(editKnob);
+    markRanges();
     notifyLater();
 }
 
@@ -1017,7 +1055,7 @@ function assign(s, id, api) {
     t.id = id;
     t.path = String(api.unquotedpath);
     t.label = describeParam(api);
-    // a knob with its default name takes its first target's: "Echo Feedback"
+    // a knob with its default name takes its first target's: "Feedback (Echo)"
     if (first && !names[editKnob]) names[editKnob] = autoName(t.label);
     sendId(editKnob, s);
     sendValue(editKnob, s);
@@ -1025,8 +1063,11 @@ function assign(s, id, api) {
     notifyclients();
 }
 
+// "Echo › Feedback" -> "Feedback (Echo)": the parameter first, what tells knobs apart
 function autoName(label) {
-    return label.replace(/ \u203a /g, " ").substring(0, NAME_MAX);
+    var at = label.lastIndexOf(" \u203a ");
+    if (at < 0) return label.substring(0, NAME_MAX);
+    return (label.substring(at + 3) + " (" + label.substring(0, at) + ")").substring(0, NAME_MAX);
 }
 
 function refuse(s, msg) {

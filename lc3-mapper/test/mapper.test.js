@@ -167,8 +167,8 @@ assert.deepStrictEqual(last(0, "id"), [0, "id", 41]);
 assert.deepStrictEqual(last(0), [0, 0.5]);
 assert.strictEqual(uiState["slot_name_0"], "Echo \u203a Feedback");
 assert.strictEqual(uiState["slot_map_0"], "0", "Map button turns off after mapping");
-assert.strictEqual(uiState["knob_name"], "Echo Feedback", "a knob without a name takes its first target's");
-assert.deepStrictEqual(lc3.filter(function (o) { return o[0] === "knobname" && o[1] === 0; }).pop(), ["knobname", 0, "Echo Feedback"]);
+assert.strictEqual(uiState["knob_name"], "Feedback (Echo)", "a knob without a name takes its first target's");
+assert.deepStrictEqual(lc3.filter(function (o) { return o[0] === "knobname" && o[1] === 0; }).pop(), ["knobname", 0, "Feedback (Echo)"]);
 
 // ---- clicking something that is not a parameter: refused, live.map restarted
 picker = [];
@@ -179,7 +179,7 @@ assert.deepStrictEqual(picker, [1, 1], "live.map restarted after a refused click
 click(21);
 assert.deepStrictEqual(last(1, "id"), [1, "id", 21]);
 assert.strictEqual(uiState["slot_name_1"], "Instrument Rack \u203a Macro 1");
-assert.strictEqual(uiState["knob_name"], "Echo Feedback", "its second target does not rename it");
+assert.strictEqual(uiState["knob_name"], "Feedback (Echo)", "its second target does not rename it");
 
 // a click when no Map button is on does nothing
 var before = out.length;
@@ -203,7 +203,7 @@ m.map(0, 1);
 click(31);
 assert.strictEqual(uiState["slot_name_0"], "Can't map the LC3 Mapper itself");
 click(41);
-assert.strictEqual(uiState["slot_name_0"], "Already on Echo Feedback");
+assert.strictEqual(uiState["slot_name_0"], "Already on Feedback (Echo)");
 click(12);
 assert.strictEqual(uiState["slot_name_0"], "Bass \u203a Send A", "mixer params show the track name");
 assert.deepStrictEqual(last(8, "id"), [8, "id", 12]);
@@ -249,7 +249,7 @@ assert.deepStrictEqual(last(9, "id"), [9, "id", 42]);
 m.editmap(1); click(42); m.editmap(1);
 assert.deepStrictEqual(last(9, "id"), [9, "id", 42]);
 m.editmap(2); click(42);
-assert.deepStrictEqual(editStates().pop().slice(7), ["REFUSED", "|", "Already on Bass Send A"]);
+assert.deepStrictEqual(editStates().pop().slice(7), ["REFUSED", "|", "Already on Send A (Bass)"]);
 // another slot's button while recording: that slot records instead (nothing mapped)
 click(43); m.editmap(3);
 assert.strictEqual(editStates().pop()[2], 3);
@@ -313,7 +313,7 @@ m.count(0);
 assert.deepStrictEqual(last(8, "id"), [8, "id", 0]);
 assert.strictEqual(uiState["knob_2.hidden"], 1);
 assert.strictEqual(uiState["edit_title"], "KNOB 1", "edit selection falls back to knob 1");
-assert.strictEqual(uiState["sel_0.text"], "Echo Feedback");
+assert.strictEqual(uiState["sel_0.text"], "Feedback (Echo)");
 assert.strictEqual(uiState["sel_0.activetextcolor"], "0.88 0.89 0.91 1", "a mapped knob's name is bright");
 assert.strictEqual(uiState["sel_1.activetextcolor"], "0.47 0.49 0.54 1", "an unmapped knob's name is dimmed");
 assert.strictEqual(widths[widths.length - 1], 108 + 1 * 60 + 6 + 270 + 6, "device shrinks to 2 knobs");
@@ -671,6 +671,23 @@ m.sel(0);
 m.rmax(0, 50);                   // its range changes: so does the value
 flushTexts();
 assert.deepStrictEqual(texts(), [["knobtext", 0, "0.25 s"]]);
+// the EDIT KNOB page: each slot's min and max as Live writes them
+function values() { return lc3.filter(function (o) { return o[0] === "editvalue"; }); }
+lc3 = [];
+m.lcedit(2);
+flushTexts();
+assert.deepStrictEqual(values(), [["editvalue", 0, 0, "0.00 s"], ["editvalue", 0, 1, "1.00 s"],
+    ["editvalue", 1, 0], ["editvalue", 1, 1], ["editvalue", 2, 0], ["editvalue", 2, 1],
+    ["editvalue", 3, 0], ["editvalue", 3, 1]], "slot 1 on Feedback (0-50 %): 0 to 1 s; the others empty");
+lc3 = [];
+m.rmin(0, 25);
+flushTexts();
+assert.deepStrictEqual(values(), [["editvalue", 0, 0, "0.50 s"]], "a range changed: only its value");
+lc3 = [];
+m.lcedit(1); m.rmin(0, 0);
+flushTexts();
+assert.strictEqual(values().length, 0, "not on the EDIT KNOB page: nothing");
+m.lcedit(0); m.rmax(0, 100);
 m.lclink(0);
 lc3 = []; strCalls = 0;
 m.knob(0, 90);

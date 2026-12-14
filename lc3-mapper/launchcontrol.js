@@ -14,6 +14,8 @@
 //   knobvalue k v       knob k's value, 0..100              (from mapper.js)
 //   knobtext k <words>  knob k's value as Live shows it (one target), shown in place of its %;
 //                       no words: the % again                (from mapper.js)
+//   editvalue s w <words>  EDIT KNOB page: slot s's min (w 0) / max (1) as Live shows it;
+//                       no words: the %                      (from mapper.js)
 //   knobcolor k r g b   knob k's colour, 0..127 a channel   (from mapper.js)
 //   presetstate p s     preset p (0-7): 0 empty, 1 filled, 2 current (from mapper.js)
 //   settings st         saved settings (from mapper.js, at load): Sticky (0/1)
@@ -218,9 +220,35 @@ function status(text, color) {
 // Linked: "LC3: linked", or "LC3: locked" while the Lock (Page Up) holds it here
 function showLinked() { status(lockOn ? "LC3: locked" : "LC3: linked", THEME.accent); }
 
+// The LC3 shows ASCII 20h-7Eh only: accented letters lose their accent (Mélodie -> Melodie),
+// a few signs become their ASCII look-alike, anything else is dropped
+var ASCII_FOR = {
+    "\u00e0": "a", "\u00e1": "a", "\u00e2": "a", "\u00e3": "a", "\u00e4": "a", "\u00e5": "a",
+    "\u00e6": "ae", "\u00e7": "c", "\u00e8": "e", "\u00e9": "e", "\u00ea": "e", "\u00eb": "e",
+    "\u00ec": "i", "\u00ed": "i", "\u00ee": "i", "\u00ef": "i", "\u00f1": "n", "\u00f2": "o",
+    "\u00f3": "o", "\u00f4": "o", "\u00f5": "o", "\u00f6": "o", "\u00f8": "o", "\u0153": "oe",
+    "\u00f9": "u", "\u00fa": "u", "\u00fb": "u", "\u00fc": "u", "\u00fd": "y", "\u00ff": "y",
+    "\u00df": "ss",
+    "\u00c0": "A", "\u00c1": "A", "\u00c2": "A", "\u00c3": "A", "\u00c4": "A", "\u00c5": "A",
+    "\u00c6": "AE", "\u00c7": "C", "\u00c8": "E", "\u00c9": "E", "\u00ca": "E", "\u00cb": "E",
+    "\u00cc": "I", "\u00cd": "I", "\u00ce": "I", "\u00cf": "I", "\u00d1": "N", "\u00d2": "O",
+    "\u00d3": "O", "\u00d4": "O", "\u00d5": "O", "\u00d6": "O", "\u00d8": "O", "\u0152": "OE",
+    "\u00d9": "U", "\u00da": "U", "\u00db": "U", "\u00dc": "U", "\u00dd": "Y",
+    "\u203a": ">", "\u2039": "<", "\u00bb": ">", "\u00ab": "<", "\u2013": "-", "\u2014": "-",
+    "\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2026": "...", "\u00b0": "o",
+    "\u00b5": "u", "\u00d7": "x", "\u00a0": " "
+};
+
 function ascii(text, max) {
-    // The LC3 shows ASCII 20h-7Eh only
-    var s = String(text).replace(/\u203a/g, ">").replace(/[^\x20-\x7e]/g, "");
+    var s = String(text).replace(/[^\x20-\x7e]/g, function (c) {
+        if (ASCII_FOR[c] !== undefined) return ASCII_FOR[c];
+        // other accented letters: the letter without its accent, where the engine can split them
+        if (c.normalize) {
+            var base = c.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+            if (/^[\x20-\x7e]+$/.test(base)) return base;
+        }
+        return "";
+    });
     return s.substring(0, max);
 }
 
@@ -613,7 +641,7 @@ function releaseControls(sendMidi) {
 // An encoder's screen: knob name, value
 function showName(l) {
     configure(ENC_CC + l.enc, CFG_ENCODER);
-    setText(ENC_CC + l.enc, 0, ascii(names[l.k], 24));
+    showEncName(l.enc, names[l.k]);
     setText(ENC_CC + l.enc, 1, shownValue(l.k));
 }
 
@@ -652,6 +680,33 @@ function namesChanged(args) {
 function knobOnEncoder(e) {
     for (var i = 0; i < links.length; i++) if (links[i].enc === e) return links[i].k;
     return -1;
+}
+
+// A short message on the screen at rest, in place of the device's name (big), for FLASH_MS:
+// what a button did (PRESET 3, STORED 3, LOCKED, UNLOCKED)
+var FLASH_MS = 1500;
+var flashTask = null;
+var flashing = false;
+
+function flash(text) {
+    if (!linked || editMode) return;
+    flashing = true;
+    configure(STATIONARY, CFG_REST);
+    setText(STATIONARY, 2, ascii(text, 24));
+    configure(STATIONARY, SHOW);
+    if (!flashTask) flashTask = new Task(safe(endFlash), this);
+    flashTask.schedule(FLASH_MS);
+}
+
+function endFlash() {
+    if (!flashing) return;
+    flashing = false;
+    if (linked && !editMode) showIdle();
+}
+
+function cancelFlash() {
+    flashing = false;
+    if (flashTask) flashTask.cancel();
 }
 
 // 3 lines: LC3 MAPPER, the track, this device's name in Live (big)
@@ -732,6 +787,7 @@ function encoderMoved(e, control) {
         var cc = Number(a[1]);
         if (cc === l.sent) { l.sent = -1; return; }
         l.sent = -1;
+        useEncoder(e);
         // the knob is already there (e.g. the echo of a position sent twice at link): turning
         // it to cc / 1.27 would only round its value
         if (cc === Math.round(values[l.k] * 1.27)) return;
@@ -775,7 +831,7 @@ var touchSeen = false;
 function touched(e) {
     return function (args) {
         if (args[0] !== "value" || !linked || Number(args[1]) <= 0) return;
-        if (knobPage) { configure(ENC_CC + e, SHOW); kpUse(e); return; }
+        if (knobPage) { configure(ENC_CC + e, SHOW); useEncoder(e); return; }
         var k = knobOnEncoder(e);
         if (k < 0) return;
         if (!touchSeen) {
@@ -783,6 +839,7 @@ function touched(e) {
             post("LC3 Mapper: touch on encoder " + (e + 1) + " (CC " + (ENC_CC + e) + ", channel 15) -> knob " + (k + 1) + "\n");
         }
         configure(ENC_CC + e, SHOW);   // bring up its screen: name, targets, value
+        useEncoder(e);
         if (!knobPage) outlet(0, "sel", k);
     };
 }
@@ -864,10 +921,10 @@ function buttonPressed(p) {
     return function (args) {
         if (args[0] !== "value" || !linked) return;
         if (Number(args[1]) <= 0) return;               // on press, not on release
-        if (shiftHeld) outlet(0, "storepreset", p);
+        if (shiftHeld) { outlet(0, "storepreset", p); flash("STORED " + (p + 1)); }
         else if (knobPage) { if (p >= SLOTS) outlet(0, "editresetrange", p % SLOTS); }
         else if (editMode) outlet(0, p < SLOTS ? "editmap" : "editclear", p % SLOTS);
-        else outlet(0, "pbtn", p);
+        else { outlet(0, "pbtn", p); if (presetStates[p]) flash("PRESET " + (p + 1)); }
     };
 }
 
@@ -932,7 +989,7 @@ function leaveEdit() {
     editMode = false;
     knobPage = false;
     stopScrolls();
-    kpInUse = -1;
+    encInUse = -1;
     editListen = -1;
     stopEditBlink();
     outlet(0, "lcedit", 0);
@@ -942,12 +999,13 @@ function leaveEdit() {
 // Page Down a second time. Each column 1-4 is a slot (the button under it): top encoder its min,
 // bottom encoder its max; encoder 5 (top) the knob's colour. Buttons 5-8 put a slot's range
 // back to 0-100 %; Track < > the previous / next knob. mapper.js keeps the values (editslot,
-// editcolor); the encoders show them and send theirs (editrange, editcolor).
+// editcolor, editvalue: a min / max as Live writes it); the encoders show them and send theirs
+// (editrange, editcolor).
 var knobPage = false;
 var KP_COLOR_ENC = 4;
 var KP_ENCODERS = [0, 1, 2, 3, 4, 8, 9, 10, 11];
 var editSlots = [];               // s -> {lo, hi (0-100), label}
-for (var _s = 0; _s < 4; _s++) editSlots.push({ lo: 0, hi: 100, label: "-" });
+for (var _s = 0; _s < 4; _s++) editSlots.push({ lo: 0, hi: 100, label: "-", loText: "", hiText: "" });
 var editColor = 15, editColorName = "Grey";
 var kpSent = {};                  // encoder -> the position sent (its echo is not a turn)
 
@@ -957,15 +1015,18 @@ function setKnobPage(on) {
     if (!linked || !editMode || on === knobPage) return;
     knobPage = on;
     stopScrolls();
-    kpInUse = -1;
+    encInUse = -1;
     outlet(0, "lcedit", on ? 2 : 1);  // mapper.js stops any mapping, sends the slots again
-    // the page's encoders, grabbed and observed even when they drive no knob (few knobs)
+    // the page's encoders, grabbed and observed even when they drive no knob (few knobs);
+    // the value an observer reports at once is no turn
+    kpQuiet = true;
     for (var i = 0; i < KP_ENCODERS.length; i++) {
         var e = KP_ENCODERS[i], control = encoderControl(e);
         if (!control) continue;
         grab(controlName(e));
         observe(e, control);
     }
+    kpQuiet = false;
     if (on) {
         for (var e2 = 0; e2 < MAX_KNOBS; e2++) {    // the others: dark, they do nothing here
             if (KP_ENCODERS.indexOf(e2) >= 0) continue;
@@ -984,18 +1045,53 @@ function setKnobPage(on) {
 
 function kpSlot(e) { return e >= 8 ? e - 8 : e; }
 
-function kpName(e) {
-    var s = kpSlot(e);
-    return "S" + (s + 1) + (e >= 8 ? " MAX " : " MIN ") + editSlots[s].label;
+// An encoder of the page: its slot's parameter (without its device: the line is short), and
+// MIN / MAX with the value as Live shows it (editvalue, from mapper.js), else the %
+function kpParam(s) {
+    var label = editSlots[s].label, at = label.lastIndexOf("\u203a");
+    return at < 0 ? label : label.substring(at + 1).replace(/^\s+/, "");
 }
 
-// The encoder in use (touched or turned) shows its whole name: it scrolls when too long
-var kpInUse = -1;
-function kpUse(e) {
-    if (e === kpInUse || e === KP_COLOR_ENC || KP_ENCODERS.indexOf(e) < 0) return;
-    if (kpInUse >= 0) stopScroll(ENC_CC + kpInUse, 0);
-    kpInUse = e;
-    scrollText(ENC_CC + e, 0, kpName(e), ENC_WIDTH, SCROLL_PASSES);
+function kpName(e) { return kpParam(kpSlot(e)); }
+
+function kpValue(e) {
+    var sl = editSlots[kpSlot(e)], hi = e >= 8, text = hi ? sl.hiText : sl.loText;
+    return (hi ? "MAX " : "MIN ") + (text || valueText(hi ? sl.hi : sl.lo));
+}
+
+// The main display on this page: the encoder in use, slot and parameter (middle line, whole,
+// scrolled), and its value (big); before any, what the encoders do
+function kpMain() {
+    var e = encInUse;
+    if (e === KP_COLOR_ENC) return ["Colour", editColorName];
+    if (e < 0 || KP_ENCODERS.indexOf(e) < 0 || !editMapped[kpSlot(e)]) return ["Min 1-4 Max 9-12", "RANGES"];
+    var s = kpSlot(e);
+    return ["S" + (s + 1) + " " + editSlots[s].label, kpValue(e)];
+}
+
+// The encoder in use (touched or turned) shows its whole name: it scrolls when too long (the
+// others show its start). On the EDIT KNOB page, the slot's parameter; else, the knob's name.
+var encInUse = -1;
+function encName(e) {
+    if (knobPage) return KP_ENCODERS.indexOf(e) >= 0 && e !== KP_COLOR_ENC ? kpName(e) : "";
+    var k = knobOnEncoder(e);
+    return k < 0 ? "" : names[k];
+}
+
+function useEncoder(e) {
+    if (e === encInUse) return;
+    if (encInUse >= 0) stopScroll(ENC_CC + encInUse, 0);
+    encInUse = e;
+    var name = encName(e);
+    if (name) scrollText(ENC_CC + e, 0, name, ENC_WIDTH, SCROLL_PASSES);
+    if (knobPage) showEdit();                     // the main display follows it
+}
+
+// An encoder's name line: scrolled if it is the one in use, else its start
+function showEncName(e, text) {
+    if (e === encInUse) { scrollText(ENC_CC + e, 0, text, ENC_WIDTH, SCROLL_PASSES); return; }
+    stopScroll(ENC_CC + e, 0);
+    setText(ENC_CC + e, 0, ascii(text, ENC_WIDTH));
 }
 
 function kpPosition(e, cc) {
@@ -1014,14 +1110,13 @@ function paintKpEncoder(e) {
         return;
     }
     var s = kpSlot(e), hi = e >= 8, v = hi ? editSlots[s].hi : editSlots[s].lo;
-    scrollText(ENC_CC + e, 0, kpName(e), ENC_WIDTH, SCROLL_PASSES);
-    if (e !== kpInUse) stopScroll(ENC_CC + e, 0);             // only the one in use scrolls
+    showEncName(e, kpName(e));
     if (!editMapped[s]) {
         setText(ENC_CC + e, 1, "-");
         led(ENC_CC + e, OFF);
         return;
     }
-    setText(ENC_CC + e, 1, valueText(v));
+    setText(ENC_CC + e, 1, ascii(kpValue(e), 24));
     led(ENC_CC + e, rangeColour(v));
     kpPosition(e, Math.round(v * 1.27));
 }
@@ -1039,11 +1134,13 @@ function paintKnobPage() {
 }
 
 // An encoder of the page turned (cc 0-127)
+var kpQuiet = false;
+
 function knobPageTurn(e, cc) {
-    if (KP_ENCODERS.indexOf(e) < 0) return;
+    if (kpQuiet || KP_ENCODERS.indexOf(e) < 0) return;
     if (kpSent[e] === cc) { kpSent[e] = -1; return; }   // the position we sent, echoed
     kpSent[e] = -1;
-    kpUse(e);
+    useEncoder(e);
     if (e === KP_COLOR_ENC) {
         var i = Math.min(15, Math.floor(cc / 8));
         if (i !== editColor) outlet(0, "editcolor", i);
@@ -1051,12 +1148,30 @@ function knobPageTurn(e, cc) {
     }
     var s = kpSlot(e), hi = e >= 8;
     if (!editMapped[s]) return;
-    var v = Math.round(cc / 1.27);
-    if (hi) editSlots[s].hi = v; else editSlots[s].lo = v;
-    setText(ENC_CC + e, 1, valueText(v));
+    var v = Math.round(cc / 1.27), sl = editSlots[s];
+    if (hi) sl.hi = v; else sl.lo = v;
+    if (!(hi ? sl.hiText : sl.loText)) {         // else: its editvalue follows (no % in between)
+        setText(ENC_CC + e, 1, kpValue(e));
+        setText(STATIONARY, 2, kpValue(e));
+    }
     led(ENC_CC + e, rangeColour(v));
     led(BTN_CC + SLOTS + s, buttonColour(SLOTS + s));
     outlet(0, "editrange", s, hi ? 1 : 0, v);
+}
+
+// From mapper.js: slot s's min (which 0) or max (1) as Live shows it ("" : none, the % then)
+function editvalue(s, which) {
+    var a = arrayfromargs(arguments);
+    s = Number(a[0]);
+    which = Number(a[1]);
+    if (s < 0 || s >= SLOTS) return;
+    var text = a.slice(2).join(" "), sl = editSlots[s], key = which ? "hiText" : "loText";
+    if (sl[key] === text) return;
+    sl[key] = text;
+    if (!linked || !knobPage) return;
+    var e = which ? s + 8 : s;
+    if (editMapped[s]) setText(ENC_CC + e, 1, ascii(kpValue(e), 24));
+    if (e === encInUse) setText(STATIONARY, 2, ascii(kpValue(e), 24));
 }
 
 // From mapper.js: slot s's range and parameter; the knob's colour
@@ -1080,7 +1195,7 @@ function editcolor(i) {
     if (i === editColor && name === editColorName) return;
     editColor = i;
     editColorName = name;
-    if (linked && knobPage) paintKnobPage();
+    if (linked && knobPage) { paintKnobPage(); if (encInUse === KP_COLOR_ENC) showEdit(); }
 }
 
 function editstate() {
@@ -1102,10 +1217,12 @@ function editstate() {
 // (big): "SLOT 2 ?", "SET 2", "REFUSED"
 function showEdit() {
     var name = editKnob >= 0 ? (names[editKnob] || "Knob " + (editKnob + 1)) : "";
+    var lines = knobPage ? kpMain() : [editDetail, editStatus];
+    cancelFlash();
     configure(STATIONARY, CFG_REST);
     setText(STATIONARY, 0, ascii((knobPage ? "KNOB " : "EDIT ") + name, 24));
-    scrollText(STATIONARY, 1, knobPage ? "Min 1-4 Max 9-12" : editDetail, MAIN_WIDTH, 0);
-    setText(STATIONARY, 2, ascii(knobPage ? "RANGES" : editStatus, 24));
+    scrollText(STATIONARY, 1, lines[0], MAIN_WIDTH, 0);
+    setText(STATIONARY, 2, ascii(lines[1], 24));
     configure(STATIONARY, SHOW);
 }
 
@@ -1140,11 +1257,16 @@ function scrollText(target, field, text, width, passes) {
 function stopScroll(target, field) {
     delete scrolls[target + " " + field];
     for (var k in scrolls) return;
-    stopScrolls();                                // none left: the Task stops
+    stopScrollTask();                             // none left: the Task stops
 }
 
 function stopScrolls() {
     scrolls = {};
+    encInUse = -1;
+    stopScrollTask();
+}
+
+function stopScrollTask() {
     if (scrollTask && scrolling) scrollTask.cancel();
     scrolling = false;
 }
@@ -1527,6 +1649,7 @@ function setLock(on) {
     sharedState().lock = lockOn ? 1 : 0;
     showPage();
     showLinked();
+    flash(lockOn ? "LOCKED" : "UNLOCKED");
     post("LC3 Mapper: " + (lockOn ? "locked on this LC3 Mapper" : "unlocked: follows the selection") + "\n");
     if (!lockOn) evaluate();
 }
@@ -1691,7 +1814,7 @@ function knobname(k) {
     if (linked && editMode && k === editKnob) showEdit();
     var l = linked && !knobPage ? linkFor(k) : null;
     if (!l) return;
-    setText(ENC_CC + l.enc, 0, ascii(text, 24));
+    showEncName(l.enc, text);
 }
 
 function knobvalue(k, v) {
@@ -1783,7 +1906,7 @@ function notifydeleted() {
     if (selObserver) selObserver.property = "";
     for (var n = 0; n < nameObservers.length; n++) nameObservers[n].property = "";
     var ts = [pollTask, startTask, linkTask, unlinkTask, giveBackTask, dawCheckTask, ledTask,
-              blinkTask, editBlinkTask, navTask, focusTask, pumpTask, scrollTask];
+              blinkTask, editBlinkTask, navTask, focusTask, pumpTask, scrollTask, flashTask];
     for (var t = 0; t < ts.length; t++) if (ts[t]) ts[t].cancel();
     ready = false;
 }

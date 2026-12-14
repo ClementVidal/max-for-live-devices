@@ -450,3 +450,12 @@ This is the single source of truth for how devices look. When you build or chang
   start, a character every 250 ms, a pause on its end, again; on an encoder's screen only for
   the encoder in use, twice, then back to its start. Line widths (main middle line 16, encoder
   name line 12) are constants in `launchcontrol.js`, to adjust once measured on the LC3.
+- 2026-12-14, **LC3 Mapper 1.7**: controller screen rules. Text sent to the LC3 is ASCII: an
+  accented letter loses its accent (`é` → `e`), typographic signs get their ASCII form (`›` →
+  `>`, `–` → `-`, `…` → `...`), never dropped. A short line puts first what tells items apart:
+  an automatic name is `<parameter> (<device>)`; an encoder's name line on the EDIT KNOB page
+  is the parameter alone, its value line `MIN <value>` / `MAX <value>` as Live writes it. The
+  main display echoes the last change in its big line (`MAX 8.0 kHz`), with its subject on the
+  middle line (`S2 Echo > Time`). At rest, a button's effect is said in the big line for 1.5 s
+  (`PRESET 3`, `STORED 3`, `LOCKED`, `UNLOCKED`), then the screen at rest comes back; never in
+  edit mode. The encoder in use scrolls its name in play mode too.

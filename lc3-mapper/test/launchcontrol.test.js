@@ -168,7 +168,7 @@ function moveEncoder(e, cc) {
 // ---- mapper.js sends the knobs (8 by default), then live.thisdevice bangs
 m.knobcount(8);
 m.knobname(0, "Filter", "Sweep");
-m.knobname(5, "Délai");          // non-ASCII is dropped on the LC3 screen
+m.knobname(5, "Délai");          // accents: the plain letter on the LC3 screen
 m.knobvalue(0, 50);
 m.presetstate(0, 1); m.presetstate(2, 2);
 m.bang();
@@ -190,7 +190,7 @@ assert.strictEqual(text(13, 1), "50 %");
 assert.strictEqual(text(13, 2), null, "2 lines: name, value");
 assert.ok(sysexes(0x04).some(function (b) { return b[7] === 13 && b[8] === 0x61; }),
     "encoder screen: name, value (arrangement 1), on change and touch");
-assert.strictEqual(text(22, 0), "Dlai", "knob 6 of 8 = row 2, column 2: CC 22");
+assert.strictEqual(text(22, 0), "Delai", "knob 6 of 8 = row 2, column 2: CC 22");
 assert.strictEqual(ui.lc3_status, "LC3: linked");
 assert.ok(midi.some(function (b) { return b.join() === [0xB6, 0x48, 0x00].join(); }), "row 2 absolute");
 var modeAt = midi.findIndex(function (b) { return b.join() === [0xB6, 0x1E, 0x02].join(); });
@@ -288,6 +288,15 @@ assert.strictEqual(leds(17).length, nl);
 // ---- rename while linked
 m.knobname(0, "Cutoff");
 assert.strictEqual(text(13, 0), "Cutoff");
+// a long name: its start; turned, the encoder in use shows it whole (scrolled, twice)
+m.knobname(0, "Frequency", "(Instrument", "Rack)"); flushMidi();
+assert.strictEqual(text(13, 0), "Frequency (I", "a long name: its start");
+assert.ok(!vm.runInContext("scrolls['13 0']", sandbox), "not scrolled until used");
+moveEncoder(0, 40); midi = []; ticks(5); flushMidi();
+assert.strictEqual(text(13, 0), "requency (In", "turned: its name scrolls");
+for (var n0 = 0; n0 < 200 && vm.runInContext("scrolls['13 0']", sandbox); n0++) ticks(1);
+assert.ok(n0 < 200, "two passes, then it rests");
+m.knobname(0, "Cutoff"); flushMidi();
 
 // ---- the screen at rest does not change with presets, names or moves
 var nRest = sysexes(0x06).filter(function (b) { return b[7] === 0x35; }).length;
@@ -321,17 +330,29 @@ runTasks();
 assert.strictEqual(leds(37).pop(), "24 24 28", "blink: back to its state");
 runTasks();
 assert.strictEqual(leds(38).pop(), "127 0 0");
-pressButton(3, 127);
+midi = [];
+pressButton(3, 127); flushMidi();
 assert.deepStrictEqual(toMapper.pop(), ["storepreset", 3], "Shift + button 4 saves preset 4");
+assert.strictEqual(text(0x35, 2), "STORED 4", "the screen says it, big, for a moment");
 pressButton(3, 0);
 notifyControl("Mapper_Shift", 0);
 assert.strictEqual(leds(37).pop(), "24 24 28", "released: the preset colours");
 var nLeds = leds(37).length;
 runTasks();
 assert.strictEqual(leds(37).length, nLeds, "blinking stopped");
-pressButton(3, 127);
+m.presetstate(3, 1);
+midi = [];
+pressButton(3, 127); flushMidi();
 assert.deepStrictEqual(toMapper.pop(), ["pbtn", 3], "without Shift: recall");
+assert.strictEqual(text(0x35, 2), "PRESET 4", "the screen says which preset");
 pressButton(3, 0);
+midi = []; runTasks(2000); flushMidi();
+assert.ok(!vm.runInContext("flashing", sandbox), "1.5 s later: over");
+assert.notStrictEqual(text(0x35, 2), "PRESET 4", "the screen at rest again");
+midi = [];
+pressButton(5, 127); pressButton(5, 0); flushMidi();
+assert.deepStrictEqual(toMapper.pop(), ["pbtn", 5]);
+assert.strictEqual(text(0x35, 2), null, "an empty preset: nothing recalled, nothing said");
 
 // ---- 16 knobs: re-linked on all 16 encoders, in the same order as the device
 function ctlsFor(k) { return toMapper.filter(function (o) { return o[0] === "ctl" && o[1] === k; }).length; }
@@ -582,16 +603,18 @@ notifyControl("Mapper_Ch16_CC107", 0);
 assert.ok(said("lcedit 2"), "EDIT KNOB page: mapper.js told");
 assert.strictEqual(leds(107).pop(), "127 110 0", "Page Down yellow on the EDIT KNOB page");
 assert.ok(grabbed["Mapper_Encoder_5"], "encoder 5 grabbed for the colour, even with 8 knobs");
-m.editslot(0, 0, 100, "Echo", "\u203a", "Time");
-m.editslot(1, 20, 80, "Echo", "\u203a", "Dry/Wet");
+m.editslot(0, 0, 100, "Echo", "\u203a", "Time", "Left", "Delay");
+m.editslot(1, 20, 80, "Echo", "\u203a", "Feedback", "Amount", "Left");
 m.editslot(2, 0, 100, "-"); m.editslot(3, 0, 100, "-");
 m.editstate(0, -1, 1, 1, 0, 0, "x");
 m.editcolor(4, "Lime"); flushMidi();
-assert.strictEqual(text(13, 0), "S1 MIN Echo ", "encoder 1: slot 1's min and its parameter (its line's width)");
-assert.strictEqual(text(13, 1), "0 %");
-assert.strictEqual(text(22, 0), "S2 MAX Echo ", "encoder 10: slot 2's max");
+assert.strictEqual(text(13, 0), "Time Left De", "encoder 1: slot 1's parameter, without its device");
+assert.strictEqual(text(13, 1), "MIN 0 %", "its min, in % until Live's value comes");
+assert.strictEqual(text(22, 0), "Feedback Amo", "encoder 10: slot 2's parameter (its line's width)");
 assert.ok(!scrollTask(), "nothing scrolls until an encoder is used");
-assert.strictEqual(text(22, 1), "80 %");
+assert.strictEqual(text(22, 1), "MAX 80 %");
+assert.strictEqual(text(0x35, 1), "Min 1-4 Max 9-12", "screen: what the encoders do, before one is used");
+assert.strictEqual(text(0x35, 2), "RANGES");
 assert.strictEqual(text(17, 0), "COLOUR");
 assert.strictEqual(text(17, 1), "Lime");
 assert.strictEqual(text(15, 1), "-", "slot 3 empty: nothing to set");
@@ -599,23 +622,49 @@ assert.strictEqual(leds(15).pop(), "0 0 0");
 assert.strictEqual(text(0x35, 0).indexOf("KNOB "), 0, "screen: KNOB and its name");
 assert.strictEqual(leds(42).pop(), "127 110 0", "button 6: slot 2's range can go back to 0-100 %");
 assert.strictEqual(leds(41).pop(), "0 0 0", "button 5: slot 1 already 0-100 %");
+// the values as Live writes them (editvalue, from mapper.js)
+midi = [];
+m.editvalue(0, 0, "200", "Hz"); m.editvalue(1, 1, "8.0", "kHz"); flushMidi();
+assert.strictEqual(text(13, 1), "MIN 200 Hz", "encoder 1: Live's value");
+assert.strictEqual(text(22, 1), "MAX 8.0 kHz");
+midi = []; m.editvalue(0, 0, "200", "Hz"); flushMidi();
+assert.strictEqual(text(13, 1), null, "the same value: nothing sent");
+m.editvalue(1, 1, "80", "%"); m.editvalue(1, 1); flushMidi();
+assert.strictEqual(text(22, 1), "MAX 80 %", "no value: the % again");
 // turns
 toMapper = [];
 var sentPos = vm.runInContext("kpSent[9]", sandbox);
 moveEncoder(9, sentPos); assert.strictEqual(toMapper.length, 0, "the position's echo is no turn");
 moveEncoder(9, 64);
 assert.deepStrictEqual(toMapper.pop(), ["editrange", 1, 1, 50], "encoder 10: slot 2's max to 50 %");
+flushMidi();
+assert.strictEqual(text(22, 1), "MAX 50 %");
+assert.strictEqual(text(0x35, 2), "MAX 50 %", "screen: the last change, big");
+assert.strictEqual(text(0x35, 1), "S2 Echo > Feedba", "and its slot and parameter, whole (scrolled)");
+// with Live's value for the max, the % is not shown in between: editvalue follows
+m.editvalue(1, 1, "4.0", "kHz"); flushMidi();
+assert.strictEqual(text(0x35, 2), "MAX 4.0 kHz", "screen: Live's value");
+midi = [];
+moveEncoder(9, 70); flushMidi();
+assert.deepStrictEqual(toMapper.pop(), ["editrange", 1, 1, 55]);
+assert.strictEqual(text(22, 1), null, "no % while Live's value comes");
+assert.strictEqual(text(0x35, 2), null);
+m.editvalue(1, 1, "5.1", "kHz"); flushMidi();
+assert.strictEqual(text(22, 1), "MAX 5.1 kHz");
+assert.strictEqual(text(0x35, 2), "MAX 5.1 kHz");
 // the encoder in use shows its whole name: it scrolls, twice, then rests on its start
-var name10 = "S2 MAX Echo > Dry/Wet";
+var name10 = "Feedback Amount Left";
 midi = []; ticks(5); flushMidi();
 assert.strictEqual(text(22, 0), name10.substring(1, 13), "encoder 10's name scrolls");
-for (var n = 0; n < 200 && scrollTask(); n++) ticks(1);
-assert.ok(!scrollTask(), "two passes, then it stops");
+function scrollKeys() { return Object.keys(vm.runInContext("scrolls", sandbox)).sort(); }
+for (var n = 0; n < 200 && scrollKeys().indexOf("22 0") >= 0; n++) ticks(1);
+assert.ok(n < 200, "two passes, then it stops");
+assert.deepStrictEqual(scrollKeys(), ["53 1"], "the screen's line goes on (the whole name, endless)");
 midi = []; flushMidi();
 moveEncoder(0, 127);
 assert.deepStrictEqual(toMapper.pop(), ["editrange", 0, 0, 100], "encoder 1: slot 1's min");
 assert.ok(scrollTask(), "encoder 1 in use: its name scrolls");
-assert.deepStrictEqual(Object.keys(vm.runInContext("scrolls", sandbox)), [String(13) + " 0"], "only encoder 1's");
+assert.deepStrictEqual(scrollKeys(), ["13 0", "53 1"], "only encoder 1's, and the screen's");
 moveEncoder(2, 90);
 assert.strictEqual(toMapper.length, 0, "slot 3 empty: nothing sent");
 moveEncoder(4, 100);
@@ -807,6 +856,7 @@ assert.ok(linkedNow());
 midi = [];
 pressCC(106, 127); pressCC(106, 0); flushMidi();
 assert.strictEqual(shared.lock, 1, "locked (shared)");
+assert.strictEqual(text(0x35, 2), "LOCKED", "the screen says it");
 assert.strictEqual(leds(106).pop(), "0 127 16", "Page Up bright green when locked");
 assert.strictEqual(ui.lc3_status, "LC3: locked", "the device says it is locked");
 selected = 12; observers[0].notify(); runTasks();
@@ -814,8 +864,10 @@ assert.ok(linkedNow(), "locked: a track without an LC3 Mapper keeps it (Sticky o
 selected = 11; observers[0].notify(); runTasks();
 assert.ok(linkedNow(), "locked: a track with another LC3 Mapper keeps it too");
 shared.owner = 30;
+midi = [];
 pressCC(106, 127); pressCC(106, 0); runTasks(); flushMidi();
 assert.strictEqual(shared.lock, 0, "unlocked");
+assert.strictEqual(text(0x35, 2), "UNLOCKED");
 assert.strictEqual(leds(106).pop(), "6 26 8", "Page Up dim green again");
 assert.notStrictEqual(ui.lc3_status, "LC3: locked", "unlocked: the device no longer says locked");
 assert.ok(!linkedNow(), "unlocked: follows the selection again (released for track 11's LC3 Mapper)");

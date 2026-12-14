@@ -41,7 +41,7 @@ En survolant n'importe quel contrôle, l'Info View de Live (en bas à gauche) ex
 **Panneau de droite (knob sélectionné)**
 - **Le champ de nom** : taper un nouveau nom puis Entrée (24 caractères max) ; vide remet
   `Knob N`. Un knob qui n'a pas de nom prend celui de sa première cible quand on la mappe
-  (`Echo Feedback`, `Bass Send A`) ; on peut toujours le renommer. Le paramètre Live garde son nom `Knob N` (Live ne renomme pas un paramètre).
+  (le paramètre puis son device ou sa piste : `Feedback (Echo)`, `Send A (Bass)`) ; on peut toujours le renommer. Le paramètre Live garde son nom `Knob N` (Live ne renomme pas un paramètre).
 - **Le bouton de couleur** à droite de `KNOB n` : ouvre les 16 couleurs (palette des clips de
   Live) à la place des emplacements. La couleur colore l'arc du knob, sa barre, le titre, et la
   LED de son encodeur sur le LC3.
@@ -152,8 +152,9 @@ slot du bouton en dessous :
 | Encodeur du bas (9-12) | **max** du slot 1 à 4 | - |
 | Bouton du bas (5-8) | remet le slot en 0-100 % (jaune si ce n'est pas le cas) | - |
 
-- L'écran de chaque encodeur affiche `S2 MAX Echo > Time` et la valeur ; la couleur affiche son
-  nom. Le nom de l'encodeur qu'on touche ou tourne défile s'il est trop long (deux fois, puis
+- L'écran de chaque encodeur affiche le paramètre de son slot (`Time`) et `MIN` / `MAX` avec la
+  valeur telle que Live l'écrit (`MIN 200 Hz`) ; la couleur affiche son nom. L'écran principal
+  montre le slot et son paramètre en entier (`S2 Echo > Time`) et, en gros, le dernier réglage. Le nom de l'encodeur qu'on touche ou tourne défile s'il est trop long (deux fois, puis
   il revient au début). Un slot vide reste éteint et ne fait rien. Les autres encodeurs sont éteints.
 - **Track < >** : knob précédent / suivant.
 - Toucher un encodeur ne change pas de knob sur cette page.
@@ -180,6 +181,17 @@ chargement.
 
 ## Versions
 
+- **1.7** (2026-12-14) : l'écran du LC3, plus lisible.
+  - Accents : la lettre sans accent au lieu de rien (`Mélodie` → `Melodie`, et non `Mlodie`).
+  - Nom automatique d'un knob : le paramètre d'abord, `Feedback (Echo)` au lieu de
+    `Echo Feedback` (ce qui distingue les knobs reste visible sur l'écran court).
+  - Le nom de l'encodeur qu'on touche ou tourne défile s'il est trop long (2 fois), en jeu
+    comme en EDIT KNOB.
+  - EDIT KNOB : chaque encodeur montre le paramètre de son slot (`Time`) et `MIN` / `MAX` avec
+    la vraie valeur Live (`MIN 200 Hz`, `MAX 8.0 kHz`) ; l'écran principal montre le slot et
+    le paramètre en entier (`S2 Echo > Time`) et, en gros, le dernier réglage (`MAX 8.0 kHz`).
+  - Messages brefs (1,5 s) sur l'écran principal au repos : `PRESET 3`, `STORED 3`, `LOCKED`,
+    `UNLOCKED`.
 - **1.6** (2026-12-14) : l'écran du LC3 en mode édition passe sur 3 lignes : le nom complet du
   paramètre cliqué a sa propre ligne, et défile s'il est trop long ; l'état (`SLOT 2 ?`,
   `SET 2`, `REFUSED`…) est en gros en dessous. En EDIT KNOB, le nom de l'encodeur qu'on
