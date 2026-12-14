@@ -103,7 +103,7 @@ Task.prototype.repeat = function () {
     for (var guard = 0; this.running && guard < 10000; guard++) this.fn.call(this.obj);
     assert.ok(!this.running, "the MIDI queue drains");
 };
-Task.prototype.cancel = function () { this.running = false; };
+Task.prototype.cancel = function () { this.running = false; this.due = false; };
 // runs the scheduled tasks due within `within` ms (default 500): runTasks(2000) lets time pass
 function runTasks(within) {
     var limit = within === undefined ? 500 : within;
@@ -399,6 +399,7 @@ assert.ok(shared.busyUntil > Date.now(), "they wait until the release has been s
 
 // ---- back on the track: another LC3 Mapper still holds the LC3: wait for it, then link
 selected = 10;
+live[999] = { type: "MaxDevice", name: "LC3 Mapper", parent: 0, path: "live_set tracks 9 devices 0" };   // (it exists: not a stale owner)
 shared.owner = 999; shared.busyUntil = 0; shared.busyBy = 999;
 observers[0].notify();
 runTasks();
@@ -934,6 +935,37 @@ vm.runInContext("startTask = null", sandbox);
 m.bang(); runTasks(); runTasks(1000); runTasks();
 assert.ok(linkedNow(), "first LC3 Mapper of the Set");
 assert.ok(posts.some(function (t) { return /goes to the first LC3 Mapper of the Set/.test(t); }));
+
+// at Set open, the Global still names the LC3 Mapper of the Set closed before (gone without
+// telling), locked: it is dropped, and the LC3 is taken (DAW mode sent again)
+vm.runInContext("unlink(true)", sandbox); runTasks();
+assert.ok(!linkedNow());
+shared.owner = 777; shared.lock = 1; shared.daw = true; shared.handAt = Date.now();
+shared.grabbed = "Mapper_Encoder_1"; shared.busyUntil = 0;
+selected = 12; observers[0].notify(); runTasks();
+midi = []; posts = [];
+vm.runInContext("settleTask.cancel(); startTask = null", sandbox);
+m.bang(); runTasks(); runTasks(1000); runTasks();
+assert.ok(linkedNow(), "a stale owner (a closed Set's) does not keep the LC3 from this Set");
+assert.ok(posts.some(function (t) { return /777 that had the LC3 is gone/.test(t); }));
+assert.strictEqual(shared.lock, 0, "its Lock dropped");
+assert.ok(midi.some(function (b) { return b.join() === [0x9F, 0x0C, 0x7F].join(); }), "DAW mode sent: its state was unknown");
+// nobody takes it after the Set opened (the selected track's LC3 Mapper, 60, does not):
+// checked again later; once 60 is gone, the first LC3 Mapper of the Set takes it
+vm.runInContext("unlink(true)", sandbox); runTasks();
+shared.tracks[60] = 11; shared.mappers = "30 60"; shared.owner = 0;
+selected = 11; observers[0].notify(); runTasks();
+vm.runInContext("settleTask.cancel(); startTask = null", sandbox);   // (a device bangs once: a new one)
+m.bang(); runTasks(); runTasks(1000);
+assert.ok(!linkedNow(), "the selected track has an LC3 Mapper: left to it");
+runTasks(3000);
+assert.ok(!linkedNow(), "2.5 s later, still the one a rescue would choose: 60");
+var live60 = live[60]; delete live[60];
+posts = [];
+runTasks(6000); runTasks();
+assert.ok(linkedNow(), "60 never took it: the first LC3 Mapper of the Set does");
+assert.ok(posts.some(function (t) { return /nobody has the LC3 since the Set opened/.test(t); }));
+live[60] = live60; shared.tracks[60] = 11;
 
 // an error in a Task is reported, and the poll goes on
 posts = [];

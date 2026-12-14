@@ -1401,6 +1401,7 @@ function evaluate() {
 
 function tryLink() {
     if (linked || !(wanted || isMine())) return;
+    dropStaleOwner();
     var g = sharedState(), delay = 0;
     if (!wanted && g.lock && g.owner && g.owner !== myDeviceId) return;   // locked on another
     if (!wanted && g.lock && g.handTo && g.handTo !== myDeviceId) return; // locked, on its way to another
@@ -1720,12 +1721,50 @@ function sticky(v) {
 
 var startTask = null;
 
+// The Global outlives a Set (it is Max's, for the whole Live session). An LC3 Mapper of a Set
+// closed without telling (or a crash) can be left in it as the one that has the LC3, locked or
+// on its way to another: then no LC3 Mapper of the new Set took the LC3. An owner or a hand-over
+// target gone from Live is dropped, and what went with it (Lock, grabs, DAW mode).
+function dropStaleOwner() {
+    var g = sharedState(), gone = function (id) { return id && id !== myDeviceId && Number(new LiveAPI("id " + id).id) === 0; };
+    var stale = false;
+    if (gone(g.handTo)) { g.handTo = 0; stale = true; }
+    if (gone(g.owner)) {
+        post("LC3 Mapper: the LC3 Mapper " + g.owner + " that had the LC3 is gone: the LC3 is free\n");
+        g.owner = 0; g.rescue = 0; g.grabbed = ""; g.daw = false; g.busyUntil = 0;
+        stale = true;
+    }
+    if (stale && !g.owner && !g.handTo) g.lock = 0;      // locked on one that is gone
+    return stale;
+}
+
 // Nobody has the LC3 and the selected track has no LC3 Mapper: to the first LC3 Mapper of the Set
 function startup() {
     var g = sharedState();
+    dropStaleOwner();
     if (linked || g.owner || wanted || selectedHasMapper()) return;
     if (orderedMappers()[0] !== myDeviceId) return;
     post("LC3 Mapper: the LC3 goes to the first LC3 Mapper of the Set\n");
+    wanted = true;
+    linkTries = 0;
+    if (!linkTask) linkTask = new Task(safe(tryLink), this);
+    linkTask.schedule(0);
+}
+
+// A while after the Set opened, nobody has the LC3 (the selected track's LC3 Mapper did not
+// take it, the surface was not there yet...): the one a rescue would choose takes it (the
+// selected track's first LC3 Mapper, else the first of the Set). Checked a few times.
+var SETTLE_OPEN_MS = [2500, 5000, 10000];
+var settleTask = null;
+var settleCount = 0;
+
+function settle() {
+    var g = sharedState();
+    dropStaleOwner();
+    if (settleCount < SETTLE_OPEN_MS.length) settleTask.schedule(SETTLE_OPEN_MS[settleCount++]);
+    if (linked || g.owner || g.handTo || wanted) return;
+    if (rescueTarget(g) !== myDeviceId) return;
+    post("LC3 Mapper: nobody has the LC3 since the Set opened: taking it\n");
     wanted = true;
     linkTries = 0;
     if (!linkTask) linkTask = new Task(safe(tryLink), this);
@@ -1822,12 +1861,16 @@ function bang() {
     thePatcher = this.patcher;
     ready = true;
     myTrackId = findMyTrack();
+    dropStaleOwner();
     registerMapper();
     publishTrack();
     applySettings();
     if (!startTask) {
         startTask = new Task(safe(startup), this);
         startTask.schedule(START_MS);
+        settleTask = new Task(safe(settle), this);
+        settleCount = 0;
+        settleTask.schedule(SETTLE_OPEN_MS[settleCount++]);
     }
     if (!pollTask) {
         pollTask = new Task(safe(poll), this);
@@ -1952,7 +1995,7 @@ function notifydeleted() {
     dropObservers();
     if (selObserver) selObserver.property = "";
     for (var n = 0; n < nameObservers.length; n++) nameObservers[n].property = "";
-    var ts = [pollTask, startTask, linkTask, unlinkTask, giveBackTask, dawCheckTask, ledTask,
+    var ts = [pollTask, startTask, settleTask, linkTask, unlinkTask, giveBackTask, dawCheckTask, ledTask,
               blinkTask, editBlinkTask, navTask, focusTask, pumpTask, scrollTask, flashTask, editMomentTask];
     for (var t = 0; t < ts.length; t++) if (ts[t]) ts[t].cancel();
     ready = false;
