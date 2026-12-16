@@ -19,6 +19,7 @@ track.
 | Range | A slot's Min and Max: the target's value when its knob is at 0 % and at 100 %. |
 | Preset | A saved set of values for all 16 knobs. Each LC3 Mapper has 8. |
 | LC3 | The Novation Launch Control 3. It controls one LC3 Mapper at a time: the one that "has" it. |
+| Bank | A group of LC3 Mappers on the LC3. There are 4 banks; each LC3 Mapper is in one (its Bank menu, bank 1 by default). On the LC3, Page Up / Down go from bank to bank and Track < > from one LC3 Mapper to the next within a bank. |
 
 ## Installation
 
@@ -38,14 +39,13 @@ In Live, open Settings > Link, Tempo & MIDI:
   `None`, not just its ports, and restart Live if needed. Otherwise the script takes the
   buttons (track mute / solo) and repaints their colours over LC3 Mapper's.
 
-The bottom-left corner of the device shows the LC3's status:
+The LC3 button, at the bottom left of the device, shows the LC3's status:
 
-| Status | Meaning |
+| Button text | Meaning |
 |---|---|
-| `LC3: linked` | This LC3 Mapper has the LC3. |
-| `LC3: locked` | This LC3 Mapper has the LC3 and keeps it (Lock, see below). |
-| `LC3: idle` | Another LC3 Mapper has the LC3, or none does. |
-| `LC3: set MaxForLive` | The Control Surface above is missing. |
+| `LC3 linked` (orange) | This LC3 Mapper has the LC3. |
+| `Take LC3` (grey) | Another LC3 Mapper has the LC3, or none does. Click it to bring the LC3 here. |
+| `No MaxForLive` (red) | The Control Surface above is missing. |
 
 ## The device in Live
 
@@ -59,7 +59,8 @@ Hover over any control: Live's Info View (bottom left of Live's window) says wha
 | KNOBS 2 / 4 / 8 / 16 | How many knobs are shown; the device resizes. A hidden knob stops controlling its targets but keeps them: show it again and they come back. |
 | 1 to 8 | Recall a preset: the 16 knobs jump to its values. Orange: the current preset. Greyed out: empty. Each is a Live parameter (`Preset 1` to `Preset 8`), so it can be MIDI-mapped. |
 | Store | Turn it on, then click a preset to save the current knob values in it. |
-| LC3: | The LC3's status (see Installation). |
+| Bank (menu) | The bank this LC3 Mapper is in, 1 to 4 (see "Which LC3 Mapper has the LC3"). Saved with the Set; not automatable. |
+| LC3 button | Click it to bring the LC3 to this LC3 Mapper; its bank becomes the LC3's bank. Its text is the LC3's status (see Installation). |
 
 ### Knobs
 
@@ -99,13 +100,10 @@ controls. A dash means the slot is empty; Min, Max and x stay greyed out until i
 The Settings replace the knobs and the right panel. On their right, a help page lists what
 each LC3 control does.
 
-- **Sticky** (on by default): when you select a track that has no LC3 Mapper, the LC3 stays
-  with the LC3 Mapper it was on. Off: the LC3 is released and returns to its normal mode after
-  1.5 seconds. This setting is shared by every LC3 Mapper in the Set.
 - **Reset all knobs**: clears the whole device. All targets are released, the knobs go to 0
   with their default names and colours, and the presets are emptied. It takes two clicks: the
-  first turns the button red (`Click again: reset`) for 3 seconds. The knob count and Sticky do
-  not change.
+  first turns the button red (`Click again: reset`) for 3 seconds. The knob count and the bank
+  do not change.
 
 ## The Launch Control 3
 
@@ -117,20 +115,23 @@ each LC3 control does.
 | Touch an encoder | Shows its screen (name and value) and selects its knob in the device. |
 | Buttons 1 to 8 | Recall presets 1 to 8. |
 | Shift + buttons 1 to 8 | Save the knobs' values in presets 1 to 8. |
-| Track < / Track > | Move the LC3 to the previous / next LC3 Mapper in the Set. The track selected in Live does not change. (On the EDIT KNOB page: previous / next knob.) |
-| Page Up | Lock: the LC3 stays on this LC3 Mapper. Press again to unlock. |
+| Track < / Track > | Move the LC3 to the previous / next LC3 Mapper of the bank. After the last comes the first. The track selected in Live does not change. (On the EDIT KNOB page: previous / next knob.) |
+| Page Up / Page Down | Move the LC3 to the next / previous bank that has LC3 Mappers (empty banks are skipped; after bank 4 comes bank 1). |
 | Shift + Page Up | Shows this LC3 Mapper in Live: selects its track and the device, and opens the device view. |
-| Page Down | Edit mode. Each press goes to the next step: EDIT MAP page, EDIT KNOB page, then off. |
+| Shift + Page Down | Edit mode. Then each press of Page Down (with or without Shift) goes to the next step: EDIT MAP page, EDIT KNOB page, then off. Page Up does nothing in edit mode. |
+| Shift + Track < > | Nothing. |
 
 The Mode and Function buttons are not used. The LC3 handles them itself, and pressing Mode +
 Function changes the LC3's mode, which breaks the link with LC3 Mapper.
 
 ### Screens
 
-- **Main display, at rest**: `LC3 MAPPER`, the track's name, then (in large type) the device's
-  name in Live. Rename LC3 Mappers in Live to tell them apart here.
+- **Main display, at rest**: the bank (`BANK 1`); this LC3 Mapper's place in the bank and its
+  track (`2/5 Bass`: the second of 5 LC3 Mappers in the bank, on the track Bass; scrolled when
+  too long); then, in large type, the device's name in Live. Rename LC3 Mappers in Live to tell
+  them apart here.
   - For 1.5 seconds after a button, the large line says what it did instead: `PRESET 3` (a
-    preset recalled), `STORED 3` (a preset saved), `LOCKED` or `UNLOCKED`.
+    preset recalled) or `STORED 3` (a preset saved).
 - **Encoder screen** (when you touch or turn an encoder): the knob's name and its value.
   - A name too long for the screen shows its start. On the encoder you touch or turn, it
     scrolls once to show the whole name (its screen stays up meanwhile), then returns to the
@@ -147,37 +148,43 @@ Function changes the LC3's mode, which breaks the link with LC3 Mapper.
 |---|---|---|
 | Encoders | The knob's colour; the brightness follows the knob: dim at 0 % | Full brightness at 100 % |
 | Buttons 1 to 8 | Grey: a saved preset. Off: an empty preset | Orange: the current preset. Blinking red while Shift is held |
-| Track < > | Light blue | |
-| Page Up | Dim green | Bright green: locked. Light violet while Shift is held |
-| Page Down | Dim orange | Bright orange: EDIT MAP. Yellow: EDIT KNOB |
+| Track < > | Light blue when the bank has another LC3 Mapper, else off | Off while Shift is held |
+| Page Up | Light blue when another bank has LC3 Mappers, else off | Light violet while Shift is held |
+| Page Down | Light blue when another bank has LC3 Mappers, else off | Dim orange while Shift is held. Bright orange: EDIT MAP. Yellow: EDIT KNOB |
 
 In edit mode, buttons 1 to 8 and some encoders show other things: see the two edit mode
 sections below.
 
 ## Which LC3 Mapper has the LC3
 
-- **Selecting a track** gives the LC3 to that track's LC3 Mapper (the first one, if the track
-  has several).
-- **Selecting a track without an LC3 Mapper**: with Sticky on, the LC3 stays where it is. With
-  Sticky off, it is released.
-- **Track < >** move the LC3 to the previous / next LC3 Mapper in Set order (tracks, then
-  return tracks, then the master). Shift + Track < > do the same.
-- **Lock (Page Up)** keeps the LC3 on this LC3 Mapper whatever track you select; the device
-  shows `LC3: locked`. Track < > still move the LC3: the Lock stays on and moves with it to the
-  LC3 Mapper reached. Press Page Up again to unlock: the LC3 follows the selected track again.
-- **Opening a Set**: if the selected track has no LC3 Mapper, the LC3 goes to the first LC3
-  Mapper in the Set. A Set always opens unlocked. If no LC3 Mapper has taken the LC3 a few
-  seconds after the Set opened, the selected track's LC3 Mapper takes it, or else the first in
-  the Set.
+The LC3 controls one LC3 Mapper at a time. It moves only when you ask: selecting a track in Live
+does not move it.
+
+**Banks.** Each LC3 Mapper is in one of 4 banks, chosen with its Bank menu (bank 1 by default).
+A bank can hold any number of LC3 Mappers. Within a bank they are in Set order: those on the
+master track first, then those on the tracks from left to right, then those on the return
+tracks; on one track, from left to right (an LC3 Mapper inside a rack counts at the rack's
+place).
+
+- **Track < >** move the LC3 to the previous / next LC3 Mapper of its bank. They wrap around.
+- **Page Up / Page Down** move the LC3 to the next / previous bank that has LC3 Mappers, skipping
+  empty banks and wrapping around. The LC3 goes to the LC3 Mapper it was last on in that bank,
+  or else to the bank's first. Banks remember this until you quit Live; it is not saved.
+- **The LC3 button** on an LC3 Mapper brings the LC3 to it. Its bank becomes the LC3's bank.
+- **Changing the bank** (Bank menu) of the LC3 Mapper that has the LC3 takes the LC3 to that
+  bank with it.
+- **Opening a Set**: the first LC3 Mapper of bank 1 takes the LC3 (or, if bank 1 is empty, the
+  first of the first bank that has LC3 Mappers). If no LC3 Mapper has the LC3 a few seconds
+  after the Set opened, that LC3 Mapper takes it.
 - **Deleting** the LC3 Mapper that has the LC3 (or its track): another LC3 Mapper takes it at
-  once, the one on the selected track or else the first in the Set, and the Lock is turned off.
-  If it was the last LC3 Mapper in the Set, the LC3 is released completely and returns to its
-  normal mode.
-- **Moving** an LC3 Mapper to another track: it follows its new track.
+  once: the one the LC3 was last on in its bank, else the bank's first, else the first of the
+  first bank that has LC3 Mappers. If it was the last LC3 Mapper in the Set, the LC3 is released
+  completely and returns to its normal mode.
+- **Moving** an LC3 Mapper to another track: it takes its new place in its bank.
 
 ## Edit mode, EDIT MAP page: map parameters from the LC3
 
-Press **Page Down** once. The LC3's main display then has three lines, each with one job:
+Press **Shift + Page Down**. The LC3's main display then has three lines, each with one job:
 
 | Line | Shows |
 |---|---|
@@ -218,7 +225,7 @@ Shift + a button still saves a preset. Moving the LC3 to another LC3 Mapper leav
 
 ## Edit mode, EDIT KNOB page: ranges and colour from the LC3
 
-Press **Page Down** a second time. Page Down turns yellow and the main display shows
+Press **Page Down** again (with or without Shift). Page Down turns yellow and the main display shows
 `EDIT 2/2 RANGE` (step 2 of edit mode). Columns 1 to 4 of the LC3 match the knob's slots 1 to 4:
 
 | Control | Columns 1 to 4 | Column 5 |
@@ -260,20 +267,31 @@ device loads.
 
 ## What is saved
 
-Targets, ranges, names, colours, presets and Sticky are saved with the Set and in the device's
-Live presets. The Lock is not saved.
+Targets, ranges, names, colours, presets and the bank are saved with the Set and in the
+device's Live presets. Which LC3 Mapper each bank was last on is not saved.
 
 ## Troubleshooting
 
 | Problem | Cause and fix |
 |---|---|
-| The device shows `LC3: set MaxForLive` | No `MaxForLive` Control Surface on the LC3's DAW port. See Installation. |
+| The LC3 button shows `No MaxForLive` | No `MaxForLive` Control Surface on the LC3's DAW port. See Installation. |
 | LC3 buttons change colour by themselves, or mute / solo tracks | Novation's `Launch Control 3` script is active. Set its Control Surface to `None` and restart Live. |
 | A parameter is refused when mapping | It is already on another knob (`Already on ...`), or it belongs to LC3 Mapper itself. |
-| The LC3 stopped controlling LC3 Mapper after Mode + Function | Those buttons switch the LC3 to another of its own modes. Do not use them with LC3 Mapper. |
+| The LC3 stopped controlling LC3 Mapper after Mode + Function | Those buttons switch the LC3 to another of its own modes. Do not use them with LC3 Mapper. Click the LC3 button on an LC3 Mapper to link it again. |
+| Track < > or Page Up / Down are off and do nothing | There is nowhere to go: no other LC3 Mapper in this bank, or no other bank with LC3 Mappers. |
 
 ## Version history
 
+- **2.0** (2026-12-16): banks replace following the selected track.
+  - Each LC3 Mapper is in one of 4 banks (the new Bank menu, bank 1 by default). Track < > go
+    through the LC3 Mappers of a bank (master, tracks, return tracks); Page Up / Down go from
+    bank to bank, back to the LC3 Mapper last used there. All four arrows wrap around.
+  - Edit mode is now Shift + Page Down; in edit mode, Page Down goes to the next step and Page
+    Up does nothing. Shift + Track < > do nothing.
+  - The LC3 no longer follows the track selected in Live. Lock and Sticky are removed.
+  - The device's status line became the LC3 button: click it to bring the LC3 here.
+  - Main display at rest: the bank, the place in the bank and the track, the device's name.
+    The arrows light up only when they lead somewhere.
 - **1.9** (2026-12-14): opening a Set always links the LC3. An LC3 Mapper of a Set closed
   before could still count as the one that had the LC3 (even locked), so no LC3 Mapper of the
   new Set took it. Such a leftover is now ignored, and the LC3 is checked again a few seconds

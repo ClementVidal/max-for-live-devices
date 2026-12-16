@@ -25,8 +25,8 @@
 //   storepreset p        launchcontrol.js: Shift + bottom button p, save the knobs in preset p
 //   (sel k also comes from launchcontrol.js: an encoder touched)
 //   gear v               ⚙ button: open / close the Settings (in place of the knobs and the card)
-//   stickymode v         Settings toggle: Sticky (Launch Control 3)
-//   setsticky v          launchcontrol.js: Sticky changed by another LC3 Mapper
+//   bankmenu i           Bank menu (0-3): this LC3 Mapper's Launch Control 3 bank (1-4)
+//   takelc3 v            LC3 button pressed (v 1): bring the Launch Control 3 here
 //   lclink v             launchcontrol.js: this LC3 Mapper has the LC3 (1) or not (0)
 //
 // Outlets:
@@ -34,8 +34,8 @@
 //   1: "r id N"      -> live.remote~ right inlet (N = 0 releases the parameter)
 //   2: 1 / 0         -> live.map: start / stop listening for a click in Live
 //   3: "setwidth W"  -> live.thisdevice: device width follows the knob count
-//   4: knobcount / knobname / knobvalue / knobcolor / presetstate / settings /
-//      sticky / editstate / knobtext / editvalue -> launchcontrol.js
+//   4: knobcount / knobname / knobvalue / knobcolor / presetstate / bank / takelc3 /
+//      editstate / knobtext / editvalue -> launchcontrol.js
 //   5: getcount / delete i / new i name params... -> live.banks (Push banks)
 //
 // Presets: 8 snapshots of the 16 knob values. Recalling one sets the knobs, which
@@ -125,9 +125,7 @@ var LAYOUT = {
     settings: {
         settings_card: [0, 6, 270, 156],
         set_title: [10, 12, 250, 14],
-        set_sticky: [10, 30, 110, 18],
-        set_sticky_hint: [10, 50, 250, 12],   // right under its toggle, far from the next one
-        reset_all: [10, 82, 110, 18],        // resets every knob and the presets (2 clicks)
+        reset_all: [10, 30, 110, 18],        // resets every knob and the presets (2 clicks)
         // help card, right of the Settings card: what each LC3 control does (build.py HELP)
         help_card: [276, 6, 330, 156],
         help_title: [286, 12, 310, 14],
@@ -208,10 +206,10 @@ var currentPreset = -1;
 var storeMode = false;
 for (var p = 0; p < PRESETS; p++) presets[p] = null;
 
-// Settings (Launch Control 3). Sticky is the LC3's, shared by all the LC3 Mappers of the Set
-// (launchcontrol.js keeps them in step). Saved with the Set.
+// The Settings view (gear): the help card and Reset all
 var settingsOpen = false;
-var sticky = true;                // on by default (a new device, a Set saved without it)
+// The Launch Control 3 bank (1-4): the Bank menu's, a stored Live parameter (saved by Live)
+var lc3Bank = 1;
 
 function emptySlot() {
     return { id: 0, path: "", label: "", lo: 0, hi: 1 };
@@ -493,12 +491,8 @@ function refreshPresets() {
     }
 }
 
-function refreshSettings() {
-    uiSet("set_sticky", sticky ? 1 : 0);
-}
-
-function sendSettings() {
-    outlet(4, "settings", sticky ? 1 : 0);
+function sendBank() {
+    outlet(4, "bank", lc3Bank);
 }
 
 // ---------------------------------------------------------------- inlet
@@ -518,9 +512,8 @@ function bang() {
     refreshEditor();
     refreshPresets();
     refreshKnobColors();
-    refreshSettings();
     sendLaunchControl();
-    sendSettings();
+    sendBank();
     sendBanks();
     if (!refreshTask) {
         refreshTask = new Task(refreshPathsStep, this);
@@ -770,22 +763,19 @@ function gear(v) {
     setListening(-1);
     applyLayout();
     refreshEditor();
-    refreshSettings();
 }
 
-// (not named sticky: that is the state)
-function stickymode(v) {
-    sticky = !!v;
-    refreshSettings();
-    outlet(4, "sticky", sticky ? 1 : 0);
-    notifyclients();
+// The Bank menu (0-3): the LC3 Mapper's bank 1-4 (launchcontrol.js moves the LC3 along if it
+// is here). Live stores the menu's value: it comes again at load.
+function bankmenu(i) {
+    lc3Bank = Math.max(1, Math.min(4, Math.floor(Number(i)) + 1));
+    sendBank();
 }
 
-function setsticky(v) {
-    if (sticky === !!v) return;
-    sticky = !!v;
-    refreshSettings();
-    notifyclients();
+// The LC3 button: bring the Launch Control 3 here
+function takelc3(v) {
+    if (v !== undefined && !Number(v)) return;     // (released)
+    outlet(4, "takelc3");
 }
 
 function sel(k) {
@@ -1187,8 +1177,7 @@ function getvalueof() {
             if (t.path || t.lo !== 0 || t.hi !== 1)
                 out.push([k, s, t.path, t.lo, t.hi]);
         }
-    return JSON.stringify({ t: out, p: presets, n: names, c: currentPreset, col: colors,
-                            st: sticky ? 1 : 0 });
+    return JSON.stringify({ t: out, p: presets, n: names, c: currentPreset, col: colors });
 }
 
 function setvalueof() {
@@ -1202,8 +1191,6 @@ function setvalueof() {
         refreshEditor();
         refreshPresets();
         refreshKnobColors();
-        refreshSettings();
-        sendSettings();
     } else {
         pendingState = str;
     }
@@ -1228,7 +1215,6 @@ function applyState(str) {
         var ci = data.col ? data.col[k] : undefined;
         colors[k] = (typeof ci === "number" && ci >= 0 && ci < PALETTE.length) ? ci : DEFAULT_COLOR;
     }
-    sticky = data.st !== 0;
     data = data.t || [];
     for (k = 0; k < MAX_KNOBS; k++)
         for (var s = 0; s < SLOTS; s++) targets[k][s] = emptySlot();

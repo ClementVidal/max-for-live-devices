@@ -249,9 +249,12 @@ expression), `setstyle 1`, `orientation 0`, `ignoreclick 1`, `setminmax 0 1`, `b
 **Section label / list text (`live.comment`)**: see Typography. List text that reflects state
 (a target name, a prompt) is set from JS with `set` and its `textcolor`.
 
-**Status line (`live.comment`, sidebar bottom, e.g. `LC3: linked`)**: 9.5 pt, at
-(10, 152, 84 × 12). `DIM` when idle, `ACCENT` when active, `ERROR` when a setting is missing,
-with a short text that says which setting.
+**Status button (`live.text`, button mode, sidebar bottom, e.g. `Take LC3`)**: a status that is
+also the action that changes it. Button style, at (10, 147, 84 × 17); its text and text colour
+are set from JS (`text`, `texton`, `textcolor`, `activetextcolor`): `DIM` with the action
+(`Take LC3`) when idle, `ACCENT` with the state (`LC3 linked`) when active, `ERROR` with the
+missing setting (`No MaxForLive`). A hidden Live parameter (`parameter_invisible 2`).
+(Replaces the 1.0 status line, a `live.comment` that could only be read.)
 
 ## States (set from JS)
 
@@ -277,10 +280,9 @@ at rest and bright when active, so a glance tells what a button does and whether
 | Role | At rest | Active |
 |---|---|---|
 | Item colour (encoder) | its colour at 12 % (value 0 %) | full at 100 % |
-| Mode button (Page Down: edit mode) | orange `20 5 0` | `127 40 0` (EDIT MAP), yellow `127 110 0` (EDIT KNOB) |
-| Lock (Page Up: stay on this device) | light green `6 26 8` | `0 127 16` |
+| Mode button (Page Down while Shift is held: edit mode) | orange `20 5 0` while Shift is held | `127 40 0` (EDIT MAP), yellow `127 110 0` (EDIT KNOB) |
 | Go to the device in Live (Page Up while Shift is held) | light violet `30 8 60` | |
-| Navigation (Track < >) | light blue `3 12 30`, always (cycle; Shift changes nothing here) | |
+| Navigation (Track < >: items of the bank; Page Up / Down: banks) | light blue `3 12 30` when it leads somewhere, off when it does not (alone in the bank, no other bank) and while Shift gives it no role | |
 | Current item of a set (preset) | | orange `127 84 16` |
 | Filled item (preset saved) | white `24 24 28` | |
 | Assigned slot (edit mode) | | the item's colour at full brightness (grey -> white) |
@@ -468,3 +470,13 @@ This is the single source of truth for how devices look. When you build or chang
   characters at most. The LC3 redraws a screen only when told to show it: a scrolling line is
   followed by a show (the main display's only when no encoder's screen covers it), and an
   encoder's screen is kept up while its name scrolls (once).
+- 2026-12-16, **LC3 Mapper 2.0**: banks. Sidebar: the PRESETS block moves up (label y 71,
+  buttons y 85 / 105), then Store (10, 126, 40 × 17) and a **Bank** `live.menu` beside it
+  (52, 126, 42 × 17; `Bank 1`..`Bank 4`, a Live parameter saved but not automatable:
+  `parameter_invisible 1`), then the **Status button** (component above) replacing the status
+  line. The Settings card holds only Reset all (10, 30); Sticky and Lock are gone, with the
+  green Lock LED. Arrow LED rule: an arrow is lit (light blue) only when it leads somewhere,
+  off otherwise; Shift re-colours the arrows it gives a role (Page Up violet, Page Down dim
+  orange) and turns off those it leaves without one (Track < >). Main display at rest: top =
+  the group (`BANK 1`), middle = the place in it and the track (`2/5 Bass`), big = the device's
+  name.

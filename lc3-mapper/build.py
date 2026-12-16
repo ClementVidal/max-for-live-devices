@@ -78,9 +78,7 @@ SLOT = {
 SETTINGS = {
     "settings_card": [0, 6, 270, 156],
     "set_title": [10, 12, 250, 14],
-    "set_sticky": [10, 30, 110, 18],
-    "set_sticky_hint": [10, 50, 250, 12],   # right under its toggle, far from the next one
-    "reset_all": [10, 82, 110, 18],        # resets every knob and the presets (2 clicks)
+    "reset_all": [10, 30, 110, 18],        # resets every knob and the presets (2 clicks)
     # help card, right of the Settings card: what each LC3 control does
     "help_card": [276, 6, 330, 156],
     "help_title": [286, 12, 310, 14],
@@ -90,11 +88,11 @@ SETTINGS = {
 HELP = [
     ("Encoders", "Drive the knobs. Touch: edit that knob"),
     ("1-8 / Shift + 1-8", "Recall / store presets 1-8"),
-    ("Track < >", "Previous / next LC3 Mapper of the Set"),
-    ("Page Up", "Lock: stay on this LC3 Mapper (green)"),
+    ("Track < >", "Previous / next LC3 Mapper of the bank"),
+    ("Page Up / Down", "Next / previous bank (1-4)"),
     ("Shift + Page Up", "Show this LC3 Mapper in Live"),
-    ("Page Down", "Edit mode (orange). Touch a knob, then"),
-    ("", "1-4, click in Live, 1-4 again; 5-8 clear"),
+    ("Shift + Page Down", "Edit mode. Touch a knob, then 1-4,"),
+    ("", "click in Live, 1-4 again; 5-8 clear"),
     ("Page Down again", "Knob: 1-4 min, 9-12 max, 5 colour"),
     ("", "Track < >: previous / next knob"),
 ]
@@ -136,7 +134,7 @@ def layout_for(n):
     return rects
 
 
-VERSION = "1.9"
+VERSION = "2.0"
 DESCRIPTION = (f"LC3 Mapper {VERSION}, by MAIIRE. Maps up to 16 knobs to any parameters anywhere in the Live Set "
                "(up to 4 targets per knob, each with its own range), with 8 presets. Binds itself "
                "automatically to a Novation Launch Control 3: its encoders, screen and LEDs follow"
@@ -164,6 +162,12 @@ STYLE = {
                    bgcolor=SURF, activebgcolor=SURF, bgoncolor=ACCENT, activebgoncolor=ACCENT,
                    textcolor=DIM, activetextcolor=DIM, textoffcolor=DIM, activetextoncolor=BG,
                    bordercolor=NONE, focusbordercolor=ACCENT),
+    # a menu: like a button, triangle dim (accent when active), the open menu in SURF
+    "menu": dict(fontname=FONT, fontsize=9.0, rounded=3.0,
+                 bgcolor=SURF, activebgcolor=SURF, textcolor=TEXT, activetextcolor=TEXT,
+                 tricolor=DIM, activetricolor=ACCENT, bordercolor=NONE, focusbordercolor=ACCENT,
+                 menubgcolor=SURF, activemenubgcolor=SURF, menutextcolor=TEXT,
+                 highlightcolor=ACCENT, menubghighlightcolor=ACCENT),
     "store": dict(fontname=FONT, fontsize=9.0, rounded=3.0,
                   bgcolor=SURF, activebgcolor=SURF, bgoncolor=ARMED, activebgoncolor=ARMED,
                   textcolor=DIM, activetextcolor=TEXT, activetextoncolor=TEXT,
@@ -300,8 +304,7 @@ label([10, 9, 66, 18], "LC3 MAPPER", style=None, textcolor=ACCENT, fontname=FONT
       annotation=DESCRIPTION)
 gear = ui("live.text", [76, 8, 18, 18], varname="gear", style="icon",
           raw=dict(mode=1, text="\u2699", texton="\u2699",
-                   annotation="Settings: the Launch Control 3's options (Sticky) and what each of its "
-                              "controls does. "
+                   annotation="Settings: what each Launch Control 3 control does, and Reset all knobs. "
                               "Click again to go back to the knobs."))
 gear.parameter("Settings")
 hide_param(gear)
@@ -315,11 +318,11 @@ count.parameter("Knob Count", options=["2", "4", "8", "16"], initial=3)   # 16
 hide_param(count, 1)
 to_mapper(count, "count", 20, 300)
 
-label([10, 74, 84, 12], "PRESETS")
+label([10, 71, 84, 12], "PRESETS")
 for p in range(PRESETS):
     # Momentary buttons, and real Live parameters ("Preset 1".."Preset 8"): each can be
     # MIDI-mapped to a pad. mapper.js colors the current preset (bgcolor / activebgcolor).
-    b = ui("live.text", [10 + (p % 4) * 21, 88 + (p // 4) * 20, 19, 17], varname=f"preset_{p}",
+    b = ui("live.text", [10 + (p % 4) * 21, 85 + (p // 4) * 20, 19, 17], varname=f"preset_{p}",
            style="preset", raw=dict(mode=0, text=str(p + 1), texton=str(p + 1),
            annotation=f"Preset {p + 1}: recall the knob values saved here (orange: current, dimmed: "
                       "empty). Turn Store on first to save the current values here instead. "
@@ -327,18 +330,32 @@ for p in range(PRESETS):
     b.parameter(f"Preset {p + 1}")
     to_mapper(b, f"pbtn {p}", 20 + p * 110, 120)
 
-store = ui("live.text", [10, 131, 82, 17], varname="preset_store", style="store",
+store = ui("live.text", [10, 126, 40, 17], varname="preset_store", style="store",
            raw=dict(mode=1, text="Store", texton="Store",
                     annotation="Store: turn on, then press a preset to save the current knob values there."))
 store.parameter("Store")
 hide_param(store)
 to_mapper(store, "store", 900, 120)
 
-label([10, 152, 84, 12], "LC3: idle", varname="lc3_status", style="slot_text",
-      annotation="Launch Control 3: linked while this track is selected (or brought here with "
-                 "Track < > / Shift + Track < >); locked: kept here whatever track is selected "
-                 "(Page Up on the LC3; it follows Track < > and Shift + Track < >). Needs the MaxForLive control surface on the LC3's "
-                 "DAW port (Live Settings > Link, Tempo & MIDI).")
+# Launch Control 3: this device's bank, and the button that brings the LC3 here (its text says
+# where the LC3 is: launchcontrol.js sets it)
+bank = ui("live.menu", [52, 126, 42, 17], varname="lc3_bank", style="menu",
+          raw=dict(annotation="Bank: the Launch Control 3 bank this LC3 Mapper is in (1 to 4). On "
+                              "the LC3, Page Up / Down go from bank to bank, Track < > from one LC3 "
+                              "Mapper to the next in the bank (master, tracks left to right, then "
+                              "return tracks)."))
+bank.parameter("Bank", options=["Bank 1", "Bank 2", "Bank 3", "Bank 4"], initial=0)
+hide_param(bank, 1)                      # saved, not automatable
+to_mapper(bank, "bankmenu", 1340, 200)
+lc3 = ui("live.text", [10, 147, 84, 17], varname="lc3_status", style="button",
+         raw=dict(mode=0, text="Take LC3", texton="Take LC3",
+                  annotation="Launch Control 3: click to bring the LC3 here (its bank becomes this "
+                             "one's). Says LC3 linked while the LC3 is here. Needs the MaxForLive "
+                             "control surface on the LC3's DAW port (Live Settings > Link, Tempo & "
+                             "MIDI): No MaxForLive otherwise."))
+lc3.parameter("Take LC3")
+hide_param(lc3)
+to_mapper(lc3, "takelc3", 1340, 240)
 
 # ---------------------------------------------------------------- knobs
 for k in range(MAX_KNOBS):
@@ -440,19 +457,8 @@ to_mapper(rk, "resetknob", 1340, 120)
 
 # ---------------------------------------------------------------- Settings view
 # Hidden until the gear opens it; mapper.js then hides the knobs and the editor card.
-label(None, "LAUNCH CONTROL 3", varname="set_title", style=None, textcolor=ACCENT,
+label(None, "SETTINGS", varname="set_title", style=None, textcolor=ACCENT,
       fontname=FONT_BOLD, fontsize=9.0, hidden=1)
-SETTING_TOGGLES = [
-    ("set_sticky", "Sticky", "stickymode", "Sticky",
-     "Sticky (on by default): selecting a track without an LC3 Mapper keeps the LC3 on the last "
-     "LC3 Mapper. Off: the LC3 is released. One setting for the whole Set."),
-]
-for i, (var, text, msg, pname, note) in enumerate(SETTING_TOGGLES):
-    t = ui("live.text", None, varname=var, style="button",
-           raw=dict(mode=1, text=text, texton=text, activetextcolor=TEXT, hidden=1, annotation=note))
-    t.parameter(pname)
-    hide_param(t)
-    to_mapper(t, msg, 20 + i * 110, 1000)
 label(None, "LAUNCH CONTROL 3: WHAT EACH CONTROL DOES", varname="help_title", style=None,
       textcolor=ACCENT, fontname=FONT_BOLD, fontsize=9.0, hidden=1)
 label(None, f"LC3 Mapper {VERSION}, by MAIIRE", varname="help_version", style="slot_text", hidden=1)
@@ -464,12 +470,10 @@ ra = ui("live.text", None, varname="reset_all", style="button",
                  annotation="Reset all knobs: the device as new. Every target is released, every "
                             "knob goes to 0 with its default name and colour, the presets are "
                             "emptied. Click twice: the first click asks to confirm. The knob count "
-                            "and the Launch Control 3 settings do not change."))
+                            "and the bank do not change."))
 ra.parameter("Reset All")
 hide_param(ra)
 to_mapper(ra, "resetall", 1340, 160)
-label(None, "Tracks without an LC3 Mapper keep the LC3 here.", varname="set_sticky_hint",
-      style="slot_text", hidden=1)
 
 # ---------------------------------------------------------------- 64 live.remote~ (one per knob x slot)
 n = MAX_KNOBS * SLOTS

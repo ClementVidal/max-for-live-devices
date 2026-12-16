@@ -1,4 +1,4 @@
-# LC3 Mapper 1.6
+# LC3 Mapper 2.0
 
 Par **MAIIRE**.
 
@@ -28,8 +28,11 @@ En survolant n'importe quel contrôle, l'Info View de Live (en bas à gauche) ex
   (les cibles suivent). Le preset courant est orange, les presets vides sont grisés.
   Chaque bouton est un paramètre Live (`Preset 1` … `Preset 8`) : on peut le mapper en MIDI.
 - **Store** : l'activer puis appuyer sur un preset pour y enregistrer les valeurs actuelles.
-- **LC3:** l'état du Launch Control 3 : `linked`, `idle`, ou `set MaxForLive` s'il manque le
-  réglage de surface.
+- **Bank** (menu, sous les presets) : la banque du Launch Control 3 où se trouve ce LC3 Mapper
+  (1 à 4, 1 par défaut). Sauvé avec le Set, pas automatisable.
+- **Bouton LC3** (en bas) : `Take LC3` ; un clic amène le Launch Control 3 sur ce LC3 Mapper
+  (sa banque devient celle du LC3). Affiche `LC3 linked` (orange) quand le LC3 est ici,
+  `No MaxForLive` (rouge) s'il manque le réglage de surface.
 
 **Knobs**
 - Chaque knob (`Knob 1` … `Knob 16` dans Live) s'automatise ou se mappe en MIDI comme
@@ -60,7 +63,7 @@ En survolant n'importe quel contrôle, l'Info View de Live (en bas à gauche) ex
 - Un même paramètre ne peut être mappé qu'une fois (`Already on Knob N`). Les paramètres du
   LC3 Mapper lui-même et les clics sur autre chose qu'un paramètre sont refusés ; Map reste alors
   actif pour cliquer à nouveau.
-- Mappings, plages, noms, couleurs, presets et réglages sont sauvés avec le Set et dans les
+- Mappings, plages, noms, couleurs, presets et banque sont sauvés avec le Set et dans les
   presets du device. Les cibles sont retrouvées par leur chemin Live, mis à jour quand on
   déplace pistes ou devices. Une cible supprimée disparaît de la liste.
 - Rappeler un preset bouge les knobs : si un knob a de l'automation, elle est suspendue
@@ -77,29 +80,32 @@ Live > Settings > Link, Tempo & MIDI :
   Surface sur `None`, pas seulement ses ports ; relancer Live si besoin). Sinon il reçoit les
   boutons (mute / solo des pistes) et redessine ses couleurs.
 
-### Quel LC3 Mapper a le LC3
+### Quel LC3 Mapper a le LC3 : les banques
 
-- Le LC3 Mapper de la **piste sélectionnée** (le premier, s'il y en a plusieurs sur la piste).
-- **Track < >** : le LC3 Mapper précédent / suivant du Set (ordre des pistes, puis
-  retours, master), sans changer la piste sélectionnée.
-- Sélectionner une piste dans Live rend le LC3 au LC3 Mapper de cette piste. Piste sans LC3 Mapper :
-  voir **Sticky**.
-- **Page Up (Lock)** : le LC3 reste sur ce LC3 Mapper, quelle que soit la piste sélectionnée. Le
-  device affiche alors `LC3: locked` (en bas à gauche) au lieu de `LC3: linked`.
-  Track < > le déplacent encore : le Lock reste actif et passe au LC3 Mapper atteint. Page Up à nouveau : il suit
-  de nouveau la sélection.
-- **Suppression** du LC3 Mapper qui a le LC3 (ou de sa piste) : un autre LC3 Mapper le prend
-  aussitôt : celui de la piste sélectionnée, sinon le premier du Set. Le Lock est retiré. Si c'était le dernier LC3 Mapper du Set, le LC3 est entièrement
-  libéré (contrôles rendus à Live, retour à son mode normal).
+Chaque LC3 Mapper est dans une **banque** (1 à 4, menu **Bank** du device ; 1 par défaut). Une
+banque peut contenir autant de LC3 Mappers qu'on veut, rangés dans l'ordre du Set : ceux du
+**master**, puis ceux des pistes de gauche à droite, puis ceux des pistes de retour ; sur une
+même piste, de gauche à droite (un LC3 Mapper dans un rack compte à la place de son rack).
+
+- **Track < >** : le LC3 Mapper précédent / suivant de la banque (on boucle : après le dernier,
+  le premier).
+- **Page Up / Down** : la banque suivante / précédente (on boucle ; les banques vides sont
+  sautées), sur le dernier LC3 Mapper qui avait le LC3 dans cette banque, sinon son premier.
+  Ce souvenir dure le temps de la session Live (pas sauvé).
 - **Shift + Page Up** : Live montre le LC3 Mapper qui a le LC3 (sa piste et le device
-  sélectionnés). Le LC3 y reste.
-
-**Sticky** (activé par défaut) : sélectionner une piste sans LC3 Mapper laisse le LC3 sur le
-dernier LC3 Mapper. Désactivé : le LC3 est relâché (mode normal du LC3 après 1,5 s). Un seul
-réglage pour tout le Set.
-- À l'ouverture d'un Set, si la piste sélectionnée n'a pas de LC3 Mapper : le premier LC3 Mapper
-  du Set. Si personne n'a pris le LC3 2,5, 5 ou 10 s après l'ouverture, le LC3 Mapper de la
-  piste sélectionnée, sinon le premier du Set, le prend.
+  sélectionnés, vue des devices ouverte). Le LC3 y reste.
+- **Bouton LC3 du device** (`Take LC3`) : le LC3 vient sur ce LC3 Mapper ; sa banque devient
+  celle du LC3.
+- **Changer la banque** (menu Bank) du LC3 Mapper qui a le LC3 : le LC3 passe dans cette banque
+  avec lui.
+- Sélectionner une piste dans Live ne change rien : le LC3 ne bouge qu'avec ces commandes.
+- **Ouverture d'un Set** : le premier LC3 Mapper de la banque 1 (sinon de la première banque
+  non vide) prend le LC3. Si personne ne l'a 2,5, 5 ou 10 s après l'ouverture, ce même LC3
+  Mapper le prend.
+- **Suppression** du LC3 Mapper qui a le LC3 (ou de sa piste) : un autre le prend aussitôt,
+  le dernier qui l'avait dans la banque du LC3, sinon le premier de cette banque, sinon le
+  premier de la première banque non vide. Si c'était le dernier LC3 Mapper du Set, le LC3 est
+  entièrement libéré (contrôles rendus à Live, retour à son mode normal).
 
 ### Sur le LC3
 
@@ -109,22 +115,24 @@ réglage pour tout le Set.
 - **Valeur à l'écran** : un knob qui n'a qu'**une cible** affiche la valeur de cette cible telle
   que Live l'écrit (`1.20 kHz`, `-6.0 dB`, `Mid`), compte tenu de son min / max. Un knob à
   plusieurs cibles, ou sans cible, affiche son % (0-100).
-- **Écran au repos** : `LC3 MAPPER`, le nom de la piste et, en grand, le nom du device dans Live
+- **Écran au repos** : la banque (`BANK 1`), la place du LC3 Mapper dans la banque et sa piste
+  (`2/5 Bass` : 2e sur 5 ; défile si c'est trop long) et, en grand, le nom du device dans Live
   (`LC3 Mapper` par défaut, ou le nom qu'on lui donne en le renommant). Suit les renommages.
 - **8 boutons du bas** : rappellent les presets 1 à 8 (orange = courant, gris = enregistré,
   éteint = vide ; avec Store activé, ils enregistrent). **Shift maintenu** : ils clignotent en
   rouge, et un bouton enregistre les knobs dans son preset.
-- **Track < >** : bleu clair (LC3 Mapper précédent / suivant), quel que soit le LC3 Mapper.
-  Shift + Track < > fait la même chose que Track < >.
-- **Page Up** : Lock. Vert faible, vert vif quand verrouillé ; violet léger tant que Shift est
-  maintenu (Shift + Page Up : montrer le LC3 Mapper dans Live).
-- **Page Down** : mode édition. Orange faible, vif en mode édition.
+- **Flèches** : bleu clair quand elles mènent quelque part, éteintes sinon. Track < > : un
+  autre LC3 Mapper dans la banque ; Page Up / Down : une autre banque non vide.
+- **Shift maintenu** : Track < > s'éteignent (Shift + Track < > ne fait rien), Page Up passe en
+  violet léger (Shift + Page Up : montrer le LC3 Mapper dans Live), Page Down en orange faible
+  (Shift + Page Down : mode édition).
+- **Mode édition** : Page Down orange vif (EDIT MAP), jaune (EDIT KNOB).
 - **Mode** et **Function** ne sont pas utilisés : le LC3 s'en sert lui-même (Mode + Function
   change son mode, ce qui casse le lien). Mode n'a pas de CC : sa LED est gérée par le LC3.
 
-### Mode édition (Page Down) : mapper depuis le LC3
+### Mode édition (Shift + Page Down) : mapper depuis le LC3
 
-1. **Page Down** : l'écran principal passe sur 3 lignes, chacune avec un seul rôle : où on est
+1. **Shift + Page Down** : l'écran principal passe sur 3 lignes, chacune avec un seul rôle : où on est
    (`EDIT 1/2 MAP`) ; ce qu'il faut faire ou le détail de ce qui vient de se passer (16
    caractères, un nom de paramètre plus long défile) ; en gros, le knob édité, ou ce qui est en
    cours. Au repos : `1-4 map 5-8 clr` et le nom du knob.
@@ -142,8 +150,8 @@ réglage pour tout le Set.
 
 Boutons 1 à 4 : couleur du knob à pleine intensité (blanc pour le gris) = mappé, à peine
 allumé = vide. Les encodeurs pilotent toujours leurs cibles. Shift + bouton enregistre
-toujours un preset. **Page Down** à nouveau passe à EDIT KNOB (ci-dessous) ; changer de LC3
-Mapper sort du mode. Ouvrir le mode ferme les Settings du device (on voit la carte du knob).
+toujours un preset. **Page Down** (avec ou sans Shift) passe à EDIT KNOB (ci-dessous) ; Page Up
+ne fait rien en mode édition ; changer de LC3 Mapper sort du mode. Ouvrir le mode ferme les Settings du device (on voit la carte du knob).
 
 ### EDIT KNOB (Page Down une 2e fois) : ranges et couleur depuis le LC3
 
@@ -171,10 +179,9 @@ slot du bouton en dessous :
 Remplacent les knobs et la carte ; le même bouton revient aux knobs. À droite, une **page
 d'aide** récapitule chaque commande du LC3 (texte dans `build.py`, liste `HELP` : à tenir à jour
 avec `launchcontrol.js`).
-- **Sticky** : voir plus haut. Le même pour tous les LC3 Mapper du Set.
 - **Reset all knobs** : le device comme neuf (toutes les cibles libérées, knobs à 0, noms et
   couleurs par défaut, presets vidés). Deux clics : le premier demande confirmation (bouton
-  rouge « Click again: reset », 3 s). Le nombre de knobs et les réglages du LC3 restent.
+  rouge « Click again: reset », 3 s). Le nombre de knobs et la banque restent.
 
 ## Push
 
@@ -187,6 +194,22 @@ chargement.
 
 ## Versions
 
+- **2.0** (2026-12-16) : les **banques** remplacent le suivi de la sélection.
+  - Chaque LC3 Mapper est dans une banque (1 à 4, menu **Bank** du device, 1 par défaut). Dans
+    une banque, l'ordre est celui du Set : master, pistes de gauche à droite, pistes de retour.
+  - **Track < >** : LC3 Mapper précédent / suivant de la banque. **Page Up / Down** : banque
+    suivante / précédente (banques vides sautées), sur le dernier LC3 Mapper utilisé dans cette
+    banque. Toutes les flèches bouclent.
+  - **Shift + Page Up** : montrer le LC3 Mapper dans Live (inchangé). **Shift + Page Down** :
+    mode édition (avant : Page Down seul). En mode édition, Page Down passe à la page suivante
+    et Page Up ne fait rien. Shift + Track < > ne fait rien.
+  - Le LC3 ne suit plus la piste sélectionnée dans Live. **Lock** et **Sticky** sont
+    supprimés (les anciens Sets se chargent, le réglage sauvé est ignoré).
+  - Le bas du device devient un bouton **Take LC3** : un clic amène le LC3 sur ce LC3 Mapper.
+  - Écran au repos : `BANK n`, la place dans la banque et la piste (`2/5 Bass`), le nom du
+    device. Les flèches sont bleu clair quand elles mènent quelque part, éteintes sinon.
+  - À l'ouverture d'un Set : le premier LC3 Mapper de la banque 1 (sinon de la première banque
+    non vide) prend le LC3.
 - **1.9** (2026-12-14) : ouvrir un Set lie le LC3 à coup sûr.
   - L'état partagé entre LC3 Mappers survit au Set (il est à Max, pour toute la session Live).
     Un LC3 Mapper du Set fermé pouvait y rester comme celui qui a le LC3, voire verrouillé :
@@ -261,7 +284,7 @@ chargement.
 
 Le numéro de version est dans `build.py` (`VERSION`) : il apparaît dans la description du
 device (Info View de Live), en bas de la page d'aide et dans le manuel PDF. Chaque version est
-publiée en release GitHub (`lc3-mapper-v<version>`) avec le `.amxd` et le manuel.
+accompagnée du `.amxd` et du manuel régénérés.
 
 ## Développement
 
@@ -302,26 +325,27 @@ pattr mapstate @bindto mapper                            (sauvegarde : getvalueo
 ```
 
 **mapper.js → launchcontrol.js** : `knobcount n`, `knobname k nom`, `knobvalue k 0..100`,
-`knobcolor k r g b` (0-127), `presetstate p 0|1|2`, `settings sticky`,
-`sticky v`, `editstate k slotEnAttente m0 m1 m2 m3 état | détail`, `editslot s lo hi label`,
+`knobcolor k r g b` (0-127), `presetstate p 0|1|2`, `bank n` (menu Bank), `takelc3`
+(bouton LC3), `editstate k slotEnAttente m0 m1 m2 m3 état | détail`, `editslot s lo hi label`,
 `editcolor i nom`, `knobtext k texte` (valeur telle que Live l'écrit ; sans texte : le %).
 
 **launchcontrol.js → mapper.js** : `ctl k v` (encodeur), `sel k` (toucher), `pbtn p`,
 `storepreset p`, `lcedit 0|1|2`, `editmap s`, `editclear s`, `editrange`, `editcolor`, `editresetrange`,
-`editstep`, `lclink 0|1` (ce LC3 Mapper a le LC3 : il envoie alors les `knobtext`),
-`setsticky v`
-(réglage changé par un autre LC3 Mapper).
+`editstep`, `lclink 0|1` (ce LC3 Mapper a le LC3 : il envoie alors les `knobtext`).
 
 **Sauvegarde** (JSON dans le pattr) : `t` = `[k, s, chemin, lo, hi]` par cible, `p` = presets,
-`n` = noms, `c` = preset courant, `col` = couleurs (index de palette),
-`st` = Sticky. Les clés inconnues des anciens Sets sont ignorées. Un état illisible
+`n` = noms, `c` = preset courant, `col` = couleurs (index de palette). La banque est sauvée
+par son menu (paramètre Live caché). Les clés inconnues (`st`, l'ancien Sticky) des anciens Sets sont ignorées. Un état illisible
 est ignoré ; les entrées hors limites sont sautées.
 
 **État partagé entre les LC3 Mapper** : `new Global("mapper_launchcontrol3")`. Clés :
 `mappers` (ids, dans l'ordre du Set), `owner` (le LC3 Mapper qui a le LC3), `daw` (mode DAW
 allumé), `handAt` / `handTo` (passage en cours), `busyUntil` / `busyBy` (MIDI d'un LC3 Mapper
-pas encore parti), `grabbed` (contrôles pris), `regrab`, `sticky`, `tracks` (piste de chaque LC3 Mapper), `lock` (Lock, non sauvé : remis à 0 à l'ouverture du
-Set et quand le LC3 Mapper verrouillé disparaît).
+pas encore parti), `grabbed` (contrôles pris), `regrab`, `banks` (banque de chaque LC3
+Mapper), `bank` (la banque du LC3), `last` (par banque, le dernier LC3 Mapper qui y avait le
+LC3), `bankRev` (compte les changements : le LC3 Mapper qui a le LC3 redessine ses flèches).
+`bank` et `last` sont remis à zéro à l'ouverture d'un Set et quand le LC3 Mapper qui avait le
+LC3 a disparu.
 
 ### Pièges connus (trouvés dans Live, à ne pas défaire)
 

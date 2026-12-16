@@ -510,28 +510,17 @@ assert.strictEqual(uiState["knob_3.activedialcolor"], [0x10 / 255, 0xA4 / 255, 0
 
 // ---- Settings: the gear swaps the knobs and the card for the Settings, narrower
 assert.strictEqual(uiState["settings_card.hidden"], 1, "Settings hidden at first");
-assert.strictEqual(uiState["set_sticky.hidden"], 1);
-assert.deepStrictEqual(lc3.filter(function (o) { return o[0] === "settings"; }).pop(), ["settings", 1],
-    "the saved settings go to launchcontrol.js");
+assert.strictEqual(uiState["reset_all.hidden"], 1);
 m.colorpop();
 m.gear(1);
 assert.strictEqual(widths[widths.length - 1], 108 + 270 + 6 + 330 + 6, "the Settings card and the help card");
 ["knob_0", "sel_0", "bar_0", "hit_0", "editor_card", "edit_title", "color_btn", "slot_min_0", "knob_name", "color_0"]
     .forEach(function (n) { assert.strictEqual(uiState[n + ".hidden"], 1, n + " hidden in the Settings"); });
-["settings_card", "set_title", "set_sticky", "set_sticky_hint",
+["settings_card", "set_title", "reset_all",
  "help_card", "help_title", "help_key_0", "help_text_0", "help_text_8", "help_version"]
     .forEach(function (n) { assert.strictEqual(uiState[n + ".hidden"], 0, n + " shown"); });
-lc3 = []; notified = 0;
-m.stickymode(0);
-assert.deepStrictEqual(lc3.pop(), ["sticky", 0]);
-m.stickymode(1);
-assert.deepStrictEqual(lc3.pop(), ["sticky", 1]);
-assert.strictEqual(notified, 2, "saved with the Set");
-m.setsticky(0);                   // another LC3 Mapper turned Sticky off
-assert.strictEqual(uiState.set_sticky, "0");
-var withSettings = JSON.parse(m.getvalueof());
-assert.strictEqual(withSettings.st, 0, "saved with the Set");
-assert.deepStrictEqual(Object.keys(withSettings).sort(), ["c", "col", "n", "p", "st", "t"], "nothing else saved");
+var saved = JSON.parse(m.getvalueof());
+assert.deepStrictEqual(Object.keys(saved).sort(), ["c", "col", "n", "p", "t"], "nothing else saved");
 m.gear(0);
 assert.strictEqual(widths[widths.length - 1], 108 + 8 * 60 + 6 + 270 + 6, "back to the knobs (16 here)");
 assert.strictEqual(uiState["knob_0.hidden"], 0);
@@ -542,18 +531,26 @@ m.count(3);
 assert.strictEqual(uiState["slot_min_0.hidden"], 0);
 assert.strictEqual(uiState["color_0.hidden"], 1, "the palette closed");
 assert.strictEqual(uiState["settings_card.hidden"], 1);
-vm.runInContext("ready = false; pendingState = null; sticky = false;", sandbox);
-m.setvalueof(JSON.stringify(withSettings));
-lc3 = [];
-m.bang();
-assert.deepStrictEqual(lc3.filter(function (o) { return o[0] === "settings"; }).pop(), ["settings", 0],
-    "settings come back");
 vm.runInContext("ready = false; pendingState = null;", sandbox);
 m.setvalueof(JSON.stringify({ t: [], m: 1, st: 1 }));   // an older Set: unknown keys are ignored
+m.bang();
+
+// ---- the Bank menu and the LC3 button go to launchcontrol.js
+lc3 = [];
+m.bankmenu(2);
+assert.deepStrictEqual(lc3.pop(), ["bank", 3], "menu item 2 is bank 3");
+m.bankmenu(9);
+assert.deepStrictEqual(lc3.pop(), ["bank", 4], "clipped");
+m.bankmenu(0);
 lc3 = [];
 m.bang();
-assert.deepStrictEqual(lc3.filter(function (o) { return o[0] === "settings"; }).pop(), ["settings", 1],
-    "an older Set loads");
+assert.deepStrictEqual(lc3.filter(function (o) { return o[0] === "bank"; }).pop(), ["bank", 1],
+    "the bank is told at load");
+lc3 = [];
+m.takelc3(0);
+assert.deepStrictEqual(lc3, [], "nothing on release");
+m.takelc3(1);
+assert.deepStrictEqual(lc3.pop(), ["takelc3"]);
 
 // ---- a bad saved state is ignored, bad entries are skipped
 var before = m.getvalueof();
