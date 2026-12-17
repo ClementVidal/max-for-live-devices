@@ -6,14 +6,21 @@ and the "* Manual.pdf" in the folder.
 
     python3 .github/scripts/device_releases.py OUT_DIR
 
-writes OUT_DIR/<tag>.md (the release note) for each device and prints one line per device:
-<tag><TAB><title><TAB><notes file><TAB><file>[<TAB><file>...]. The tag is <device>-v<VERSION>.
+For each device, writes in OUT_DIR:
+- <tag>.md: the release note (the tag is <device>-v<VERSION>);
+- <device>-latest.md: the text of the device's "latest" release;
+- <Name>-<VERSION>.zip and <Name>.zip (<Name>: the .amxd's name, spaces as "-"), each holding
+  the .amxd and the manual under their own names (GitHub turns spaces in an attached file's
+  name into dots, and Live names a device after its file: a zip keeps "LC3 Mapper.amxd").
+Prints one line per device, fields separated by tabs:
+device, tag, title, notes, versioned zip, latest tag, latest title, latest notes, latest zip.
 Exits with an error if a device has no VERSION, no release note for it, or no .amxd.
 """
 import glob
 import os
 import re
 import sys
+import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -62,11 +69,30 @@ def main():
             errors.append(device + ": no .amxd")
             continue
         files = amxd + sorted(glob.glob(os.path.join(folder, "* Manual.pdf")))
-        title = "%s %s" % (os.path.splitext(os.path.basename(amxd[0]))[0], version)
+        name = os.path.splitext(os.path.basename(amxd[0]))[0]
+        stem = name.replace(" ", "-")
+        title = "%s %s" % (name, version)
         notes_file = os.path.join(out_dir, tag + ".md")
         with open(notes_file, "w", encoding="utf-8") as f:
             f.write(note)
-        print("\t".join([tag, title, notes_file] + files))
+        zip_versioned = os.path.join(out_dir, "%s-%s.zip" % (stem, version))
+        zip_latest = os.path.join(out_dir, stem + ".zip")
+        for z in (zip_versioned, zip_latest):
+            with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as zf:
+                for path in files:
+                    zf.write(path, os.path.basename(path))
+        latest_tag = device + "-latest"
+        latest_title = "%s (latest: %s)" % (name, version)
+        latest_notes = os.path.join(out_dir, latest_tag + ".md")
+        with open(latest_notes, "w", encoding="utf-8") as f:
+            f.write("Always the latest version of %s: %s. Its file keeps the same download link "
+                    "from version to version:\n\n"
+                    "https://github.com/%s/releases/download/%s/%s.zip\n\n"
+                    "Each version also has its own release (tag `%s`).\n\n---\n\n%s"
+                    % (name, version, os.environ.get("GITHUB_REPOSITORY", "<owner>/<repo>"),
+                       latest_tag, stem, tag, note))
+        print("\t".join([device, tag, title, notes_file, zip_versioned,
+                         latest_tag, latest_title, latest_notes, zip_latest]))
     if errors:
         sys.exit("\n".join(errors))
 

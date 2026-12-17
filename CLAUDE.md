@@ -30,8 +30,11 @@ Target: Ableton Live 12.4, Max 9.1.4, macOS.
 
   Releases are automatic: when a new `VERSION` reaches main, the workflow
   `.github/workflows/device-releases.yml` creates the GitHub release `<device>-v<VERSION>`
-  (e.g. `lc3-mapper-v2.2`), with the version's README entry as its text and the committed
-  `.amxd` and manual PDF attached. Each device has its own tags and pace; never create a
+  (e.g. `lc3-mapper-v2.2`), with the version's README entry as its text and a zip of the
+  committed `.amxd` and manual PDF; it also puts that zip in the release `<device>-latest`
+  under a fixed name, so `.../releases/download/<device>-latest/<Name>.zip` (spaces in the
+  device's name as `-`) always gives the latest version, e.g. for a website. Do not rename a
+  device's `.amxd` lightly: that link would change. Each device has its own tags and pace; never create a
   release by hand, and keep the README entry's format (`- **<VERSION>** (date) ...`), which
   the workflow reads.
 - MaxPyLang comes from GitHub, not PyPI (the PyPI release is older than its docs): see

@@ -12,7 +12,8 @@ Le son traverse le device sans modification : on peut le poser sur n'importe que
 Thème sombre ; la largeur du device suit le nombre de knobs.
 
 **Un seul fichier** : `LC3 Mapper.amxd` contient tout (le code JS y est embarqué). Le glisser
-dans Live suffit. Téléchargement, avec le manuel : [releases de LC3 Mapper](https://github.com/ClementVidal/max-for-live-devices/releases?q=lc3-mapper&expanded=true).
+dans Live suffit. **Télécharger la dernière version** (le device et son manuel, en zip ; ce lien
+ne change pas d'une version à l'autre) : <https://github.com/ClementVidal/max-for-live-devices/releases/download/lc3-mapper-latest/LC3-Mapper.zip>
 
 Cible : Live 12.4, Max 9.1.4, macOS.
 
@@ -291,8 +292,9 @@ chargement.
 Le numéro de version est dans `build.py` (`VERSION`) : il apparaît dans la description du
 device (Info View de Live), en bas de la page d'aide et dans le manuel PDF. Quand une nouvelle
 version arrive sur main, une release GitHub `lc3-mapper-v<version>` est créée automatiquement
-(workflow `.github/workflows/device-releases.yml`), avec l'entrée ci-dessus comme texte, le
-`.amxd` et le manuel. Toutes les versions : [releases de LC3 Mapper](https://github.com/ClementVidal/max-for-live-devices/releases?q=lc3-mapper&expanded=true).
+(workflow `.github/workflows/device-releases.yml`), avec l'entrée ci-dessus comme texte et un
+zip du `.amxd` et du manuel ; la release `lc3-mapper-latest` reçoit le même zip sous un nom
+fixe (`LC3-Mapper.zip`), d'où le lien de téléchargement ci-dessus. Toutes les versions : [releases de LC3 Mapper](https://github.com/ClementVidal/max-for-live-devices/releases?q=lc3-mapper&expanded=true).
 
 ## Développement
 
