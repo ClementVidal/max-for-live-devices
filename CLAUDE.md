@@ -20,8 +20,9 @@ Target: Ableton Live 12.4, Max 9.1.4, macOS.
   tokens, layout, component styles). Read it before building or changing a device's UI, and
   extend it whenever a device adds a component, a state or a rule, so all devices look alike.
 - **Every version of a device** (its `VERSION` in `build.py`):
-  1. add the version's entry at the top of `<device>/CHANGELOG.md` (the release note; the
-     README's `## Versions` only links to it);
+  1. add the version's entry at the top of `<device>/CHANGELOG.md`, in English (the release
+     note, also shown on the device's page of the MAIIRE website; the README's `## Versions`
+     only links to it);
   2. update the reference manual's source, `<device>/manual/manual.md` (in English, no
      mock-ups or pictures of the device), for every change of behaviour, control or UI, and
      add the version to its `## Version history`; then rebuild the PDF with
