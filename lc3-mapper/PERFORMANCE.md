@@ -1,7 +1,7 @@
-# LC3 Mapper : rapport de performance (version 2.1)
+# LC3 Mapper : rapport de performance (version 2.2)
 
-Mesures refaites le 2026-12-17 pour la 2.1 (les banques), voir « Version 2.1 : les
-banques ». Le reste du rapport vient de la passe faite le 2026-12-13 (version 1.4) sur `launchcontrol.js` (le lien avec le Launch Control 3) et
+Mesures refaites le 2026-12-17 pour les banques (2.1) et après leur correction (2.2), voir
+« Versions 2.1 et 2.2 : les banques ». Le reste du rapport vient de la passe faite le 2026-12-13 (version 1.4) sur `launchcontrol.js` (le lien avec le Launch Control 3) et
 `mapper.js` (les knobs et leurs cibles).
 
 ## En bref
@@ -117,37 +117,42 @@ haute priorité, où l'automation fait bouger les knobs). Rien quand la valeur n
 le min / max du paramètre est lu une seule fois. Les Mappers sans le LC3 ne font rien, même
 avec de l'automation.
 
-## Version 2.1 : les banques
+## Versions 2.1 et 2.2 : les banques
 
 Depuis la 2.0, le LC3 ne suit plus la piste sélectionnée : **sélectionner une piste ne coûte
 plus aucun appel Live** (seulement le poll habituel). Les flèches font passer le LC3 d'un
 Mapper à l'autre dans une banque (Track < >) ou d'une banque à l'autre (Page Up / Down).
 
-Mesures avec 16 Mappers (la moitié en banque 2) :
+Objets LiveAPI créés (api) avec 16 Mappers (la moitié en banque 2), en 2.1 puis en 2.2 ; les
+autres colonnes ne changent pas entre les deux :
 
-| Événement | api | get | call | midi | grab |
-|---|---|---|---|---|---|
-| Ouverture du Set | 933 | 131 | 356 | 209 | 49 |
-| Au repos, 10 s | 30 | 160 | 0 | 0 | 0 |
-| 8 Mappers passés en banque 2 | 48 | 16 | 9 | 9 | 0 |
-| Sélectionner une piste | **0** | 16 | 0 | 0 | 0 |
-| Tourner un encodeur (100 valeurs) | 0 | 0 | 1 | 1 | 0 |
-| Track > (Mapper suivant de la banque) | 213 | 35 | 255 | 206 | 0 |
-| Page Up (banque 2) | 340 | 19 | 255 | 206 | 0 |
-| Bouton Take LC3 (sur un autre Mapper) | 150 | 35 | 246 | 197 | 0 |
-| Ajouter un Mapper | 61 | 40 | 9 | 9 | 0 |
-| Déplacer un Mapper sur une autre piste | 61 | 25 | 9 | 9 | 0 |
-| Supprimer le Mapper qui a le LC3 | 213 | 35 | 304 | 206 | 49 |
+| Événement | api 2.1 | api 2.2 | get | call | midi | grab |
+|---|---|---|---|---|---|---|
+| Ouverture du Set | 933 | **197** | 131 | 356 | 209 | 49 |
+| Au repos, 10 s | 30 | 30 | 160 | 0 | 0 | 0 |
+| 8 Mappers passés en banque 2 | 48 | 16 | 16 | 9 | 9 | 0 |
+| Sélectionner une piste | 0 | **0** | 16 | 0 | 0 | 0 |
+| Tourner un encodeur (100 valeurs) | 0 | 0 | 0 | 1 | 1 | 0 |
+| Track > (Mapper suivant de la banque) | 213 | **53** | 35 | 255 | 206 | 0 |
+| Page Up (banque 2) | 340 | **68** | 19 | 255 | 206 | 0 |
+| Bouton Take LC3 (sur un autre Mapper) | 150 | 54 | 35 | 246 | 197 | 0 |
+| Ajouter un Mapper | 61 | 27 | 40 | 9 | 9 | 0 |
+| Déplacer un Mapper sur une autre piste | 61 | 27 | 25 | 9 | 9 | 0 |
+| Supprimer le Mapper qui a le LC3 | 213 | 69 | 35 | 304 | 206 | 49 |
 
-**Régression à corriger** : par rapport à la 1.4, l'ouverture du Set (199 → 933 objets
+**Régression de la 2.0, corrigée en 2.2** : par rapport à la 1.4, l'ouverture du Set (199 → 933 objets
 LiveAPI), Track > (69 → 213) et Page Up (340) en créent beaucoup plus. La cause :
 `orderedMappers()` (l'ordre des Mappers d'une banque) crée un objet LiveAPI par Mapper du Set
 à chaque appel, et il est appelé plusieurs fois par événement : à l'ouverture, chacun des 16
 Mappers cherche qui doit prendre le LC3 ; après un passage, le Mapper qui a le LC3 redessine
 l'écran et les 4 flèches, et Page Up parcourt jusqu'à 3 banques. Ce sont des objets créés sur
 le thread principal, pas dans le thread audio, et aucun ne s'accumule (les observers restent à
-81). Le remède : calculer cet ordre une fois par événement (le garder tant que la liste des
-Mappers et les banques n'ont pas changé).
+81). La 2.2 garde cet ordre dans le Global, partagé par tous les Mappers : il est recalculé quand
+la liste des Mappers ou les banques changent, et au plus tard après 1 s (`ORDER_MS` : une
+piste déplacée dans Live change l'ordre sans prévenir). Un événement coûte donc au plus une
+lecture de l'ordre (16 objets LiveAPI avec 16 Mappers). Dans `perf.js`, les événements
+s'enchaînent en moins d'une seconde de temps réel : chacun profite de l'ordre gardé par le
+précédent, et dans Live un événement isolé peut coûter ces 16 objets en plus.
 
 ## Ce qui n'est pas vérifiable ici
 

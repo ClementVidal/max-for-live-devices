@@ -499,6 +499,15 @@ pressCC(103, 127); runTasks();
 assert.deepStrictEqual(sent, [["mapper_lc3_handover", "takeover", 62]], "Track <: the previous one");
 m.takeover(30); runTasks();
 pressCC(103, 0);
+// the order is worked out once and shared, while the list and the banks stay the same
+var apiCount = 0, RealLiveAPI = sandbox.LiveAPI;
+sandbox.LiveAPI = function (a, b) { apiCount++; return new RealLiveAPI(a, b); };
+vm.runInContext("bankMembers(1); bankMembers(2); otherBank(1); showNav(); showIdle()", sandbox);
+assert.strictEqual(apiCount, 0, "kept: no LiveAPI made again");
+shared.orderAt = 0;                 // a second later: read again (a track moved in Live)
+vm.runInContext("bankMembers(1); bankMembers(2)", sandbox);
+assert.strictEqual(apiCount, 6, "read again once: one LiveAPI per LC3 Mapper");
+sandbox.LiveAPI = RealLiveAPI;
 // round: from the first of the bank, Track < goes to the last
 shared.banks[63] = 2; shared.banks[62] = 2; shared.bankRev++;     // bank 1: 30, 60, 61
 sent = [];
@@ -919,6 +928,7 @@ assert.ok(!linkedNow(), "60 is the first of bank 1: left to it");
 runTasks(3000);
 assert.ok(!linkedNow(), "2.5 s later, still 60's");
 var live60 = live[60]; delete live[60];
+shared.orderAt = 0;                 // (seconds pass: the order of the LC3 Mappers is read again)
 posts = [];
 runTasks(6000); runTasks();
 assert.ok(linkedNow(), "60 never took it: this one does");

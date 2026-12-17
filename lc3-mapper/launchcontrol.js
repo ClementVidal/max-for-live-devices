@@ -1519,8 +1519,23 @@ function compareKeys(a, b) {
     return a.length - b.length;
 }
 
-// The LC3 Mappers that still exist, in the Set's order (deleted ones are dropped)
+// The LC3 Mappers that still exist, in the Set's order (deleted ones are dropped). Working it
+// out reads every LC3 Mapper's path in Live (a LiveAPI each), and one event asks for it several
+// times (the screen, the 4 arrows, up to 3 banks; at Set open, every LC3 Mapper): kept in the
+// Global, shared by all, while the list and the banks are the same, for ORDER_MS at most (a
+// track moved in Live changes the order without telling anyone).
+var ORDER_MS = 1000;
+
 function orderedMappers() {
+    var g = sharedState(), key = String(g.mappers || "") + "|" + (g.bankRev || 0);
+    if (g.orderKey === key && Date.now() - (g.orderAt || 0) < ORDER_MS) return mapperIds();
+    var out = computeOrder();
+    g.orderKey = String(g.mappers || "") + "|" + (g.bankRev || 0);
+    g.orderAt = Date.now();
+    return out;
+}
+
+function computeOrder() {
     var ids = mapperIds(), list = [];
     for (var i = 0; i < ids.length; i++) {
         var api = new LiveAPI("id " + ids[i]);

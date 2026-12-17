@@ -1,4 +1,4 @@
-# LC3 Mapper 2.1
+# LC3 Mapper 2.2
 
 Par **MAIIRE**.
 
@@ -194,6 +194,10 @@ chargement.
 
 ## Versions
 
+- **2.2** (2026-12-17) : performance. L'ordre des LC3 Mappers d'une banque est calculé une
+  fois et partagé entre tous (recalculé quand la liste ou les banques changent, et au plus tard
+  après 1 s), au lieu d'être relu dans Live plusieurs fois par appui. Avec 16 LC3 Mappers :
+  ouverture du Set 933 → 197 objets LiveAPI, Track > 213 → 53, Page Up 340 → 68.
 - **2.1** (2026-12-17) : le menu **Bank** est plus large et affiche la banque choisie en
   entier (`Bank 1` au lieu de `Ban...`) ; le bouton Store est un peu plus étroit.
 - **2.0** (2026-12-16) : les **banques** remplacent le suivi de la sélection.
@@ -403,5 +407,5 @@ Liste à passer sur le Launch Control 3 (cocher au fur et à mesure) :
 - [ ] **Ouverture d'un Set** : le LC3 se lie seul au premier LC3 Mapper de la banque 1 (y compris
   après avoir fermé un autre Set qui en contenait).
 - [ ] **Shift + Page Up** sélectionne la piste et le device, et ouvre la vue des devices.
-- [ ] **Fluidité** avec beaucoup de LC3 Mappers (voir `PERFORMANCE.md`, régression de la 2.0).
+- [ ] **Fluidité** avec beaucoup de LC3 Mappers (voir `PERFORMANCE.md`).
 - [ ] Comment le Push 3 passe d'une bank à l'autre (seule la première a été vue).
