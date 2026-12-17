@@ -134,7 +134,7 @@ def layout_for(n):
     return rects
 
 
-VERSION = "2.0"
+VERSION = "2.1"
 DESCRIPTION = (f"LC3 Mapper {VERSION}, by MAIIRE. Maps up to 16 knobs to any parameters anywhere in the Live Set "
                "(up to 4 targets per knob, each with its own range), with 8 presets. Binds itself "
                "automatically to a Novation Launch Control 3: its encoders, screen and LEDs follow"
@@ -330,7 +330,7 @@ for p in range(PRESETS):
     b.parameter(f"Preset {p + 1}")
     to_mapper(b, f"pbtn {p}", 20 + p * 110, 120)
 
-store = ui("live.text", [10, 126, 40, 17], varname="preset_store", style="store",
+store = ui("live.text", [10, 126, 32, 17], varname="preset_store", style="store",
            raw=dict(mode=1, text="Store", texton="Store",
                     annotation="Store: turn on, then press a preset to save the current knob values there."))
 store.parameter("Store")
@@ -339,7 +339,8 @@ to_mapper(store, "store", 900, 120)
 
 # Launch Control 3: this device's bank, and the button that brings the LC3 here (its text says
 # where the LC3 is: launchcontrol.js sets it)
-bank = ui("live.menu", [52, 126, 42, 17], varname="lc3_bank", style="menu",
+# 50 wide: at 42 the arrow left 26 px for the text and "Bank 1" showed as "Ban..."
+bank = ui("live.menu", [44, 126, 50, 17], varname="lc3_bank", style="menu",
           raw=dict(annotation="Bank: the Launch Control 3 bank this LC3 Mapper is in (1 to 4). On "
                               "the LC3, Page Up / Down go from bank to bank, Track < > from one LC3 "
                               "Mapper to the next in the bank (master, tracks left to right, then "

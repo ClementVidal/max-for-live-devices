@@ -1,4 +1,4 @@
-# LC3 Mapper 2.0
+# LC3 Mapper 2.1
 
 Par **MAIIRE**.
 
@@ -194,6 +194,8 @@ chargement.
 
 ## Versions
 
+- **2.1** (2026-12-17) : le menu **Bank** est plus large et affiche la banque choisie en
+  entier (`Bank 1` au lieu de `Ban...`) ; le bouton Store est un peu plus étroit.
 - **2.0** (2026-12-16) : les **banques** remplacent le suivi de la sélection.
   - Chaque LC3 Mapper est dans une banque (1 à 4, menu **Bank** du device, 1 par défaut). Dans
     une banque, l'ordre est celui du Set : master, pistes de gauche à droite, pistes de retour.

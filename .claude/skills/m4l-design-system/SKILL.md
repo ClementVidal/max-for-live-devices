@@ -480,3 +480,6 @@ This is the single source of truth for how devices look. When you build or chang
   orange) and turns off those it leaves without one (Track < >). Main display at rest: top =
   the group (`BANK 1`), middle = the place in it and the track (`2/5 Bass`), big = the device's
   name.
+- 2026-12-17, **LC3 Mapper 2.1**: a `live.menu` needs about 18 px beside its text (the triangle
+  and margins): at 42 wide, `Bank 1` showed as `Ban...`. Sidebar row: Store (10, 126, 32 × 17),
+  Bank menu (44, 126, 50 × 17). Size a menu for its longest item plus 18 px.

@@ -282,6 +282,7 @@ device's Live presets. Which LC3 Mapper each bank was last on is not saved.
 
 ## Version history
 
+- **2.1** (2026-12-17): the Bank menu is wider, so it shows the whole bank name (`Bank 1`).
 - **2.0** (2026-12-16): banks replace following the selected track.
   - Each LC3 Mapper is in one of 4 banks (the new Bank menu, bank 1 by default). Track < > go
     through the LC3 Mappers of a bank (master, tracks, return tracks); Page Up / Down go from
