@@ -37,5 +37,8 @@ Target: Ableton Live 12.4, Max 9.1.4, macOS.
   device's `.amxd` lightly: that link would change. Each device has its own tags and pace; never create a
   release by hand, and keep the README entry's format (`- **<VERSION>** (date) ...`), which
   the workflow reads.
+- **English everywhere** in what the repo holds and publishes: the device UI (labels, Info View
+  annotations, help page, LC3 screens), READMEs and their `## Versions` (the release notes),
+  manuals, design system, code comments, commit messages.
 - MaxPyLang comes from GitHub, not PyPI (the PyPI release is older than its docs): see
   `requirements.txt`.

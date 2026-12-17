@@ -9,7 +9,8 @@
 #   version. Its download link never changes, for a website:
 #   https://github.com/<owner>/<repo>/releases/download/<device>-latest/<Name>.zip
 #
-# Devices whose version has its release already are left alone: each device has its own pace.
+# Devices whose version has its release already only get its text again (the README entry may
+# have been edited since): each device has its own pace.
 # No release is marked "Latest": that label is one per repository, and would jump from device
 # to device.
 name: Device releases
@@ -55,6 +56,7 @@ jobs:
               else
                 echo "$tag: already released"
               fi
+              gh release edit "$tag" --notes-file "$notes"     # a README entry edited since
             fi
             # the device's latest release: same tag and zip name for every version
             current="$(gh release view "$ltag" --json name -q .name 2> /dev/null || true)"
@@ -68,5 +70,6 @@ jobs:
               gh release edit "$ltag" --title "$ltitle" --notes-file "$lnotes" --latest=false
             else
               echo "$ltag: up to date"
+              gh release edit "$ltag" --notes-file "$lnotes"
             fi
           done < "$RUNNER_TEMP/devices.tsv"
