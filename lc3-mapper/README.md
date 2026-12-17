@@ -380,5 +380,28 @@ autres contrôleurs Novation en mode DAW, déclaré sur les canaux 1 et 16 :
 
 ### Pas encore vérifié dans Live
 
-- Le rendu exact des couleurs LED choisies (Page, Track, slots du mode édition).
-- Comment le Push 3 passe d'une bank à l'autre (seule la première a été vue).
+Liste à passer sur le Launch Control 3 (cocher au fur et à mesure) :
+
+- [ ] **Largeurs d'écran** (`MAIN_WIDTH` 16, `ENC_WIDTH` 12 dans `launchcontrol.js`) :
+  `1-4 map 5-8 clr` tient sur la ligne du milieu de l'écran principal ; un nom de knob de
+  12 caractères tient sur l'écran d'un encodeur.
+- [ ] **Défilement** : un nom de paramètre long (`Frequency (Instrument Rack)`) défile sur la
+  ligne du milieu en mode édition ; le nom long de l'encodeur qu'on tourne défile une fois, son
+  écran restant affiché.
+- [ ] **Couleurs LED** : flèches bleu clair, Page Up violet léger avec Shift, Page Down orange
+  faible avec Shift, orange vif (EDIT MAP), jaune (EDIT KNOB) ; slots du mode édition (couleur
+  du knob = mappé, lueur = vide) ; boutons d'effacement rouges.
+- [ ] **Flèches éteintes** quand elles ne mènent nulle part : seul dans sa banque (Track < >),
+  une seule banque non vide (Page Up / Down) ; Track < > éteintes tant que Shift est maintenu.
+- [ ] **Banques** : ordre master → pistes → retours ; Track < > et Page Up / Down bouclent ;
+  Page Up / Down reviennent au dernier LC3 Mapper utilisé dans la banque.
+- [ ] **Écran au repos** : `BANK 1`, `2/5 <piste>` (défile si trop long), nom du device.
+- [ ] **Menu Bank** : `Bank 1` lisible en entier (2.1) ; changer la banque du LC3 Mapper qui a
+  le LC3 l'emmène dans cette banque.
+- [ ] **Bouton Take LC3** : amène le LC3 depuis un autre LC3 Mapper sans que le LC3 se
+  redessine ; affiche `LC3 linked` en orange.
+- [ ] **Ouverture d'un Set** : le LC3 se lie seul au premier LC3 Mapper de la banque 1 (y compris
+  après avoir fermé un autre Set qui en contenait).
+- [ ] **Shift + Page Up** sélectionne la piste et le device, et ouvre la vue des devices.
+- [ ] **Fluidité** avec beaucoup de LC3 Mappers (voir `PERFORMANCE.md`, régression de la 2.0).
+- [ ] Comment le Push 3 passe d'une bank à l'autre (seule la première a été vue).

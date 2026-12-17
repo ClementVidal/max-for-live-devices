@@ -26,9 +26,9 @@ Target: Ableton Live 12.4, Max 9.1.4, macOS.
      add the version to its `## Version history`; then rebuild the PDF with
      `.venv/bin/python <device>/manual/build_manual.py` (it takes the version from `build.py`)
      and commit `<device>/<Device> Manual.pdf`. Reread it for a user who has never seen the
-     device: define each term before using it, one name per thing;
-  3. once on main, publish a GitHub release tagged `<device>-v<VERSION>` (e.g.
-     `lc3-mapper-v1.5`) with the release note as its text and the `.amxd` and the manual PDF
-     attached.
+     device: define each term before using it, one name per thing.
+
+  No GitHub release: the rebuilt `.amxd` and manual PDF committed with the sources are the
+  release.
 - MaxPyLang comes from GitHub, not PyPI (the PyPI release is older than its docs): see
   `requirements.txt`.

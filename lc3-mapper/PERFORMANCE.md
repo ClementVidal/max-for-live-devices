@@ -1,6 +1,7 @@
-# LC3 Mapper : rapport de performance (version 1.4)
+# LC3 Mapper : rapport de performance (version 2.1)
 
-Passe faite le 2026-12-13 sur `launchcontrol.js` (le lien avec le Launch Control 3) et
+Mesures refaites le 2026-12-17 pour la 2.1 (les banques), voir « Version 2.1 : les
+banques ». Le reste du rapport vient de la passe faite le 2026-12-13 (version 1.4) sur `launchcontrol.js` (le lien avec le Launch Control 3) et
 `mapper.js` (les knobs et leurs cibles).
 
 ## En bref
@@ -60,16 +61,16 @@ microseconde chacun), 16 `get` par seconde, et au plus 128 objets LiveAPI par se
 
 | Qui | Nombre | Rôle |
 |---|---|---|
-| Chaque Mapper | 3 | piste sélectionnée, nom de sa piste, nom du device |
+| Chaque Mapper | 2 | nom de sa piste, nom du device (la piste sélectionnée n'est plus observée depuis la 2.0) |
 | Chaque Mapper (`mapper.js`) | 2 | pistes et pistes de retour ajoutées, supprimées ou déplacées |
 | **Seulement** le Mapper qui a le LC3 | 49 | 16 encodeurs, 16 touchers, 8 boutons, Shift, Track / Page |
 
 Avant la passe, chaque Mapper qui avait eu le LC3 une fois **gardait ses 49 observers**. Dans
 un Set de 16 Mappers parcourus, ça faisait jusqu'à 830 observers, et chaque valeur d'encodeur
 appelait les 16 Mappers. Maintenant ils sont libérés dès qu'un Mapper lâche le LC3 :
-97 observers pour 16 Mappers, et une valeur d'encodeur n'appelle qu'un seul Mapper.
+81 observers pour 16 Mappers (97 en 1.4), et une valeur d'encodeur n'appelle qu'un seul Mapper.
 
-## Événement par événement (16 Mappers)
+## Événement par événement (16 Mappers, version 1.4)
 
 | Événement | api avant → après | Autres changements |
 |---|---|---|
@@ -85,7 +86,8 @@ appelait les 16 Mappers. Maintenant ils sont libérés dès qu'un Mapper lâche 
 ## Ajout, suppression, déplacement
 
 **Ajouter un Mapper :**
-- il trouve sa piste (2 à 3 lectures), s'inscrit dans le Global et crée ses 3 observers ;
+- il trouve sa piste (2 à 3 lectures), s'inscrit dans le Global avec sa banque et crée ses 2
+  observers ;
 - `mapper.js` envoie l'état aux 64 `live.remote~` et crée ses banks Push et ses 2 observers ;
 - les autres Mappers ne font rien.
 
@@ -93,16 +95,15 @@ appelait les 16 Mappers. Maintenant ils sont libérés dès qu'un Mapper lâche 
 - il se retire du Global, arrête ses observers et ses 13 timers, même si Max libère l'instance
   de toute façon ;
 - **s'il avait le LC3**, il le lâche comme dans un Track > : LEDs et mode DAW restent, et un
-  autre Mapper le reprend en moins d'une seconde (piste sélectionnée, sinon le
-  premier du Set). Si personne ne le reprend dans les 5 s, le LC3 repasse en mode normal ;
+  autre Mapper le reprend en moins d'une seconde (le dernier qui l'avait dans la banque du LC3,
+  sinon le premier de cette banque, sinon le premier de la première banque non vide). Si personne ne le reprend dans les 5 s, le LC3 repasse en mode normal ;
 - si c'était le **dernier** Mapper du Set, le LC3 est rendu à Live (contrôles relâchés, mode
   normal).
 
 **Déplacer un Mapper :**
 - sur la même piste : rien à faire ;
-- vers une autre piste : il s'en aperçoit à la sélection suivante (Live sélectionne
-  généralement la piste où on le dépose), ou au pire en une seconde (1 lecture par seconde).
-  Il suit alors le nom de sa nouvelle piste et publie sa nouvelle piste aux autres Mappers ;
+- vers une autre piste : il s'en aperçoit en une seconde au plus (1 lecture par seconde). Il
+  suit alors le nom de sa nouvelle piste et prend sa nouvelle place dans sa banque ;
 - les chemins des paramètres mappés, enregistrés avec le Set pour retrouver les cibles à la
   réouverture, sont revérifiés tout de suite quand des pistes bougent, et sinon en 8 s au plus.
 
@@ -116,12 +117,44 @@ haute priorité, où l'automation fait bouger les knobs). Rien quand la valeur n
 le min / max du paramètre est lu une seule fois. Les Mappers sans le LC3 ne font rien, même
 avec de l'automation.
 
+## Version 2.1 : les banques
+
+Depuis la 2.0, le LC3 ne suit plus la piste sélectionnée : **sélectionner une piste ne coûte
+plus aucun appel Live** (seulement le poll habituel). Les flèches font passer le LC3 d'un
+Mapper à l'autre dans une banque (Track < >) ou d'une banque à l'autre (Page Up / Down).
+
+Mesures avec 16 Mappers (la moitié en banque 2) :
+
+| Événement | api | get | call | midi | grab |
+|---|---|---|---|---|---|
+| Ouverture du Set | 933 | 131 | 356 | 209 | 49 |
+| Au repos, 10 s | 30 | 160 | 0 | 0 | 0 |
+| 8 Mappers passés en banque 2 | 48 | 16 | 9 | 9 | 0 |
+| Sélectionner une piste | **0** | 16 | 0 | 0 | 0 |
+| Tourner un encodeur (100 valeurs) | 0 | 0 | 1 | 1 | 0 |
+| Track > (Mapper suivant de la banque) | 213 | 35 | 255 | 206 | 0 |
+| Page Up (banque 2) | 340 | 19 | 255 | 206 | 0 |
+| Bouton Take LC3 (sur un autre Mapper) | 150 | 35 | 246 | 197 | 0 |
+| Ajouter un Mapper | 61 | 40 | 9 | 9 | 0 |
+| Déplacer un Mapper sur une autre piste | 61 | 25 | 9 | 9 | 0 |
+| Supprimer le Mapper qui a le LC3 | 213 | 35 | 304 | 206 | 49 |
+
+**Régression à corriger** : par rapport à la 1.4, l'ouverture du Set (199 → 933 objets
+LiveAPI), Track > (69 → 213) et Page Up (340) en créent beaucoup plus. La cause :
+`orderedMappers()` (l'ordre des Mappers d'une banque) crée un objet LiveAPI par Mapper du Set
+à chaque appel, et il est appelé plusieurs fois par événement : à l'ouverture, chacun des 16
+Mappers cherche qui doit prendre le LC3 ; après un passage, le Mapper qui a le LC3 redessine
+l'écran et les 4 flèches, et Page Up parcourt jusqu'à 3 banques. Ce sont des objets créés sur
+le thread principal, pas dans le thread audio, et aucun ne s'accumule (les observers restent à
+81). Le remède : calculer cet ordre une fois par événement (le garder tant que la liste des
+Mappers et les banques n'ont pas changé).
+
 ## Ce qui n'est pas vérifiable ici
 
 - **Les temps réels** dans Live : la mesure compte les appels, elle ne les chronomètre pas.
   Pour vérifier :
   1. ouvrir un Set avec beaucoup de Mappers ;
-  2. tourner un encodeur et changer de piste rapidement ;
+  2. tourner un encodeur, enchaîner Track < > et Page Up / Down rapidement ;
   3. regarder si l'interface de Live reste fluide (le CPU meter de Live mesure l'audio, pas
      l'interface).
 - **Le déplacement d'un device dans Live** : la doc Cycling '74 ne dit pas si Live garde

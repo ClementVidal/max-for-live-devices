@@ -207,14 +207,22 @@ function run(nMappers) {
         for (var i = 0; i < nMappers; i++) addMapper(i);
     }, 2000));
     rows.push(measure("idle, 10 s", function () {}, 10000));
-    if (nMappers > 1) rows.push(measure("select another Mapper's track", function () { select(tracks[1]); }, 1000));
-    rows.push(measure("select a track without Mapper", function () { select(tracks[nMappers]); }, 1000));
-    rows.push(measure("select a Mapper's track back", function () { select(tracks[0]); }, 1000));
+    // the second half of the LC3 Mappers in bank 2 (the first half stays in bank 1)
+    if (nMappers > 1) rows.push(measure("half the Mappers moved to bank 2", function () {
+        for (var i = Math.ceil(nMappers / 2); i < nMappers; i++) instances[i].sb.bank(2);
+    }, 1000));
+    rows.push(measure("select a track (moves nothing)", function () { select(tracks[nMappers]); select(tracks[0]); }, 1000));
     rows.push(measure("encoder turned (100 values)", function () {
         for (var v = 0; v < 100; v++) moveControl("Mapper_Encoder_1", v);
     }, 500));
     rows.push(measure("Track > (hand-over)", function () {
         moveControl("Mapper_Button_CC102", 127); moveControl("Mapper_Button_CC102", 0);
+    }, 1500));
+    if (nMappers > 1) rows.push(measure("Page Up (to bank 2)", function () {
+        moveControl("Mapper_Button_CC106", 127); moveControl("Mapper_Button_CC106", 0);
+    }, 1500));
+    if (nMappers > 1) rows.push(measure("Take LC3 button (another Mapper)", function () {
+        instances[0].sb.takelc3();
     }, 1500));
     rows.push(measure("add a Mapper", function () {
         addMapper(nMappers + 1);
@@ -226,7 +234,7 @@ function run(nMappers) {
         live[inst.dev].parent = tracks[nMappers];
         live[tracks[nMappers]].devices.push(inst.dev);
         repath();
-        select(tracks[nMappers]);       // dropped there: Live selects that track
+        select(tracks[nMappers]);       // dropped there: Live selects that track (changes nothing)
     }, 1500));
     rows.push(measure("delete the Mapper that has the LC3", function () {
         var o = owner();
