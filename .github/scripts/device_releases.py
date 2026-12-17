@@ -1,7 +1,7 @@
 """List the release each device folder is at, for the release workflow.
 
 A device is a folder at the repo root with a build.py. Its version is VERSION in build.py, its
-release note the entry of that version in its README's "## Versions", and its files the .amxd
+release note the entry of that version in its CHANGELOG.md, and its files the .amxd
 and the "* Manual.pdf" in the folder.
 
     python3 .github/scripts/device_releases.py OUT_DIR
@@ -30,13 +30,11 @@ def version_of(build_py):
     return m.group(1) if m else None
 
 
-def release_note(readme, version):
-    """The entry "- **<version>** ..." of "## Versions", with its indented lines, unindented."""
-    text = open(readme, encoding="utf-8").read()
-    m = re.search(r"^## Versions\s*$(.*?)(?=^## |\Z)", text, re.M | re.S)
-    if not m:
+def release_note(changelog, version):
+    """The entry "- **<version>** ..." of the changelog, with its indented lines, unindented."""
+    if not os.path.exists(changelog):
         return None
-    lines, out = m.group(1).splitlines(), None
+    lines, out = open(changelog, encoding="utf-8").read().splitlines(), None
     for line in lines:
         if out is None:
             if line.startswith("- **" + version + "**"):
@@ -60,10 +58,10 @@ def main():
             errors.append(device + ": no VERSION in build.py")
             continue
         tag = "%s-v%s" % (device, version)
-        note = release_note(os.path.join(folder, "README.md"), version)
+        note = release_note(os.path.join(folder, "CHANGELOG.md"), version)
         amxd = sorted(glob.glob(os.path.join(folder, "*.amxd")))
         if not note:
-            errors.append("%s: no entry for %s in README.md's ## Versions" % (device, version))
+            errors.append("%s: no entry for %s in CHANGELOG.md" % (device, version))
             continue
         if not amxd:
             errors.append(device + ": no .amxd")

@@ -2,7 +2,7 @@
 # folder at the root with a build.py), see .github/scripts/device_releases.py:
 #
 # - one release per version, tag <device>-v<VERSION> (VERSION in its build.py): the version's
-#   entry of the device's README "## Versions" as its text, and a zip <Name>-<VERSION>.zip of
+#   entry of the device's CHANGELOG.md as its text, and a zip <Name>-<VERSION>.zip of
 #   the device's .amxd and manual PDF (a zip keeps their names: GitHub turns spaces in an
 #   attached file's name into dots, and Live names a device after its file);
 # - one release per device, tag <device>-latest, whose zip <Name>.zip is replaced at each new
