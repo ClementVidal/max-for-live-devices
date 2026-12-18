@@ -2,16 +2,15 @@
 
 ## Summary
 
-Map up to 16 knobs to any parameters of a Live Set, and play them from a Novation Launch Control 3.
+The Max for Live device made for the Novation Launch Control 3 hardware: binds the controller to up to 16 knobs, each driving any parameters of a Live Set.
 
 ## Description
 
-LC3 Mapper is a Max for Live audio effect that gathers the parameters you play the most onto
-up to 16 knobs. Each knob drives up to 4 Live parameters anywhere in the Set (device
-parameters, rack macros, volume, pan, sends), each with its own range, and 8 presets recall
-the knobs' values. It binds itself to a Novation Launch Control 3, whose encoders, screens and
-LEDs follow the knobs, so most of the mapping can be done without the mouse. Audio passes
-through unchanged, so it can sit on any track, and it comes as a single file to drag into Live.
+LC3 Mapper is made to work with the **Novation Launch Control 3** hardware controller: it is
+the Max for Live device that binds the Launch Control 3 to your Live Set. It gathers the
+parameters you play the most onto up to 16 knobs, each driving up to 4 Live parameters anywhere
+in the Set, with its own range, and 8 presets. The Launch Control 3's encoders, screens and
+LEDs follow the knobs, and most of the mapping is done from the hardware, without the mouse.
 
 ## Details
 
@@ -51,9 +50,9 @@ and bank are saved with the Set and in the device's presets.
 
 ## Requirements
 
+- Novation Launch Control 3 hardware controller (not the XL), on Live's `MaxForLive` control surface
 - Ableton Live 12.4 Suite (or Standard with Max for Live), Max 9.1.4
 - macOS
-- Optional: Novation Launch Control 3 (not the XL), on Live's `MaxForLive` control surface
 - Optional: Ableton Push
 
 ## Links

@@ -134,12 +134,13 @@ def layout_for(n):
     return rects
 
 
-VERSION = "2.2"
-DESCRIPTION = (f"LC3 Mapper {VERSION}, by MAIIRE. Maps up to 16 knobs to any parameters anywhere in the Live Set "
-               "(up to 4 targets per knob, each with its own range), with 8 presets. Binds itself "
-               "automatically to a Novation Launch Control 3: its encoders, screen and LEDs follow"
-               " the LC3 Mapper of the selected track, and mapping, locking and moving between LC3 Mappers"
-               " can be done from the controller.")
+VERSION = "2.3"
+DESCRIPTION = (f"LC3 Mapper {VERSION}, by MAIIRE. Made for the Novation Launch Control 3 hardware "
+               "controller: binds the Launch Control 3 to up to 16 knobs, each mapped to up to 4 "
+               "parameters anywhere in the Live Set (each with its own range), with 8 presets. The "
+               "controller's encoders, screens and LEDs follow the knobs, and parameters can be "
+               "mapped and set up from the hardware. Needs the MaxForLive control surface on the "
+               "Launch Control 3's DAW port.")
 
 RECTS = layout_for(DEFAULT_COUNT)
 DEVICE_WIDTH = card_x(DEFAULT_COUNT) + CARD_W + MARGIN

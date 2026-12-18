@@ -1,12 +1,14 @@
 # LC3 Mapper {{VERSION}}
 
-LC3 Mapper is a Max for Live audio effect by **MAIIRE**. It gives you up to **16 knobs**, and
-each knob controls **up to 4 parameters of your Live Set** at once. You play the knobs with the
-mouse, with automation, with Push, or with a **Novation Launch Control 3**, which can also
-map parameters and set the knobs up without touching the computer.
+LC3 Mapper is a Max for Live audio effect by **MAIIRE**, made to work with the **Novation
+Launch Control 3** hardware controller: it binds the Launch Control 3 to your Live Set. It gives
+you up to **16 knobs**, and each knob controls **up to 4 parameters of your Live Set** at once.
+The Launch Control 3 plays the knobs, shows their names and values on its screens, lights its
+LEDs in their colours, and maps parameters and sets the knobs up without touching the computer.
+The knobs can also be played with the mouse, with automation or with Push.
 
-Requirements: Ableton Live 12.4 and Max 9.1.4 (macOS). The controller is the Launch Control 3,
-not the Launch Control XL. Audio passes through the device unchanged, so it can sit on any
+Requirements: Ableton Live 12.4 and Max 9.1.4 (macOS), and the Novation Launch Control 3
+hardware controller (not the Launch Control XL). Audio passes through the device unchanged, so it can sit on any
 track.
 
 ## Concepts
@@ -282,6 +284,8 @@ device's Live presets. Which LC3 Mapper each bank was last on is not saved.
 
 ## Version history
 
+- **2.3** (2026-12-18): the device's description (Live's Info View) says it is made for the
+  Launch Control 3 hardware controller.
 - **2.2** (2026-12-17): less work for Live when the LC3 moves between LC3 Mappers and when a
   Set opens, with many LC3 Mappers.
 - **2.1** (2026-12-17): the Bank menu is wider, so it shows the whole bank name (`Bank 1`).

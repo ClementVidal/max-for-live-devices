@@ -5,6 +5,10 @@ One entry per version (`VERSION` in `build.py`), newest first. The workflow
 release: keep the format `- **<VERSION>** (date): ...`, with details in a sub-list indented by
 two spaces.
 
+- **2.3** (2026-12-18): LC3 Mapper is presented as what it is, the Max for Live device made for
+  the **Novation Launch Control 3** hardware controller. The device's description (Live's Info
+  View) says so first; it no longer mentions following the selected track and locking, removed
+  in 2.0.
 - **2.2** (2026-12-17): performance. The order of the LC3 Mappers of a bank is worked out once
   and shared by all of them (again when the list or the banks change, and after 1 s at most),
   instead of being read from Live several times per press. With 16 LC3 Mappers: opening the
