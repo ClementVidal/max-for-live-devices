@@ -7,7 +7,7 @@ The logic lives in two js files, embedded in the device at the end of this scrip
   knob count changes: the layout numbers below must match its LAYOUT (test/mapper.test.js
   checks it against the built device).
 - launchcontrol.js: the Launch Control 3 (through Live's MaxForLive control surface).
-See README.md for how the pieces talk to each other.
+See DEVELOPMENT.md for how the pieces talk to each other.
 """
 import os
 from pathlib import Path

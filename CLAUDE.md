@@ -6,8 +6,16 @@ Target: Ableton Live 12.4, Max 9.1.4, macOS.
 
 - **One folder per Max for Live device, at the repo root** (e.g. `lc3-mapper/`). Everything a
   device needs lives in its folder: `build.py` (generates the `.amxd` with MaxPyLang), any `.js`
-  logic files, tests, and a `README.md`. Shared tooling stays at the root (`requirements.txt`,
-  `.venv/`, `.claude/`).
+  logic files, tests, a `README.md`, a `CHANGELOG.md` and a `DEVELOPMENT.md`. Shared tooling
+  stays at the root (`requirements.txt`, `.venv/`, `.claude/`).
+- **Each device's `README.md` has fixed sections**, read by code (e.g. to fill a website):
+  `# <Name>` (the `.amxd`'s name, no version), then exactly `## Summary` (one line),
+  `## Description` (one paragraph, 5-6 lines), `## Details` (4 to 6 `### ` subsections of 2-4
+  lines: how the device works, an overview, not a manual), `## Requirements` (a `- ` list) and
+  `## Links` (`- <Label>: <link>`: Download, Manual, Changelog, Development). Nothing else goes
+  in it: how it is built goes in `DEVELOPMENT.md`, how to use it in the manual. The format is
+  specified and checked by `python3 .github/scripts/device_readme.py` (`--json` prints what
+  code gets); CI runs it. Update the README when a version changes what it says.
 - The `.amxd` is generated: edit `build.py` / the `.js` files, then rebuild with
   `.venv/bin/python <device>/build.py`. Commit the rebuilt `.amxd` with the sources.
 - Each device must be **a single `.amxd` file** the user can drag into Live: JS logic is kept in
@@ -21,7 +29,7 @@ Target: Ableton Live 12.4, Max 9.1.4, macOS.
   extend it whenever a device adds a component, a state or a rule, so all devices look alike.
 - **Every version of a device** (its `VERSION` in `build.py`):
   1. add the version's entry at the top of `<device>/CHANGELOG.md` (the release note; the
-     README's `## Versions` only links to it);
+     README's `## Links` points to it);
   2. update the reference manual's source, `<device>/manual/manual.md` (in English, no
      mock-ups or pictures of the device), for every change of behaviour, control or UI, and
      add the version to its `## Version history`; then rebuild the PDF with
