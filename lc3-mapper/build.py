@@ -207,18 +207,8 @@ def place(box, x, y, raw=None, **attribs):
 
 
 def hide_param(obj, visibility=2):
-    """0 = automated and stored, 1 = stored only, 2 = hidden (not stored, not automatable).
-
-    A hidden live.text (a button of the interface: Map, Clear, Edit, the colours...) is no Live
-    parameter at all (parameter_enable 0): nothing of it is saved or automated, so Live need
-    not know it. A hidden live.numbox stays a hidden parameter: its 0-100 % range and unit are
-    parameter attributes."""
-    box = obj._dict["box"]
-    if visibility == 2 and box.get("maxclass") == "live.text":
-        box["parameter_enable"] = 0
-        box.get("saved_attribute_attributes", {}).pop("valueof", None)
-        return
-    block = box.setdefault("saved_attribute_attributes", {}).setdefault("valueof", {})
+    """0 = automated and stored, 1 = stored only, 2 = hidden (not stored, not automatable)."""
+    block = obj._dict["box"].setdefault("saved_attribute_attributes", {}).setdefault("valueof", {})
     block["parameter_invisible"] = visibility
 
 

@@ -15,10 +15,6 @@ two spaces.
     surface (the controls grabbed on the old one are grabbed again).
   - When Live starts and the MaxForLive surface comes up after the Set has opened, the LC3 is
     taken as soon as it appears. Before, the device stayed on **No MaxForLive**.
-  - Lighter for Live: the device declares 35 Live parameters instead of 81. Its 46 interface
-    buttons (Map, Clear, Edit, colours, Settings, Store, the LC3 button, Reset) were hidden Live
-    parameters; they are now plain controls (nothing of them was saved or automatable). Nothing
-    changes in use.
 - **2.3** (2026-12-18): LC3 Mapper is presented as what it is, the Max for Live device made for
   the **Novation Launch Control 3** hardware controller. The device's description (Live's Info
   View) says so first; it no longer mentions following the selected track and locking, removed

@@ -155,19 +155,6 @@ order (16 LiveAPI objects with 16 Mappers). In `perf.js`, events follow each oth
 than a second of real time: each benefits from the order kept by the one before, and in Live a
 lone event can cost these 16 objects on top.
 
-## Version 2.4: Live parameters
-
-Each LC3 Mapper declared **81 Live parameters**: the 16 knobs, the 8 presets, the Bank menu, the
-knob count and the mapping state (saved), and 57 hidden ones, the buttons of the interface and
-the Min / Max boxes. Hidden parameters are neither saved nor automatable, but Live still knows
-them: with 16 LC3 Mappers, about 1300 parameters. 2.4 makes the 46 interface buttons plain
-controls (`parameter_enable 0`): **35 parameters** per LC3 Mapper (560 with 16). The 8 Min / Max
-boxes stay hidden parameters (their range is a parameter attribute).
-
-Whether this makes adding and deleting devices faster in Live cannot be measured here. To
-check: add and delete a few devices in a Set with many LC3 Mappers in 2.3 and in 2.4, and in a
-copy of the Set with none.
-
 ## What cannot be checked here
 
 - **Real times** in Live: the measure counts the calls, it does not time them. To check:

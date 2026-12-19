@@ -185,7 +185,7 @@ Map) closes it and shows the card's controls again. The item's colour then repla
 (`bgcolor`/`bgoncolor` `NONE`), 12 pt, `DIM`, `ACCENT` while on; no border, no focus border;
 18 × 18. The gear sits right of the device title (title shortened to 64 px), at (76, 8)
 (Arpeggiation: title 80 px at 10 pt, gear at (90, 8)).
-Not a Live parameter (`parameter_enable 0`, see the 2.4 log entry). Check the glyph in Live: Ableton
+Not a Live parameter users see (`parameter_invisible 2`). Check the glyph in Live: Ableton
 Sans may lack it (then Max falls back on another font).
 
 **Help card (beside the Settings card)**: what each hardware control does, so the user never
@@ -253,7 +253,7 @@ expression), `setstyle 1`, `orientation 0`, `ignoreclick 1`, `setminmax 0 1`, `b
 also the action that changes it. Button style, at (10, 147, 84 × 17); its text and text colour
 are set from JS (`text`, `texton`, `textcolor`, `activetextcolor`): `DIM` with the action
 (`Take LC3`) when idle, `ACCENT` with the state (`LC3 linked`) when active, `ERROR` with the
-missing setting (`No MaxForLive`). Not a Live parameter (`parameter_enable 0`).
+missing setting (`No MaxForLive`). A hidden Live parameter (`parameter_invisible 2`).
 (Replaces the 1.0 status line, a `live.comment` that could only be read.)
 
 ## States (set from JS)
@@ -483,10 +483,3 @@ This is the single source of truth for how devices look. When you build or chang
 - 2026-12-17, **LC3 Mapper 2.1**: a `live.menu` needs about 18 px beside its text (the triangle
   and margins): at 42 wide, `Bank 1` showed as `Ban...`. Sidebar row: Store (10, 126, 32 × 17),
   Bank menu (44, 126, 50 × 17). Size a menu for its longest item plus 18 px.
-- 2026-12-19, **LC3 Mapper 2.4**: a button that only serves the interface (Map, Clear, Edit, a
-  colour swatch, Settings, Store, the Status button, Reset) is **not a Live parameter**:
-  `live.text` with `parameter_enable 0`, not a hidden parameter (`parameter_invisible 2`).
-  Nothing of it is saved or automated, so Live need not know it; 16 LC3 Mappers declared about
-  1300 parameters, most of them such buttons. Make a control a Live parameter only when Live
-  must save it, automate it or show it (Push, MIDI mapping). A hidden `live.numbox` stays a
-  hidden parameter: its range and unit are parameter attributes.
