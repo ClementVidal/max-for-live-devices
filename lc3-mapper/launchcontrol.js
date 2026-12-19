@@ -368,6 +368,15 @@ function checkMoved() {
 
 // ---------------------------------------------------------------- the surface
 
+// The control surfaces' ids, as one string: changes when Live makes its surfaces again
+var appApi = null;
+var surfacesSeen = "";            // at the last link
+
+function surfacesKey() {
+    if (!appApi) appApi = new LiveAPI("live_app");
+    return idList(appApi.get("control_surfaces")).join(" ");
+}
+
 function findSurface() {
     var seen = [];
     var ids = idList(new LiveAPI("live_app").get("control_surfaces"));
@@ -415,21 +424,26 @@ function grab(name) {
 }
 
 function releaseAll() {
-    var api = surface || findSurface(), names = grabbedNames();
+    var api = findSurface(), names = grabbedNames();
     if (api) for (var i = 0; i < names.length; i++) api.call("release_control", names[i]);
     sharedState().grabbed = "";
 }
 
 // ---------------------------------------------------------------- link / unlink
 
-function link() {
+function link(force) {
     var g = sharedState();
     if (linked) unlink();                                 // relink (knob count): no redraw
     surface = findSurface();
+    surfacesSeen = surfacesKey();
     if (!surface) { status("No MaxForLive", THEME.error); return; }
+    // A new MaxForLive surface (Live made it again, e.g. the LC3 unplugged and plugged back):
+    // the controls grabbed on the old one are gone with it, grab them again on this one
+    if (Number(surface.id) !== g.surfaceId) { g.grabbed = ""; g.surfaceId = Number(surface.id); }
     // left on by the LC3 Mapper handing over just now (otherwise sent again: the flag may be
-    // stale, e.g. an LC3 Mapper gone without sending DAW off, and the LC3 would stay standalone)
-    var dawWasOn = !!g.daw && Date.now() - (g.handAt || 0) < HAND_DAW_MS;
+    // stale, e.g. an LC3 Mapper gone without sending DAW off, and the LC3 would stay standalone).
+    // With force, always sent: the LC3 may have restarted in its standalone mode.
+    var dawWasOn = !force && !!g.daw && Date.now() - (g.handAt || 0) < HAND_DAW_MS;
     // DAW mode on and the surface mode make the LC3 redraw itself in its own colours: only
     // when it was not in DAW mode. From another LC3 Mapper, the new colours go over the old ones.
     if (!dawWasOn) {
@@ -534,7 +548,7 @@ var dawCheckTask = null;
 function dawCheck() {
     var g = sharedState();
     if (linked || g.owner || !g.daw) return;
-    if (!surface) surface = findSurface();       // (an LC3 Mapper that never had the LC3)
+    surface = findSurface();                     // (Live may have made it again)
     if (!surface) return;
     post("LC3 Mapper: no LC3 Mapper took the LC3: back to standalone\n");
     releaseAll();
@@ -1697,7 +1711,13 @@ function takelc3() {
 }
 
 function takeNow() {
-    if (linked) { if (!editMode) showIdle(); return; }
+    if (linked) {
+        // Already here, but the LC3 may not be (unplugged and plugged back, switched off and
+        // on: it starts in its standalone mode): all of it again, DAW mode first
+        post("LC3 Mapper: LC3 button: linking the LC3 again (DAW mode, controls, screens)\n");
+        relink();
+        return;
+    }
     var g = sharedState();
     dropStaleOwner();
     if (g.owner && g.owner !== myDeviceId && g.daw) g.handAt = Date.now();   // in DAW mode: no redraw
@@ -1706,6 +1726,13 @@ function takeNow() {
     wanted = true;
     linkTries = MAX_TRIES;           // not waiting for the owner to let go: it sees us take it
     link();
+}
+
+// The whole link again, DAW mode included: the LC3 redraws itself, then this LC3 Mapper
+// paints it. Edit mode is left (unlink), as when the knob count changes.
+function relink() {
+    wanted = true;
+    link(true);
 }
 
 // ---------------------------------------------------------------- at Set open
@@ -1795,8 +1822,11 @@ var bankRevSeen = -1;
 
 function poll() {
     pollTask.schedule(POLL_MS);              // first: an error below must not stop the poll
-    if (++pollCount % 10 === 0) checkMoved();   // once a second: moved without a selection change
     var g = sharedState();
+    if (++pollCount % 10 === 0) {            // once a second
+        checkMoved();                        // moved without a selection change
+        checkSurface(g);
+    }
     if ((g.regrab || 0) !== regrabSeen) {
         regrabSeen = g.regrab || 0;
         if (linked) { var own = ownedNames(); for (var i = 0; i < own.length; i++) grab(own[i]); }
@@ -1809,6 +1839,24 @@ function poll() {
         if (!knobPage) showNav();
         showPage();
         if (!editMode && !flashing) showIdle();
+    }
+}
+
+// Once a second. Linked: Live made its control surfaces again (the LC3 unplugged and plugged
+// back, its MIDI ports changed): linked again on the new MaxForLive surface (one get). To take
+// the LC3 but the surface was missing (Live still starting): tried again.
+function checkSurface(g) {
+    if (linked) {
+        var key = surfacesKey();
+        if (key === surfacesSeen) return;
+        surfacesSeen = key;
+        if (!findSurface()) { status("No MaxForLive", THEME.error); return; }
+        post("LC3 Mapper: Live's control surfaces changed: linking the LC3 again\n");
+        relink();
+    } else if (wanted && !g.owner && !(g.busyUntil > Date.now())) {
+        if (surfacesKey() === surfacesSeen) return;     // still no MaxForLive surface
+        post("LC3 Mapper: a control surface came up: taking the LC3\n");
+        link();
     }
 }
 

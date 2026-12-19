@@ -5,6 +5,16 @@ One entry per version (`VERSION` in `build.py`), newest first. The workflow
 release: keep the format `- **<VERSION>** (date): ...`, with details in a sub-list indented by
 two spaces.
 
+- **2.4** (2026-12-19): the Launch Control 3 is linked again after it is unplugged or switched
+  off.
+  - The device's **LC3 linked** button links the LC3 again from scratch when clicked: DAW mode,
+    controls, LEDs and screens. Before, it did nothing, and an LC3 that had restarted in its
+    standalone mode stayed there until the Set was reopened.
+  - When Live sets up its control surfaces again (for example after the LC3 is plugged back
+    in), the LC3 Mapper that has the LC3 links it again within a second, on the new MaxForLive
+    surface (the controls grabbed on the old one are grabbed again).
+  - When Live starts and the MaxForLive surface comes up after the Set has opened, the LC3 is
+    taken as soon as it appears. Before, the device stayed on **No MaxForLive**.
 - **2.3** (2026-12-18): LC3 Mapper is presented as what it is, the Max for Live device made for
   the **Novation Launch Control 3** hardware controller. The device's description (Live's Info
   View) says so first; it no longer mentions following the selected track and locking, removed

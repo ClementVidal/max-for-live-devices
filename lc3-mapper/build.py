@@ -134,7 +134,7 @@ def layout_for(n):
     return rects
 
 
-VERSION = "2.3"
+VERSION = "2.4"
 DESCRIPTION = (f"LC3 Mapper {VERSION}, by MAIIRE. Made for the Novation Launch Control 3 hardware "
                "controller: binds the Launch Control 3 to up to 16 knobs, each mapped to up to 4 "
                "parameters anywhere in the Live Set (each with its own range), with 8 presets. The "
@@ -352,7 +352,8 @@ to_mapper(bank, "bankmenu", 1340, 200)
 lc3 = ui("live.text", [10, 147, 84, 17], varname="lc3_status", style="button",
          raw=dict(mode=0, text="Take LC3", texton="Take LC3",
                   annotation="Launch Control 3: click to bring the LC3 here (its bank becomes this "
-                             "one's). Says LC3 linked while the LC3 is here. Needs the MaxForLive "
+                             "one's). Says LC3 linked while the LC3 is here: click it then to link the LC3 "
+                             "again (after it was unplugged or switched off). Needs the MaxForLive "
                              "control surface on the LC3's DAW port (Live Settings > Link, Tempo & "
                              "MIDI): No MaxForLive otherwise."))
 lc3.parameter("Take LC3")

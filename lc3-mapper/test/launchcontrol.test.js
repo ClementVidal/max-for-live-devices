@@ -75,7 +75,7 @@ LiveAPI.prototype.set = function (prop) {
 LiveAPI.prototype.call = function (fn) {
     var a = Array.prototype.slice.call(arguments, 1);
     if (this.id === "2" || this.id === "3") { viewCalls.push([fn].concat(a)); return; }
-    assert.strictEqual(this.id, "50", "calls go to the MaxForLive surface");
+    assert.ok(live[Number(this.id)] && live[Number(this.id)].type === "MaxForLive", "calls go to the MaxForLive surface");
     if (fn === "send_midi") { midi.push(a); return; }
     if (fn === "get_control") return registered[a[0]] ? ["id", registered[a[0]].id] : ["id", 0];
     if (fn === "register_midi_control") {
@@ -579,6 +579,37 @@ assert.strictEqual(ui.lc3_status, "LC3 linked");
 assert.ok(posts.some(function (t) { return /LC3 button: taking the LC3/.test(t); }));
 m.takelc3(); runTasks();
 assert.ok(linkedNow(), "already here: stays");
+
+// ---- the LC3 unplugged and plugged back (or switched off and on): it starts in its standalone
+// mode while the device still has it. The LC3 button links it again, DAW mode first.
+midi = []; posts = [];
+m.takelc3(); runTasks();
+assert.ok(linkedNow(), "still linked");
+assert.ok(midi.some(function (b) { return b.join() === [0x9F, 0x0C, 0x7F].join(); }), "DAW on sent again");
+assert.ok(posts.some(function (t) { return /linking the LC3 again/.test(t); }));
+assert.ok(sysexes(0x01).length > 0, "LEDs painted again");
+assert.strictEqual(ui.lc3_status, "LC3 linked");
+
+// ---- Live makes its control surfaces again (a new MaxForLive surface, nothing registered or
+// grabbed on it): within a second, linked again on the new one, without a click
+live[51] = { type: "MaxForLive" };
+live[1].control_surfaces = [0, 51];
+registered = {}; grabbed = {};
+midi = []; posts = [];
+for (var i = 0; i < 10; i++) runTasks();
+assert.ok(linkedNow(), "linked again");
+assert.ok(posts.some(function (t) { return /control surfaces changed/.test(t); }));
+assert.ok(midi.some(function (b) { return b.join() === [0x9F, 0x0C, 0x7F].join(); }), "DAW on");
+assert.ok(registered["Mapper_Encoder_1"] && grabbed["Mapper_Encoder_1"], "encoders registered and grabbed on the new surface");
+assert.strictEqual(shared.surfaceId, 51);
+// nothing changed: nothing done (one get a second)
+midi = []; posts = [];
+for (i = 0; i < 20; i++) runTasks();
+assert.strictEqual(midi.length, 0, "at rest: no MIDI");
+live[1].control_surfaces = [0, 50]; delete live[51];
+registered = {}; grabbed = {};
+for (i = 0; i < 10; i++) runTasks();
+assert.ok(linkedNow() && grabbed["Mapper_Encoder_1"], "back on surface 50");
 shared.mappers = "30";
 
 // ---- no MaxForLive surface: says so
@@ -589,6 +620,11 @@ m.takelc3(); runTasks();
 assert.ok(!linkedNow());
 assert.strictEqual(ui.lc3_status, "No MaxForLive");
 live[1].control_surfaces = [0, 50];
+// the surface comes up later (Live still starting): taken within a second, without a click
+posts = [];
+for (i = 0; i < 10; i++) runTasks();
+assert.ok(linkedNow(), "taken when the surface came up");
+assert.ok(posts.some(function (t) { return /control surface came up/.test(t); }));
 m.takelc3(); runTasks();
 assert.ok(linkedNow());
 

@@ -45,7 +45,7 @@ The LC3 button, at the bottom left of the device, shows the LC3's status:
 
 | Button text | Meaning |
 |---|---|
-| `LC3 linked` (orange) | This LC3 Mapper has the LC3. |
+| `LC3 linked` (orange) | This LC3 Mapper has the LC3. Clicking it links the LC3 again from scratch (see Troubleshooting). |
 | `Take LC3` (grey) | Another LC3 Mapper has the LC3, or none does. Click it to bring the LC3 here. |
 | `No MaxForLive` (red) | The Control Surface above is missing. |
 
@@ -173,6 +173,8 @@ place).
   empty banks and wrapping around. The LC3 goes to the LC3 Mapper it was last on in that bank,
   or else to the bank's first. Banks remember this until you quit Live; it is not saved.
 - **The LC3 button** on an LC3 Mapper brings the LC3 to it. Its bank becomes the LC3's bank.
+  On the LC3 Mapper that already has the LC3, it links the LC3 again from scratch: the LC3
+  goes back to DAW mode, then LC3 Mapper redraws its encoders, screens and buttons.
 - **Changing the bank** (Bank menu) of the LC3 Mapper that has the LC3 takes the LC3 to that
   bank with it.
 - **Opening a Set**: the first LC3 Mapper of bank 1 takes the LC3 (or, if bank 1 is empty, the
@@ -183,6 +185,11 @@ place).
   first bank that has LC3 Mappers. If it was the last LC3 Mapper in the Set, the LC3 is released
   completely and returns to its normal mode.
 - **Moving** an LC3 Mapper to another track: it takes its new place in its bank.
+- **Live starting**: if the `MaxForLive` Control Surface is not ready yet when the Set opens,
+  the LC3 Mapper that should take the LC3 takes it as soon as the surface appears.
+- **Reconnecting the LC3**: when Live sets up its Control Surfaces again (for example after the
+  LC3 is unplugged and plugged back in), the LC3 Mapper that has the LC3 links it again within
+  a second.
 
 ## Edit mode, EDIT MAP page: map parameters from the LC3
 
@@ -280,10 +287,17 @@ device's Live presets. Which LC3 Mapper each bank was last on is not saved.
 | LC3 buttons change colour by themselves, or mute / solo tracks | Novation's `Launch Control 3` script is active. Set its Control Surface to `None` and restart Live. |
 | A parameter is refused when mapping | It is already on another knob (`Already on ...`), or it belongs to LC3 Mapper itself. |
 | The LC3 stopped controlling LC3 Mapper after Mode + Function | Those buttons switch the LC3 to another of its own modes. Do not use them with LC3 Mapper. Click the LC3 button on an LC3 Mapper to link it again. |
+| The LC3 is plugged in and in its normal mode, but the LC3 button says `LC3 linked` | The LC3 was unplugged or switched off, and restarted in its normal mode. Click `LC3 linked`: the LC3 is linked again. |
 | Track < > or Page Up / Down are off and do nothing | There is nowhere to go: no other LC3 Mapper in this bank, or no other bank with LC3 Mappers. |
 
 ## Version history
 
+- **2.4** (2026-12-19): the LC3 is linked again after it is unplugged or switched off.
+  - Clicking `LC3 linked` links the LC3 again from scratch (before, it did nothing).
+  - When Live sets up its Control Surfaces again, the LC3 Mapper that has the LC3 links it
+    again within a second.
+  - When Live starts and the `MaxForLive` Control Surface comes up after the Set has opened,
+    the LC3 is taken as soon as the surface appears.
 - **2.3** (2026-12-18): the device's description (Live's Info View) says it is made for the
   Launch Control 3 hardware controller.
 - **2.2** (2026-12-17): less work for Live when the LC3 moves between LC3 Mappers and when a
