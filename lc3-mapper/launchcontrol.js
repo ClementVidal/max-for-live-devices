@@ -1732,6 +1732,7 @@ function takeNow() {
 // paints it. Edit mode is left (unlink), as when the knob count changes.
 function relink() {
     wanted = true;
+    lastRelinkAt = Date.now();
     link(true);
 }
 
@@ -1848,7 +1849,7 @@ function poll() {
 function checkSurface(g) {
     if (linked) {
         var key = surfacesKey();
-        if (key === surfacesSeen) return;
+        if (key === surfacesSeen) { if (pollCount % (PROBE_EVERY * 10) === 0) probeLC3(); return; }
         surfacesSeen = key;
         if (!findSurface()) { status("No MaxForLive", THEME.error); return; }
         post("LC3 Mapper: Live's control surfaces changed: linking the LC3 again\n");
@@ -1858,6 +1859,59 @@ function checkSurface(g) {
         post("LC3 Mapper: a control surface came up: taking the LC3\n");
         link();
     }
+}
+
+// ---------------------------------------------------------------- is the LC3 there?
+// The LC3 can be switched on after the Set opened (e.g. plugged into a Push 3 switched on
+// later): the link's MIDI went nowhere, and it starts in its standalone mode. Live keeps the
+// same MaxForLive surface, so nothing else tells. Every PROBE_EVERY s the LC3 Mapper that has
+// the LC3 asks it who it is (MIDI Device Inquiry, through the surface: send_receive_sysex).
+// Nobody answering twice in a row: the LC3 is away. Answering again after that: it was just
+// switched on or plugged in, linked again (at most once per RELINK_MIN_MS).
+var PROBE_EVERY = 2;              // seconds
+var IDENTITY_REQUEST = [0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7];
+var NOVATION = [0x00, 0x20, 0x29];
+var PROBE_TIMEOUT = 0.5;          // s
+var RELINK_MIN_MS = 5000;
+var probeApi = null;
+var lc3Seen = "unknown";          // "present", "absent" (no answer twice), "unknown"
+var probeMisses = 0;
+var probeLogged = false;
+var lastRelinkAt = 0;
+
+function probeLC3() {
+    if (!linked || !surface) return;
+    if (!probeApi || String(probeApi.id) !== String(surface.id)) probeApi = new LiveAPI(safe(probeReply), "id " + surface.id);
+    var back = probeApi.call.apply(probeApi, ["send_receive_sysex"].concat(IDENTITY_REQUEST, ["timeout", PROBE_TIMEOUT]));
+    if (back !== undefined && back !== null && String(back) !== "") probeReply(back);
+}
+
+// The answer (or "timeout"), from the call or its LiveAPI's callback
+function probeReply(args) {
+    var a = [].concat(args === undefined || args === null ? [] : args);
+    var text = a.join(" ");
+    if (!probeLogged) { probeLogged = true; post("LC3 Mapper: LC3 probe: " + (text || "(empty)") + "\n"); }
+    if (/timeout/.test(text)) return lc3Answered(false);
+    var nums = [];
+    for (var i = 0; i < a.length; i++) if (!isNaN(Number(a[i]))) nums.push(Number(a[i]));
+    for (i = 0; i + 2 < nums.length; i++)
+        if (nums[i] === NOVATION[0] && nums[i + 1] === NOVATION[1] && nums[i + 2] === NOVATION[2]) return lc3Answered(true);
+}
+
+function lc3Answered(yes) {
+    if (!yes) {
+        if (++probeMisses >= 2 && lc3Seen !== "absent") {
+            lc3Seen = "absent";
+            post("LC3 Mapper: the LC3 does not answer (switched off or unplugged?)\n");
+        }
+        return;
+    }
+    probeMisses = 0;
+    var was = lc3Seen;
+    lc3Seen = "present";
+    if (was !== "absent" || !linked || Date.now() - lastRelinkAt < RELINK_MIN_MS) return;
+    post("LC3 Mapper: the LC3 answers again (switched on or plugged in): linking it again\n");
+    relink();
 }
 
 // The LC3 Mapper that had the LC3 was deleted: one of the others takes it. All of them work out

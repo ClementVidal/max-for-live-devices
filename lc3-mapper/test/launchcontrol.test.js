@@ -23,7 +23,8 @@ var nextId = 100;
 var grabCalls = 0;             // grab_control / release_control: each rebuilds Live's MIDI map
 var observers = [];
 var posts = [];
-var viewCalls = [];            // Live's views: set / call on the Song and Application views
+var viewCalls = [];
+var probes = [];               // send_receive_sysex: the device asks the LC3 who it is            // Live's views: set / call on the Song and Application views
 
 function LiveAPI(a, b) {
     var cb = typeof a === "function" ? a : null;
@@ -77,6 +78,7 @@ LiveAPI.prototype.call = function (fn) {
     if (this.id === "2" || this.id === "3") { viewCalls.push([fn].concat(a)); return; }
     assert.ok(live[Number(this.id)] && live[Number(this.id)].type === "MaxForLive", "calls go to the MaxForLive surface");
     if (fn === "send_midi") { midi.push(a); return; }
+    if (fn === "send_receive_sysex") { probes.push(a); return; }   // the answer: by the callback
     if (fn === "get_control") return registered[a[0]] ? ["id", registered[a[0]].id] : ["id", 0];
     if (fn === "register_midi_control") {
         assert.ok(!registered[a[0]], "a name is registered once (MaxForLive raises otherwise)");
@@ -610,6 +612,33 @@ live[1].control_surfaces = [0, 50]; delete live[51];
 registered = {}; grabbed = {};
 for (i = 0; i < 10; i++) runTasks();
 assert.ok(linkedNow() && grabbed["Mapper_Encoder_1"], "back on surface 50");
+
+// ---- the LC3 switched on after the Set opened (plugged into a Push switched on later): same
+// surface, so only asking the LC3 tells. Every 2 s the device sends a Device Inquiry.
+probes = [];
+for (i = 0; i < 20; i++) runTasks();
+assert.ok(probes.length >= 1, "asked");
+assert.deepStrictEqual(probes[0].slice(0, 6), [0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7], "MIDI Device Inquiry");
+assert.deepStrictEqual(probes[0].slice(6), ["timeout", 0.5]);
+var answer = function (a) { vm.runInContext("probeApi", sandbox).cb(a); };
+var REPLY = [240, 126, 0, 6, 2, 0, 32, 41, 22, 1, 0, 0, 1, 0, 0, 247];
+midi = []; posts = [];
+answer(REPLY);                                   // there from the start: nothing to do
+assert.strictEqual(midi.length, 0, "answering from the start: no relink");
+answer(["timeout"]);
+assert.strictEqual(vm.runInContext("lc3Seen", sandbox), "present", "one miss is not enough");
+answer(["timeout"]);
+assert.strictEqual(vm.runInContext("lc3Seen", sandbox), "absent", "two misses: away");
+assert.ok(posts.some(function (t) { return /does not answer/.test(t); }));
+sandbox.Date = { now: function () { return Date.now() + 60000; } };   // (well after the last relink)
+answer(REPLY);                                   // switched on: linked again
+assert.ok(midi.some(function (b) { return b.join() === [0x9F, 0x0C, 0x7F].join(); }), "DAW on again");
+assert.ok(posts.some(function (t) { return /answers again/.test(t); }));
+assert.ok(linkedNow());
+midi = [];
+answer(REPLY);
+assert.strictEqual(midi.length, 0, "answering on: nothing more");
+delete sandbox.Date;
 shared.mappers = "30";
 
 // ---- no MaxForLive surface: says so

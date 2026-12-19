@@ -187,9 +187,10 @@ place).
 - **Moving** an LC3 Mapper to another track: it takes its new place in its bank.
 - **Live starting**: if the `MaxForLive` Control Surface is not ready yet when the Set opens,
   the LC3 Mapper that should take the LC3 takes it as soon as the surface appears.
-- **Reconnecting the LC3**: when Live sets up its Control Surfaces again (for example after the
-  LC3 is unplugged and plugged back in), the LC3 Mapper that has the LC3 links it again within
-  a second.
+- **Reconnecting the LC3**: the LC3 Mapper that has the LC3 checks every 2 seconds that the
+  LC3 answers. When the LC3 is switched on or plugged in after the Set opened (for example
+  through a Push 3 switched on later), or when Live sets up its Control Surfaces again, it
+  links the LC3 again within a few seconds.
 
 ## Edit mode, EDIT MAP page: map parameters from the LC3
 
@@ -294,8 +295,8 @@ device's Live presets. Which LC3 Mapper each bank was last on is not saved.
 
 - **2.4** (2026-12-19): the LC3 is linked again after it is unplugged or switched off.
   - Clicking `LC3 linked` links the LC3 again from scratch (before, it did nothing).
-  - When Live sets up its Control Surfaces again, the LC3 Mapper that has the LC3 links it
-    again within a second.
+  - When the LC3 is switched on or plugged in after the Set opened, or Live sets up its Control
+    Surfaces again, the LC3 Mapper that has the LC3 links it again within a few seconds.
   - When Live starts and the `MaxForLive` Control Surface comes up after the Set has opened,
     the LC3 is taken as soon as the surface appears.
 - **2.3** (2026-12-18): the device's description (Live's Info View) says it is made for the

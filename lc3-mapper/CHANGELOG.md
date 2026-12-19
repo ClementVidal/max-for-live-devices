@@ -15,6 +15,9 @@ two spaces.
     surface (the controls grabbed on the old one are grabbed again).
   - When Live starts and the MaxForLive surface comes up after the Set has opened, the LC3 is
     taken as soon as it appears. Before, the device stayed on **No MaxForLive**.
+  - The LC3 switched on after the Set opened (e.g. plugged into a Push 3 switched on later) is
+    linked within a few seconds: every 2 s the LC3 Mapper that has the LC3 asks it who it is
+    (MIDI Device Inquiry); when it answers again after not answering, it is linked again.
 - **2.3** (2026-12-18): LC3 Mapper is presented as what it is, the Max for Live device made for
   the **Novation Launch Control 3** hardware controller. The device's description (Live's Info
   View) says so first; it no longer mentions following the selected track and locking, removed
