@@ -15,7 +15,7 @@ track.
 
 | Term | Meaning |
 |---|---|
-| Knob | One of the device's 16 dials. Each knob is a Live parameter (`Knob 1` to `Knob 16`). |
+| Knob | One of the device's 16 dials. Each knob is a Live parameter, named in Live after the knob (`Knob 1` to `Knob 16` until you name it). |
 | Target | A Live parameter that a knob controls: a device parameter, a rack macro, a track's volume, pan or send. |
 | Slot | One of a knob's 4 places for a target. Each slot has its own range. |
 | Range | A slot's Min and Max: the target's value when its knob is at 0 % and at 100 %. |
@@ -68,8 +68,14 @@ Hover over any control: Live's Info View (bottom left of Live's window) says wha
 
 - Turn a knob to move all its targets. Knobs can be automated and MIDI-mapped like any Live
   parameter.
+- **Each knob has its name in Live**: in automation lanes, the parameter list and on Push, a
+  knob appears under the name it has in the device. Renaming a knob renames its parameter;
+  its automation and MIDI mappings stay with it. Two knobs cannot have the same parameter
+  name: the second gets its number in brackets (`Cutoff (2)`), as does a knob named like
+  one of LC3 Mapper's own parameters (such as `Store`).
 - Click a knob's **name** (or the colour bar above it) to select it. It is highlighted in
   orange and its targets appear in the panel on the right.
+- A name too long to show under its knob scrolls while the mouse is over it.
 - A greyed-out name means the knob controls nothing yet.
 
 ### Right panel (the selected knob)
@@ -271,9 +277,7 @@ Press **Page Down** again (with or without Shift). Page Down turns yellow and th
 ## Push
 
 On Push, the device's parameters come in banks of 8: `Knobs` (or `Knobs 1-8` and `Knobs 9-16`
-with 16 knobs), then `Presets`. Push shows the Live parameter names (`Knob 1`...), not the
-names given in the device, and not their colours: Live reads parameter names only when the
-device loads.
+with 16 knobs), then `Presets`. Push shows each knob under its name (not its colour).
 
 ## What is saved
 
@@ -293,6 +297,8 @@ device's Live presets. Which LC3 Mapper each bank was last on is not saved.
 
 ## Version history
 
+- **2.5** (2026-12-19): knobs have their names in Live (automation lanes, parameter list,
+  Push), and a long knob name scrolls under its knob while the mouse is over it.
 - **2.4** (2026-12-19): the LC3 is linked again after it is unplugged or switched off.
   - Clicking `LC3 linked` links the LC3 again from scratch (before, it did nothing).
   - When the LC3 is switched on or plugged in after the Set opened, or Live sets up its Control
