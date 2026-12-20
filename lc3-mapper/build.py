@@ -119,7 +119,6 @@ def layout_for(n):
         rects[f"sel_{k}"] = [x + NAME[0], y + NAME[1], NAME[2], NAME[3]]
         rects[f"bar_{k}"] = [x + BAR[0], y + BAR[1], BAR[2], BAR[3]]
         rects[f"hit_{k}"] = [x + HIT[0], y + HIT[1], HIT[2], HIT[3]]
-        rects[f"hov_{k}"] = rects[f"sel_{k}"]   # the hover area (hover.js): over the name
     cx = card_x(n)
     for name, (x, y, w, h) in EDITOR.items():
         rects[name] = [cx + x, y, w, h]
@@ -135,7 +134,7 @@ def layout_for(n):
     return rects
 
 
-VERSION = "2.5"
+VERSION = "2.4"
 DESCRIPTION = (f"LC3 Mapper {VERSION}, by MAIIRE. Made for the Novation Launch Control 3 hardware "
                "controller: binds the Launch Control 3 to up to 16 knobs, each mapped to up to 4 "
                "parameters anywhere in the Live Set (each with its own range), with 8 presets. The "
@@ -386,10 +385,6 @@ for k in range(MAX_KNOBS):
     name.parameter(f"Edit {k + 1}")
     hide_param(name)
     to_mapper(name, f"sel {k}", 20 + k * 110, 240)
-    # the hover area over the name: a v8ui (hover.js), added to the file below (MaxPyLang does
-    # not know v8ui); its messages go to mapper.js through this prepend
-    hov = place(f"prepend hov {k}", 20 + k * 110, 300)
-    connections.append((hov.outs[0], mapper.ins[0]))
 
 # ---------------------------------------------------------------- editor card
 label(None, "KNOB 1", varname="edit_title", style=None, textcolor=ACCENT, fontname=FONT_BOLD, fontsize=9.0)
@@ -507,24 +502,6 @@ data["patcher"].update(openinpresentation=1, devicewidth=float(DEVICE_WIDTH), de
 # Max draws the first box of the file in front (seen in Live: the background panel hid the
 # sidebar and card placed after it). Boxes are placed above from back to front: reverse them.
 data["patcher"]["boxes"].reverse()
-# The hover areas, in front of everything (the first boxes are drawn in front), over the names
-HOVER_CODE = (HERE / "hover.js").read_text()
-prepends = {str(e["box"].get("text", "")): e["box"]["id"] for e in data["patcher"]["boxes"]}
-rects0 = layout_for(DEFAULT_COUNT)
-for k in range(MAX_KNOBS):
-    hid = f"obj-hov-{k}"
-    data["patcher"]["boxes"].insert(0, {"box": {
-        "id": hid, "maxclass": "v8ui", "numinlets": 1, "numoutlets": 1, "outlettype": [""],
-        "patching_rect": [20.0 + k * 110, 270.0, 56.0, 16.0],
-        "presentation": 1, "presentation_rect": rects0[f"hov_{k}"], "varname": f"hov_{k}",
-        "hidden": 1 if k >= DEFAULT_COUNT else 0, "border": 0, "background": 0,
-        "annotation": "Click to edit this knob: its name and its targets, in the panel on the "
-                      "right. Hover a long name to read it whole.",
-        "filename": "none", "embed": 1, "parameter_enable": 0,
-        "saved_object_attributes": {"embed": 1, "parameter_enable": 0},
-        "textfile": {"text": HOVER_CODE, "filename": "none", "flags": 1, "embed": 1, "autowatch": 1}}})
-    data["patcher"]["lines"].append({"patchline": {
-        "source": [hid, 0], "destination": [prepends[f"prepend hov {k}"], 0]}})
 embedded = set()
 for entry in data["patcher"]["boxes"]:
     box = entry["box"]

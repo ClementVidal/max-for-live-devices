@@ -80,16 +80,12 @@ var notified = 0;
 function box(name) {
     return {
         message: function (sel, v) {
-            if (sel === "_parameter_longname" || sel === "_parameter_shortname") { uiState[name + "." + sel] = v; return; }
             uiState[name] = String(v);
             // a dial receiving a float outputs it, like in Max: back into the mapper
             var k = /^knob_(\d+)$/.exec(name);
             if (k && sel === "float") sandbox.knob(Number(k[1]), v);
         },
-        getattr: function (a) {
-            if (a === "_parameter_longname") return uiState[name + "._parameter_longname"] || "";
-            return [0.9, 0.9, 0.9, 1];
-        },
+        getattr: function () { return [0.9, 0.9, 0.9, 1]; },
         setattr: function (a, v) { uiState[name + "." + a] = (v && v.join) ? v.join(" ") : String(v); },
         setboxattr: function (a, v) { if (a === "presentation_rect") rects[name] = Array.prototype.slice.call(v); },
         set hidden(v) { uiState[name + ".hidden"] = v; }
@@ -159,7 +155,7 @@ m.ctl(12, 40);                                // knob 13 hidden with 8 knobs: ig
 assert.strictEqual(uiState["knob_12"], undefined);
 m.ctl(2, 0);
 m.bang(); m.bang();
-assert.strictEqual(tasks.length, 3, "repeated bangs (preset load, save) create one refresh task (and one bank check, one for the parameter names)");
+assert.strictEqual(tasks.length, 2, "repeated bangs (preset load, save) create one refresh task (and one bank check)");
 
 // ---- map knob 1 slot 0 to Echo Feedback
 m.knob(0, 50);
@@ -717,56 +713,8 @@ JSON.parse(json).patcher.boxes.forEach(function (b) {
 });
 var expected = vm.runInContext("layoutFor(16)", sandbox);
 Object.keys(expected).forEach(function (name) {
-    if (/^(knob|sel|bar|hit|hov)_(\d+)$/.test(name) && Number(name.split("_")[1]) >= 8) return;  // hidden
+    if (/^(knob|sel|bar|hit)_(\d+)$/.test(name) && Number(name.split("_")[1]) >= 8) return;  // hidden
     assert.deepStrictEqual(built[name], Array.prototype.slice.call(expected[name]), "layout of " + name);
 });
-
-// ---- the knobs' names in Live: the parameters take them (unique), the Push banks follow
-function runParams() { vm.runInContext("paramTask", sandbox).run(); }
-m.sel(0); m.rename("text", "Cutoff");
-m.sel(1); m.rename("text", "Cutoff");                 // the same name: made unique
-m.sel(2); m.rename("text", "Store");                  // one of the device's own parameters
-m.sel(3); m.rename("text");                           // no name: "Knob 4"
-m.sel(4); m.rename("text", "Knob 4");                 // another knob's default name
-deviceBanks = [];
-runParams();
-assert.strictEqual(uiState["knob_0._parameter_longname"], "Cutoff");
-assert.strictEqual(uiState["knob_0._parameter_shortname"], "Cutoff");
-assert.strictEqual(uiState["knob_1._parameter_longname"], "Cutoff (2)");
-assert.strictEqual(uiState["knob_2._parameter_longname"], "Store (3)");
-assert.strictEqual(uiState["knob_3._parameter_longname"], "Knob 4");
-assert.strictEqual(uiState["knob_4._parameter_longname"], "Knob 4 (5)");
-assert.strictEqual(deviceBanks[0].params[0], "Cutoff", "Push banks name the renamed parameters");
-assert.strictEqual(deviceBanks[0].params[1], "Cutoff (2)");
-var names16 = vm.runInContext("paramNames()", sandbox);
-assert.strictEqual(names16.length, 16);
-assert.strictEqual(new Set(names16.map(function (n) { return n.toLowerCase(); })).size, 16, "all unique");
-// nothing changed: nothing sent again
-uiState["knob_0._parameter_longname"] = "untouched";
-runParams();
-assert.strictEqual(uiState["knob_0._parameter_longname"], "untouched", "only names that change are sent");
-uiState["knob_0._parameter_longname"] = "Cutoff";
-m.sel(0); m.rename("text", "Resonance");
-runParams();
-assert.strictEqual(uiState["knob_0._parameter_longname"], "Resonance", "renamed: the same parameter, new name");
-assert.strictEqual(deviceBanks[0].params[0], "Resonance");
-
-// ---- a long name under a dial scrolls while hovered, then comes back
-m.sel(5); m.rename("text", "Filter Frequency");
-m.hov(5, "hover", 1);
-assert.strictEqual(vm.runInContext("hoverKnob", sandbox), 5);
-for (var w = 0; w < 5; w++) vm.runInContext("scrollStep()", sandbox);     // the pause at the start
-assert.strictEqual(uiState["sel_5.text"], "Filter Frequency", "not moved yet");
-vm.runInContext("scrollStep()", sandbox);
-assert.strictEqual(uiState["sel_5.text"], "ilter Fre", "one character on");
-for (w = 0; w < 6; w++) vm.runInContext("scrollStep()", sandbox);
-assert.strictEqual(uiState["sel_5.text"], "Frequency");
-m.hov(5, "hover", 0);
-assert.strictEqual(uiState["sel_5.text"], "Filter Frequency", "left: the whole name back");
-assert.strictEqual(vm.runInContext("hoverKnob", sandbox), -1);
-m.hov(0, "hover", 1);                                      // short enough: nothing to scroll
-assert.strictEqual(vm.runInContext("hoverKnob", sandbox), -1);
-m.hov(6, "click");
-assert.strictEqual(vm.runInContext("editKnob", sandbox), 6, "a click on the area selects the knob");
 
 console.log("mapper.js: all tests passed");

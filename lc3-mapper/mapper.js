@@ -162,7 +162,6 @@ function layoutFor(n) {
         r["sel_" + k] = [x + L.name[0], y + L.name[1], L.name[2], L.name[3]];
         r["bar_" + k] = [x + L.bar[0], y + L.bar[1], L.bar[2], L.bar[3]];
         r["hit_" + k] = [x + L.hit[0], y + L.hit[1], L.hit[2], L.hit[3]];
-        r["hov_" + k] = r["sel_" + k];                 // the hover area: over the name
     }
     var cx = cardX(n);
     for (var e in L.editor) {
@@ -429,7 +428,7 @@ function setHidden(name, hide) {
 
 // What is shown: the knobs in use, the editor card (or the palette in it), or the Settings
 function applyVisibility() {
-    var cell = ["knob_", "sel_", "bar_", "hit_", "hov_"], k, c, i;
+    var cell = ["knob_", "sel_", "bar_", "hit_"], k, c, i;
     for (k = 0; k < MAX_KNOBS; k++)
         for (c = 0; c < cell.length; c++) setHidden(cell[c] + k, settingsOpen || k >= knobCount);
     for (var e in LAYOUT.editor) setHidden(e, settingsOpen);
@@ -467,120 +466,6 @@ function refreshKnobNames() {
         uiAttr("sel_" + k, "activetextcolor", mappedCount(k) ? THEME.text : THEME.dim);
         uiSet("sel_" + k, k === editKnob ? 1 : 0);
     }
-    if (hoverKnob >= 0) showScroll();         // (its label is scrolling: keep it so)
-    paramNamesLater();
-}
-
-// ---------------------------------------------------------------- the knobs' names in Live
-// Each knob is a Live parameter, made as "Knob 1" .. "Knob 16". Live (automation lanes, the
-// parameter list, Push) shows it under the knob's name instead: its long and short names are
-// set to it once it rests (PARAM_MS). Only the name changes: the parameter stays the same one,
-// so its automation, MIDI mappings and Push banks stay with it. A parameter's name must be
-// unique in the device: a name already taken (by another knob or one of the device's own
-// parameters) gets the knob's number, "Cutoff (3)".
-var PARAM_MS = 300;
-var PARAM_MAX = 28;
-var OWN_PARAMS = ["Knob Count", "Store", "Bank", "Take LC3", "Settings", "Color", "Reset Knob",
-                  "Reset All", "Mapping State"];
-(function () {
-    var i;
-    for (i = 1; i <= PRESETS; i++) OWN_PARAMS.push("Preset " + i);
-    for (i = 1; i <= MAX_KNOBS; i++) OWN_PARAMS.push("Edit " + i, "Color " + i);
-    for (i = 1; i <= SLOTS; i++) OWN_PARAMS.push("Map " + i, "Min " + i, "Max " + i, "Clear " + i);
-})();
-var paramShown = [];              // per knob: the name Live has now ("" until set)
-var paramTask = null;
-var paramWarned = false;
-
-// The parameter name of each knob: its name, made unique
-function paramNames() {
-    var used = {}, out = [], i;
-    for (i = 0; i < OWN_PARAMS.length; i++) used[OWN_PARAMS[i].toLowerCase()] = true;
-    for (var k = 0; k < MAX_KNOBS; k++) {
-        var base = knobName(k).replace(/^\s+|\s+$/g, "").substring(0, PARAM_MAX) || ("Knob " + (k + 1));
-        var n = base;
-        for (var t = 0; used[n.toLowerCase()] && t < 4; t++) n = base + " (" + (k + 1) + (t ? "." + t : "") + ")";
-        used[n.toLowerCase()] = true;
-        out.push(n);
-    }
-    return out;
-}
-
-function paramNamesLater() {
-    if (!ready) return;
-    if (!paramTask) paramTask = new Task(applyParamNames, this);
-    paramTask.schedule(PARAM_MS);
-}
-
-function applyParamNames() {
-    var want = paramNames(), changed = false;
-    for (var k = 0; k < MAX_KNOBS; k++) {
-        if (want[k] === paramShown[k]) continue;
-        var o = ui("knob_" + k);
-        if (!o) continue;
-        o.message("_parameter_longname", want[k]);
-        o.message("_parameter_shortname", want[k]);
-        // what the dial says it is now (if Live refused the name, the banks must not use it)
-        var now = String([].concat(o.getattr("_parameter_longname")).join(" "));
-        if (now !== want[k] && !paramWarned) {
-            paramWarned = true;
-            post("LC3 Mapper: knob " + (k + 1) + "'s parameter name is '" + now + "', not '" + want[k] + "'\n");
-        }
-        paramShown[k] = now || ("Knob " + (k + 1));
-        changed = true;
-    }
-    if (changed) sendBanks();                // Push banks name the parameters
-}
-
-function paramName(k) { return paramShown[k] || ("Knob " + (k + 1)); }
-
-// ---------------------------------------------------------------- a long name, hovered
-// The name under a dial shows about LABEL_FIT characters. Hovering it (an invisible v8ui over
-// it, see hover.js: "hov k hover 1/0", "hov k click") scrolls a longer name through it, from
-// the start again once it has gone round; leaving it puts the name back.
-var LABEL_FIT = 9;
-var SCROLL_STEP_MS = 150, SCROLL_PAUSE = 5;   // steps waited at the start
-var hoverKnob = -1, scrollAt = 0, scrollWait = 0;
-var labelTask = null;
-
-function hov(k, what, v) {
-    k = Number(k);
-    if (k < 0 || k >= MAX_KNOBS) return;
-    if (what === "click") { sel(k); return; }
-    if (what !== "hover") return;
-    if (Number(v)) {
-        if (hoverKnob >= 0 && hoverKnob !== k) endScroll();
-        if (knobName(hoverKnob = k).length <= LABEL_FIT) { hoverKnob = -1; return; }
-        scrollAt = 0;
-        scrollWait = SCROLL_PAUSE;
-        if (!labelTask) { labelTask = new Task(scrollStep, this); labelTask.interval = SCROLL_STEP_MS; }
-        labelTask.repeat();
-    } else if (k === hoverKnob) endScroll();
-}
-
-function scrollStep() {
-    if (hoverKnob < 0) { if (labelTask) labelTask.cancel(); return; }
-    if (scrollWait > 0) { scrollWait--; return; }
-    var name = knobName(hoverKnob), loop = name.length + 3;
-    scrollAt = (scrollAt + 1) % loop;
-    if (scrollAt === 0) scrollWait = SCROLL_PAUSE;
-    showScroll();
-}
-
-function showScroll() {
-    var name = knobName(hoverKnob);
-    var text = (name + "   " + name).substring(scrollAt, scrollAt + LABEL_FIT);
-    uiAttr("sel_" + hoverKnob, "text", text);
-    uiAttr("sel_" + hoverKnob, "texton", text);
-}
-
-function endScroll() {
-    if (labelTask) labelTask.cancel();
-    var k = hoverKnob;
-    hoverKnob = -1;
-    if (k < 0) return;
-    uiAttr("sel_" + k, "text", knobName(k));
-    uiAttr("sel_" + k, "texton", knobName(k));
 }
 
 function applyLayout() {
@@ -815,7 +700,7 @@ function banks(what, n) {
     for (var first = 0; first < knobCount; first += 8) {
         var last = Math.min(knobCount, first + 8);
         var params = [];
-        for (var k = first; k < first + 8; k++) params.push(k < last ? paramName(k) : "-");
+        for (var k = first; k < first + 8; k++) params.push(k < last ? "Knob " + (k + 1) : "-");
         var name = knobCount <= 8 ? "Knobs" : "Knobs " + (first + 1) + "-" + last;
         outlet.apply(this, [5, "new", b++, name].concat(params));
     }
