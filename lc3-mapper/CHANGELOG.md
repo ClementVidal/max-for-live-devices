@@ -5,6 +5,14 @@ One entry per version (`VERSION` in `build.py`), newest first. The workflow
 release: keep the format `- **<VERSION>** (date): ...`, with details in a sub-list indented by
 two spaces.
 
+- **2.5** (2026-12-20): a log of what happens, in the Max Console.
+  - Every LC3 Mapper writes one line per event, with the time and its id: the LC3 linked or
+    handed over, a turn, a button or an arrow on the LC3, a target mapped or cleared, a preset,
+    the saved mapping loaded (and any target not found).
+  - When Live keeps Max for Live waiting (a device added or deleted, a Set loading), one line
+    says for how long.
+  - Nothing else changes.
+
 - **2.4** (2026-12-19): the Launch Control 3 is linked again after it is unplugged or switched
   off.
   - The device's **LC3 linked** button links the LC3 again from scratch when clicked: DAW mode,

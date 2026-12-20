@@ -247,11 +247,15 @@ assert.ok(sysexes(0x06).every(function (b) { return b.slice(1, -1).every(functio
 assert.strictEqual(toMapper.length, 0, "no move on link");
 moveEncoder(0, 64);              // the LC3 sends back the position just set: not a move
 assert.strictEqual(toMapper.length, 0, "position echo ignored");
-assert.strictEqual(posts.filter(function (t) { return /encoder 1 /.test(t); }).length, 0,
-    "no diagnostic line before a real move");
+assert.strictEqual(posts.filter(function (t) { return /turn:/.test(t); }).length, 0,
+    "no turn logged before a real move");
 moveEncoder(0, 127);
 assert.deepStrictEqual(toMapper[0], ["ctl", 0, 100]);
-assert.strictEqual(posts.filter(function (t) { return /encoder 1 \(CC 13\) -> knob 1/.test(t); }).length, 1);
+assert.strictEqual(posts.filter(function (t) { return /^LC3M \d+\.L \d\d:\d\d:\d\d\.\d{3} turn: knob 1 \(encoder 1\), from \d+ %\n$/.test(t); }).length, 1,
+    "one log line when the turn starts");
+moveEncoder(0, 120); moveEncoder(0, 110);
+assert.strictEqual(posts.filter(function (t) { return / turn: knob 1 /.test(t); }).length, 1,
+    "the rest of the turn: no more lines");
 midi = [];
 m.knobvalue(0, 100);             // mapper.js echoes the value
 assert.ok(!midi.some(function (b) { return b[0] === 0xBF; }), "no position echo to the encoder being turned");
@@ -630,7 +634,8 @@ assert.strictEqual(vm.runInContext("lc3Seen", sandbox), "present", "one miss is 
 answer(["timeout"]);
 assert.strictEqual(vm.runInContext("lc3Seen", sandbox), "absent", "two misses: away");
 assert.ok(posts.some(function (t) { return /does not answer/.test(t); }));
-sandbox.Date = { now: function () { return Date.now() + 60000; } };   // (well after the last relink)
+sandbox.Date = function () { return new Date(Date.now() + 60000); };
+sandbox.Date.now = function () { return Date.now() + 60000; };   // (well after the last relink)
 answer(REPLY);                                   // switched on: linked again
 assert.ok(midi.some(function (b) { return b.join() === [0x9F, 0x0C, 0x7F].join(); }), "DAW on again");
 assert.ok(posts.some(function (t) { return /answers again/.test(t); }));
@@ -1096,5 +1101,15 @@ assert.strictEqual(shared.grabbed, "", "every control released");
 assert.strictEqual(shared.mappers, "");
 assert.ok(!shared.rescue, "nobody to look for");
 assert.ok(posts.some(function (t) { return /last LC3 Mapper of the Set deleted/.test(t); }));
+
+// ---- the log: a poll that runs late (Live busy) is logged once, by one LC3 Mapper
+posts = [];
+vm.runInContext("lastPollAt = Date.now() - 1500; checkStall(sharedState())", sandbox);
+assert.ok(posts.some(function (t) { return /stall: Live busy for 1[34]\d\d ms/.test(t); }), posts.join(""));
+var nStall = posts.length;
+vm.runInContext("lastPollAt = Date.now() - 1500; checkStall(sharedState())", sandbox);
+assert.strictEqual(posts.length, nStall, "the same freeze, seen by another LC3 Mapper: not logged again");
+vm.runInContext("lastPollAt = Date.now() - 150; checkStall(sharedState())", sandbox);
+assert.strictEqual(posts.length, nStall, "a poll a bit late: nothing");
 
 console.log("launchcontrol.js: all tests passed");

@@ -14,6 +14,8 @@ How the device is built and how its pieces work together. For what it does, see
   sources.
 - `build.py`: builds the device with MaxPyLang and embeds both JS files as `[v8 @embed 1]`.
   `.venv/bin/python lc3-mapper/build.py` from the repo root.
+- `LOGS.md`: the log both JS files write in the Max window (`log()`), each event and what
+  normal looks like. Read pasted logs with it; keep it in step when an event is added.
 - `mapper.js`: the device (knobs, targets, ranges, presets, saving, layout, Push banks).
 - `launchcontrol.js`: the Launch Control 3.
 - `test/*.test.js`: tests outside Max, with a fake `LiveAPI`:

@@ -150,6 +150,7 @@ var LED_GAMMA = 2.2;             // knob colours (screen RGB) to LED levels: see
 var LED_MIN = 0.12;              // encoder LED brightness at 0 % (1 at 100 %)
 var LED_MS = 40;                 // value LEDs are sent at most this often
 var BLINK_MS = 250;
+var TURN_GAP_MS = 1000;          // the log: a turn starts after this long without a move
 var MAX_PENDING = 64;            // encoder values not yet sent back by mapper.js, per knob
 // Outgoing MIDI goes through a queue, a few messages at a time: sent in one burst, the LC3
 // dropped some (LEDs left in its default colours).
@@ -178,6 +179,20 @@ var linked = false;
 var links = [];                  // per knob: {k, enc, control, pending, sent}
 var linkTask = null;
 
+// ---------------------------------------------------------------- the log
+// One line per event in the Max window, to follow afterwards what was done and what the device
+// did (see LOGS.md): "LC3M <device id>.<L|M> <hh:mm:ss.mmm> <event>". L: this file, M: mapper.js.
+// One line per action (a turn, a press), never one per value.
+function two(n) { return (n < 10 ? "0" : "") + n; }
+
+function clock() {
+    var d = new Date(), ms = d.getMilliseconds();
+    return two(d.getHours()) + ":" + two(d.getMinutes()) + ":" + two(d.getSeconds()) + "." +
+           (ms < 100 ? "0" : "") + two(ms);
+}
+
+function log(msg) { post("LC3M " + myDeviceId + ".L " + clock() + " " + msg + "\n"); }
+
 // ---------------------------------------------------------------- helpers
 
 function idFrom(v) {
@@ -200,7 +215,7 @@ function idList(v) {
 function safe(fn) {
     return function () {
         try { fn.apply(this, arguments); }
-        catch (e) { post("LC3 Mapper: error in " + (fn.name || "a task") + ": " + e + "\n"); }
+        catch (e) { log("error in " + (fn.name || "a task") + ": " + e); }
     };
 }
 
@@ -359,7 +374,7 @@ function checkMoved() {
     myTrackId = findMyTrack();
     banksChanged();                         // its place in its bank's order
     if (myTrackId === was) return;
-    post("LC3 Mapper: moved to another track\n");
+    log("moved to another track");
     observeNames(true);
     readNames();
     if (linked && !editMode) showIdle();
@@ -386,7 +401,7 @@ function findSurface() {
         seen.push(api.type);
         if (/max ?for ?live/i.test(String(api.type))) return api;
     }
-    post("LC3 Mapper: no MaxForLive control surface (surfaces: " + (seen.join(", ") || "none") + ")\n");
+    log("no MaxForLive control surface (surfaces: " + (seen.join(", ") || "none") + ")");
     return null;
 }
 
@@ -468,9 +483,9 @@ function link(force) {
     for (var k = 0; k < knobCount; k++) {
         var e = encoderFor(k, knobCount);
         var control = encoderControl(e);
-        if (!control) { post("LC3 Mapper: could not register encoder " + (e + 1) + "\n"); continue; }
+        if (!control) { log("could not register encoder " + (e + 1)); continue; }
         grab(controlName(e));
-        var l = { k: k, enc: e, control: control, pending: [], sent: -1, seen: false };
+        var l = { k: k, enc: e, control: control, pending: [], sent: -1, turnAt: 0 };
         links.push(l);
         observe(e, control);
         linkTouch(e);
@@ -479,8 +494,7 @@ function link(force) {
     linkButtons();
     linkShift();
     linkAux();
-    post("LC3 Mapper: linked " + links.length + " knobs to encoder CCs " + ccs.join(" ") +
-         " (channel 16), presets to button CCs 37-44 (channel 1)\n");
+    log("linked: " + links.length + " knobs on encoder CCs " + ccs.join(" ") + " (channel 16), bank " + myBank);
     readNames();
     paint();
     // everything once more, in case the LC3's own redraw went over the first paint
@@ -520,6 +534,7 @@ function paint() {
 // device deleted), back to standalone at once.
 function unlink(now) {
     if (!linked) return;
+    log(now ? "unlinked: the LC3 back to standalone" : "unlinked: the LC3 left in DAW mode for another LC3 Mapper");
     if (editMode) leaveEdit();
     releaseControls(!!now);
     var g = sharedState();
@@ -550,7 +565,7 @@ function dawCheck() {
     if (linked || g.owner || !g.daw) return;
     surface = findSurface();                     // (Live may have made it again)
     if (!surface) return;
-    post("LC3 Mapper: no LC3 Mapper took the LC3: back to standalone\n");
+    log("no LC3 Mapper took the LC3: back to standalone");
     releaseAll();
     for (var e = 0; e < MAX_KNOBS; e++) { configure(ENC_CC + e, CFG_DEFAULT); led(ENC_CC + e, OFF); }
     for (var p = 0; p < PRESETS; p++) led(BTN_CC + p, OFF);
@@ -568,7 +583,7 @@ function dawCheck() {
 // Another LC3 Mapper has linked: let go without a word to the LC3 (it paints it now)
 function yieldLC3() {
     if (!linked) return;
-    post("LC3 Mapper: another LC3 Mapper (" + sharedState().owner + ") has the LC3: released\n");
+    log("another LC3 Mapper (" + sharedState().owner + ") has the LC3: released");
     wanted = false;
     if (editMode) leaveEdit();            // mapper.js stops recording
     // the controls are grabbed by name, and the other LC3 Mapper has just grabbed the same names:
@@ -781,10 +796,10 @@ function encoderMoved(e, control) {
         // the knob is already there (e.g. the echo of a position sent twice at link): turning
         // it to cc / 1.27 would only round its value
         if (cc === Math.round(values[l.k] * 1.27)) return;
-        if (!l.seen) {   // diagnostics: one line per encoder, in the Max window
-            l.seen = true;
-            post("LC3 Mapper: encoder " + (l.enc + 1) + " (CC " + (ENC_CC + l.enc) + ") -> knob " + (l.k + 1) + "\n");
-        }
+        var now = Date.now();                  // the log: one line when a turn starts
+        if (now - (l.turnAt || 0) > TURN_GAP_MS)
+            log("turn: knob " + (l.k + 1) + " (encoder " + (l.enc + 1) + "), from " + Math.round(values[l.k]) + " %");
+        l.turnAt = now;
         // mapper.js sends the knob's value back later (through deferlow): remember every move
         // not yet sent back, so that those values are not taken for another change
         l.pending.push(cc);
@@ -808,7 +823,7 @@ function linkTouch(e) {
     var name = touchName(e);
     var control = idFrom(surface.call("get_control", name));
     if (!control) control = idFrom(surface.call("register_midi_control", name, TOUCH_STATUS, ENC_CC + e));
-    if (!control) { post("LC3 Mapper: could not register touch " + (e + 1) + "\n"); return; }
+    if (!control) { log("could not register touch " + (e + 1)); return; }
     grab(name);
     if (touchObservers[control]) return;
     var api = new LiveAPI(touched(e), "id " + control);
@@ -816,18 +831,12 @@ function linkTouch(e) {
     touchObservers[control] = api;
 }
 
-var touchSeen = false;
-
 function touched(e) {
     return function (args) {
         if (args[0] !== "value" || !linked || Number(args[1]) <= 0) return;
         if (knobPage) { configure(ENC_CC + e, SHOW); useEncoder(e); return; }
         var k = knobOnEncoder(e);
         if (k < 0) return;
-        if (!touchSeen) {
-            touchSeen = true;
-            post("LC3 Mapper: touch on encoder " + (e + 1) + " (CC " + (ENC_CC + e) + ", channel 15) -> knob " + (k + 1) + "\n");
-        }
         configure(ENC_CC + e, SHOW);   // bring up its screen: name, targets, value
         useEncoder(e);
         if (!knobPage) outlet(0, "sel", k);
@@ -844,7 +853,7 @@ var shiftHeld = false;
 function linkShift() {
     var control = idFrom(surface.call("get_control", SHIFT_NAME));
     if (!control) control = idFrom(surface.call("register_midi_control", SHIFT_NAME, FEATURE, SHIFT_CC));
-    if (!control) { post("LC3 Mapper: could not register Shift\n"); return; }
+    if (!control) { log("could not register Shift"); return; }
     grab(SHIFT_NAME);
     shiftGrabbed = true;
     if (shiftObserver) return;
@@ -897,7 +906,7 @@ function buttonControl(p) {
 function linkButtons() {
     for (var p = 0; p < PRESETS; p++) {
         var control = buttonControl(p);
-        if (!control) { post("LC3 Mapper: could not register button " + (p + 1) + "\n"); continue; }
+        if (!control) { log("could not register button " + (p + 1)); continue; }
         grab(buttonName(p));
         grabbedButtons.push(p);
         if (!btnObservers[control]) {
@@ -912,6 +921,9 @@ function buttonPressed(p) {
     return function (args) {
         if (args[0] !== "value" || !linked) return;
         if (Number(args[1]) <= 0) return;               // on press, not on release
+        log("button " + (p + 1) + ": " + (shiftHeld ? "store preset" : knobPage ? "EDIT KNOB" :
+            editMode ? (p < SLOTS ? "map slot " : "clear slot ") + (p % SLOTS + 1) : "preset" +
+            (presetStates[p] ? "" : " (empty)")));
         if (shiftHeld) { outlet(0, "storepreset", p); flash("STORED " + (p + 1)); }
         else if (knobPage) { if (p >= SLOTS) outlet(0, "editresetrange", p % SLOTS); }
         else if (editMode) outlet(0, p < SLOTS ? "editmap" : "editclear", p % SLOTS);
@@ -969,6 +981,7 @@ function showNav() {
 function setEdit(on) {
     if (!linked || on === editMode) return;
     if (!on) {
+        log("edit mode: off");
         var wasKnob = knobPage;
         leaveEdit();
         if (wasKnob) { clearOthers = true; paint(); return; }   // the encoders back to their knobs
@@ -976,6 +989,7 @@ function setEdit(on) {
         return;
     }
     editMode = true;
+    log("edit mode: EDIT MAP");
     showPage();
     outlet(0, "lcedit", 1);          // mapper.js answers with editstate
     showEdit();
@@ -1015,6 +1029,7 @@ function rangeIsFull(s) { return editSlots[s].lo === 0 && editSlots[s].hi === 10
 function setKnobPage(on) {
     if (!linked || !editMode || on === knobPage) return;
     knobPage = on;
+    log("edit mode: " + (on ? "EDIT KNOB" : "EDIT MAP"));
     stopScrolls();
     encInUse = -1;
     outlet(0, "lcedit", on ? 2 : 1);  // mapper.js stops any mapping, sends the slots again
@@ -1138,11 +1153,15 @@ function paintKnobPage() {
 
 // An encoder of the page turned (cc 0-127)
 var kpQuiet = false;
+var kpTurnAt = [];
 
 function knobPageTurn(e, cc) {
     if (kpQuiet || KP_ENCODERS.indexOf(e) < 0) return;
     if (kpSent[e] === cc) { kpSent[e] = -1; return; }   // the position we sent, echoed
     kpSent[e] = -1;
+    var now = Date.now();
+    if (now - (kpTurnAt[e] || 0) > TURN_GAP_MS) log("EDIT KNOB turn: encoder " + (e + 1));
+    kpTurnAt[e] = now;
     useEncoder(e);
     if (e === KP_COLOR_ENC) {
         var i = Math.min(15, Math.floor(cc / 8));
@@ -1393,7 +1412,7 @@ function tryLink() {
         return;
     }
     if (linkTries >= MAX_TRIES)
-        post("LC3 Mapper: the LC3 Mapper " + (g.owner || g.busyBy) + " did not release the LC3: taken anyway\n");
+        log("the LC3 Mapper " + (g.owner || g.busyBy) + " did not release the LC3: taken anyway");
     link();
 }
 
@@ -1463,7 +1482,7 @@ function bank(n) {
     g.bank = myBank;
     if (!g.last) g.last = {};
     g.last[myBank] = myDeviceId;
-    post("LC3 Mapper: moved to bank " + myBank + ", the LC3 with it\n");
+    log("moved to bank " + myBank + ", the LC3 with it");
     if (!editMode) showIdle();
 }
 
@@ -1628,6 +1647,8 @@ function auxPressed(code) {
         var dir = !onTrackCh ? 0 : cc === TRACK_RIGHT_CC ? 1 : cc === TRACK_LEFT_CC ? -1 : 0;
         var page = !onTrackCh ? 0 : cc === PAGE_UP_CC ? 1 : cc === PAGE_DOWN_CC ? -1 : 0;
         if (Number(args[1]) <= 0) return;                            // released
+        log("key " + (page > 0 ? "Page Up" : page < 0 ? "Page Down" : dir > 0 ? "Track >" : dir < 0 ? "Track <" : "CC " + cc) +
+            (shiftHeld ? " with Shift" : "") + (knobPage ? " (EDIT KNOB)" : editMode ? " (EDIT MAP)" : ""));
         if (page > 0 && shiftHeld) {      // Shift + Page Up: show this LC3 Mapper in Live
             if (!focusTask) focusTask = new Task(safe(focus), this);
             focusTask.schedule(0);
@@ -1662,14 +1683,14 @@ function navigate() {
     navDir = navBank = 0;
     if (dir) {
         var ids = bankMembers(myBank), at = ids.indexOf(myDeviceId);
-        if (ids.length < 2 || at < 0) { post("LC3 Mapper: Track: no other LC3 Mapper in bank " + myBank + "\n"); return; }
+        if (ids.length < 2 || at < 0) { log("Track: no other LC3 Mapper in bank " + myBank); return; }
         next = ids[(at + dir + ids.length) % ids.length];
-        post("LC3 Mapper: Track " + (dir > 0 ? ">" : "<") + ": LC3 handed to the LC3 Mapper " + next + "\n");
+        log("Track " + (dir > 0 ? ">" : "<") + ": LC3 handed to the LC3 Mapper " + next);
     } else {
         var b = otherBank(page);
-        if (b === myBank) { post("LC3 Mapper: Page: no LC3 Mapper in another bank\n"); return; }
+        if (b === myBank) { log("Page: no LC3 Mapper in another bank"); return; }
         next = bankTarget(b);
-        post("LC3 Mapper: Page " + (page > 0 ? "Up" : "Down") + ": bank " + b + ", LC3 handed to the LC3 Mapper " + next + "\n");
+        log("Page " + (page > 0 ? "Up" : "Down") + ": bank " + b + ", LC3 handed to the LC3 Mapper " + next);
     }
     handOver(next);
 }
@@ -1684,7 +1705,7 @@ function focus() {
     if (selectedTrackId() !== myTrackId) view.set("selected_track", "id", myTrackId);
     view.call("select_device", "id", myDeviceId);
     new LiveAPI("live_app view").call("show_view", "Detail/DeviceChain");
-    post("LC3 Mapper: Shift + Page Up: this LC3 Mapper shown in Live\n");
+    log("Shift + Page Up: this LC3 Mapper shown in Live");
 }
 
 // The arrows move the LC3 to another LC3 Mapper
@@ -1714,7 +1735,7 @@ function takeNow() {
     if (linked) {
         // Already here, but the LC3 may not be (unplugged and plugged back, switched off and
         // on: it starts in its standalone mode): all of it again, DAW mode first
-        post("LC3 Mapper: LC3 button: linking the LC3 again (DAW mode, controls, screens)\n");
+        log("LC3 button: linking the LC3 again (DAW mode, controls, screens)");
         relink();
         return;
     }
@@ -1722,7 +1743,7 @@ function takeNow() {
     dropStaleOwner();
     if (g.owner && g.owner !== myDeviceId && g.daw) g.handAt = Date.now();   // in DAW mode: no redraw
     g.handTo = 0;
-    post("LC3 Mapper: LC3 button: taking the LC3\n");
+    log("LC3 button: taking the LC3");
     wanted = true;
     linkTries = MAX_TRIES;           // not waiting for the owner to let go: it sees us take it
     link();
@@ -1749,7 +1770,7 @@ function dropStaleOwner() {
     var stale = false;
     if (gone(g.handTo)) { g.handTo = 0; stale = true; }
     if (gone(g.owner)) {
-        post("LC3 Mapper: the LC3 Mapper " + g.owner + " that had the LC3 is gone: the LC3 is free\n");
+        log("the LC3 Mapper " + g.owner + " that had the LC3 is gone: the LC3 is free");
         g.owner = 0; g.rescue = 0; g.grabbed = ""; g.daw = false; g.busyUntil = 0;
         stale = true;
     }
@@ -1764,7 +1785,7 @@ function startup() {
     dropStaleOwner();
     if (linked || g.owner || g.handTo || wanted) return;
     if (defaultTarget() !== myDeviceId) return;
-    post("LC3 Mapper: the LC3 goes to the first LC3 Mapper of bank " + myBank + "\n");
+    log("the LC3 goes to the first LC3 Mapper of bank " + myBank);
     wanted = true;
     linkTries = 0;
     if (!linkTask) linkTask = new Task(safe(tryLink), this);
@@ -1783,7 +1804,7 @@ function settle() {
     if (settleCount < SETTLE_OPEN_MS.length) settleTask.schedule(SETTLE_OPEN_MS[settleCount++]);
     if (linked || g.owner || g.handTo || wanted) return;
     if (defaultTarget() !== myDeviceId) return;
-    post("LC3 Mapper: nobody has the LC3 since the Set opened: taking it\n");
+    log("nobody has the LC3 since the Set opened: taking it");
     wanted = true;
     linkTries = 0;
     if (!linkTask) linkTask = new Task(safe(tryLink), this);
@@ -1797,7 +1818,7 @@ var giveBackTask = null;
 function giveBack() {
     var g = sharedState();
     if (linked || !handedTo || g.owner || g.handTo !== handedTo) { handedTo = 0; return; }
-    post("LC3 Mapper: the LC3 Mapper " + handedTo + " did not take the LC3: taken back\n");
+    log("the LC3 Mapper " + handedTo + " did not take the LC3: taken back");
     handedTo = 0;
     g.handTo = 0;
     wanted = true;
@@ -1824,6 +1845,7 @@ var bankRevSeen = -1;
 function poll() {
     pollTask.schedule(POLL_MS);              // first: an error below must not stop the poll
     var g = sharedState();
+    checkStall(g);
     if (++pollCount % 10 === 0) {            // once a second
         checkMoved();                        // moved without a selection change
         checkSurface(g);
@@ -1843,6 +1865,20 @@ function poll() {
     }
 }
 
+// The poll runs every POLL_MS on Max's low-priority thread, as the Live API does: when it runs
+// late, Live kept that thread busy (a device added or deleted, a Set loading...). Logged once
+// per freeze, by the first LC3 Mapper that sees it, with how long it lasted.
+var STALL_MS = 300;
+var lastPollAt = 0;
+
+function checkStall(g) {
+    var now = Date.now(), late = lastPollAt ? now - lastPollAt - POLL_MS : 0;
+    lastPollAt = now;
+    if (late < STALL_MS || g.stallLogged > now - late) return;
+    g.stallLogged = now;
+    log("stall: Live busy for " + late + " ms (" + mapperIds().length + " LC3 Mappers in the Set)");
+}
+
 // Once a second. Linked: Live made its control surfaces again (the LC3 unplugged and plugged
 // back, its MIDI ports changed): linked again on the new MaxForLive surface (one get). To take
 // the LC3 but the surface was missing (Live still starting): tried again.
@@ -1852,11 +1888,11 @@ function checkSurface(g) {
         if (key === surfacesSeen) { if (pollCount % (PROBE_EVERY * 10) === 0) probeLC3(); return; }
         surfacesSeen = key;
         if (!findSurface()) { status("No MaxForLive", THEME.error); return; }
-        post("LC3 Mapper: Live's control surfaces changed: linking the LC3 again\n");
+        log("Live's control surfaces changed: linking the LC3 again");
         relink();
     } else if (wanted && !g.owner && !(g.busyUntil > Date.now())) {
         if (surfacesKey() === surfacesSeen) return;     // still no MaxForLive surface
-        post("LC3 Mapper: a control surface came up: taking the LC3\n");
+        log("a control surface came up: taking the LC3");
         link();
     }
 }
@@ -1890,7 +1926,7 @@ function probeLC3() {
 function probeReply(args) {
     var a = [].concat(args === undefined || args === null ? [] : args);
     var text = a.join(" ");
-    if (!probeLogged) { probeLogged = true; post("LC3 Mapper: LC3 probe: " + (text || "(empty)") + "\n"); }
+    if (!probeLogged) { probeLogged = true; log("LC3 probe: " + (text || "(empty)")); }
     if (/timeout/.test(text)) return lc3Answered(false);
     var nums = [];
     for (var i = 0; i < a.length; i++) if (!isNaN(Number(a[i]))) nums.push(Number(a[i]));
@@ -1902,7 +1938,7 @@ function lc3Answered(yes) {
     if (!yes) {
         if (++probeMisses >= 2 && lc3Seen !== "absent") {
             lc3Seen = "absent";
-            post("LC3 Mapper: the LC3 does not answer (switched off or unplugged?)\n");
+            log("the LC3 does not answer (switched off or unplugged?)");
         }
         return;
     }
@@ -1910,7 +1946,7 @@ function lc3Answered(yes) {
     var was = lc3Seen;
     lc3Seen = "present";
     if (was !== "absent" || !linked || Date.now() - lastRelinkAt < RELINK_MIN_MS) return;
-    post("LC3 Mapper: the LC3 answers again (switched on or plugged in): linking it again\n");
+    log("the LC3 answers again (switched on or plugged in): linking it again");
     relink();
 }
 
@@ -1929,7 +1965,7 @@ function rescue(g) {
     if (!target) { g.rescue = 0; return; }
     if (target !== myDeviceId) return;
     g.rescue = 0;
-    post("LC3 Mapper: the LC3 Mapper that had the LC3 was deleted: taking it\n");
+    log("the LC3 Mapper that had the LC3 was deleted: taking it");
     wanted = true;
     linkTries = 0;
     if (!linkTask) linkTask = new Task(safe(tryLink), this);
@@ -1943,7 +1979,7 @@ function takeover(id) {
     if (!ready || Number(id) !== myDeviceId || linked) return;
     var g = sharedState();
     if (g.handTo === myDeviceId) g.handTo = 0;
-    post("LC3 Mapper: taking the LC3 (handed over)\n");
+    log("taking the LC3 (handed over)");
     wanted = true;
     linkTries = 0;
     if (!linkTask) linkTask = new Task(safe(tryLink), this);
@@ -1959,6 +1995,7 @@ function bang() {
     dropStaleOwner();
     if (mapperIds().length === 0) { sharedState().bank = 0; sharedState().last = {}; }   // a new Set
     registerMapper();
+    if (!startTask) log("start: " + mapperIds().length + " LC3 Mappers in the Set, LC3 with " + (sharedState().owner || "nobody"));
     if (!startTask) {
         startTask = new Task(safe(startup), this);
         startTask.schedule(START_MS);
@@ -2052,6 +2089,7 @@ function presetstate(p, st) {
 // the last LC3 Mapper of the Set: the LC3 is let go entirely (controls released, standalone).
 function notifydeleted() {
     var g = sharedState();
+    log("deleted" + (linked ? " (it had the LC3)" : ""));
     var had = linked;
     unregisterMapper();
     var others = mapperIds().length > 0;
@@ -2071,7 +2109,7 @@ function notifydeleted() {
         }
         releaseAll();
         g.owner = 0;
-        post("LC3 Mapper: the last LC3 Mapper of the Set deleted: the LC3 let go\n");
+        log("the last LC3 Mapper of the Set deleted: the LC3 let go");
     } else if (had) g.rescue = Date.now();      // the others find who takes it
     if (others && grabbedNames().length) {
         // Live may drop this device's grabs with it: the owner grabs its controls again

@@ -134,7 +134,7 @@ def layout_for(n):
     return rects
 
 
-VERSION = "2.4"
+VERSION = "2.5"
 DESCRIPTION = (f"LC3 Mapper {VERSION}, by MAIIRE. Made for the Novation Launch Control 3 hardware "
                "controller: binds the Launch Control 3 to up to 16 knobs, each mapped to up to 4 "
                "parameters anywhere in the Live Set (each with its own range), with 8 presets. The "

@@ -83,6 +83,24 @@ var DEFAULT_COLOR = 15;  // grey
 var COLOR_NAMES = ["Red", "Orange", "Amber", "Yellow", "Lime", "Green", "Mint", "Cyan",
                    "Sky", "Blue", "Indigo", "Violet", "Purple", "Magenta", "Pink", "Grey"];
 
+// ---------------------------------------------------------------- the log
+// One line per event in the Max window, as launchcontrol.js writes them (see LOGS.md):
+// "LC3M <device id>.M <hh:mm:ss.mmm> <event>". One line per action, never one per value.
+function two(n) { return (n < 10 ? "0" : "") + n; }
+
+function log(msg) {
+    var d = new Date(), ms = d.getMilliseconds();
+    post("LC3M " + (thisDeviceId || 0) + ".M " + two(d.getHours()) + ":" + two(d.getMinutes()) + ":" +
+         two(d.getSeconds()) + "." + (ms < 100 ? "0" : "") + two(ms) + " " + msg + "\n");
+}
+
+// The live.remote~ that drive a parameter now (64: 16 knobs x 4 slots, built in)
+function activeRemotes() {
+    var n = 0;
+    for (var k = 0; k < MAX_KNOBS; k++) for (var s = 0; s < SLOTS; s++) if (targets[k][s].id) n++;
+    return n;
+}
+
 function paletteRGB(i) {
     var h = PALETTE[i];
     return [parseInt(h.substr(0, 2), 16) / 255, parseInt(h.substr(2, 2), 16) / 255,
@@ -497,6 +515,8 @@ function sendBank() {
 
 // ---------------------------------------------------------------- inlet
 
+var started = false;
+
 function bang() {
     // Called again after every preset load and device save: stay idempotent.
     thePatcher = this.patcher;
@@ -505,6 +525,10 @@ function bang() {
     if (pendingState !== null) {
         applyState(pendingState);
         pendingState = null;
+    }
+    if (!started) {
+        started = true;
+        log("start: " + knobCount + " knobs, " + activeRemotes() + " live.remote~ of " + MAX_KNOBS * SLOTS + " with a target");
     }
     applyAllIds();
     sendAllValues();
@@ -733,9 +757,9 @@ function checkBanks() {
             }
             parts.push(name + " [" + names.join(", ") + "]");
         }
-        if (n !== banksMade) post("LC3 Mapper Push: Live sees " + n + " banks: " + parts.join("; ") + "\n");
+        if (n !== banksMade) log("Push: Live sees " + n + " banks: " + parts.join("; "));
     } catch (e) {
-        post("LC3 Mapper Push: could not read the banks: " + e + "\n");
+        log("Push: could not read the banks: " + e);
     }
 }
 
@@ -743,6 +767,7 @@ function count(i) {
     var n = COUNTS[Math.max(0, Math.min(COUNTS.length - 1, Math.floor(i)))];
     if (n === knobCount) return;
     knobCount = n;
+    if (ready) log("knob count: " + n);
     if (editKnob >= knobCount) {
         editKnob = 0;
         setListening(-1);
@@ -768,13 +793,16 @@ function gear(v) {
 // The Bank menu (0-3): the LC3 Mapper's bank 1-4 (launchcontrol.js moves the LC3 along if it
 // is here). Live stores the menu's value: it comes again at load.
 function bankmenu(i) {
-    lc3Bank = Math.max(1, Math.min(4, Math.floor(Number(i)) + 1));
+    var b = Math.max(1, Math.min(4, Math.floor(Number(i)) + 1));
+    if (ready && b !== lc3Bank) log("bank: " + b);
+    lc3Bank = b;
     sendBank();
 }
 
 // The LC3 button: bring the Launch Control 3 here
 function takelc3(v) {
     if (v !== undefined && !Number(v)) return;     // (released)
+    log("LC3 button clicked");
     outlet(4, "takelc3");
 }
 
@@ -792,6 +820,7 @@ function rename() {
     if (args[0] === "text") args.shift();
     var name = args.join(" ").replace(/^\s+|\s+$/g, "").substring(0, NAME_MAX);
     if (name === knobName(editKnob)) return;
+    log("knob " + (editKnob + 1) + " renamed: " + name);
     names[editKnob] = (name === "Knob " + (editKnob + 1)) ? "" : name;
     refreshEditor();
     notifyclients();
@@ -833,6 +862,7 @@ function resetknob() {
     if (!ready) return;
     setListening(-1);
     popOpen = false;
+    log("knob " + (editKnob + 1) + " reset");
     resetKnobState(editKnob);
     refreshEditor();
     refreshKnobColors();
@@ -879,7 +909,7 @@ function resetall() {
     refreshKnobColors();
     refreshPresets();
     notifyclients();
-    post("LC3 Mapper: all knobs reset\n");
+    log("all knobs reset, " + activeRemotes() + " live.remote~ with a target");
 }
 
 // ---------------------------------------------------------------- LC3 edit mode
@@ -992,6 +1022,7 @@ function clear(s) {
     if (s < 0 || s >= SLOTS) return;
     var t = targets[editKnob][s];
     if (!t.id && listenSlot !== s) return;   // inactive button
+    if (t.id) log("knob " + (editKnob + 1) + " slot " + (s + 1) + " cleared: " + t.label + " (" + (activeRemotes() - 1) + " live.remote~ with a target)");
     if (t.id) outlet(1, remoteIndex(editKnob, s), "id", 0);
     t.id = 0; t.path = ""; t.label = "";
     if (listenSlot === s) setListening(-1);
@@ -1061,6 +1092,7 @@ function assign(s, id, api) {
     if (first && !names[editKnob]) names[editKnob] = autoName(t.label);
     sendId(editKnob, s);
     sendValue(editKnob, s);
+    log("knob " + (editKnob + 1) + " slot " + (s + 1) + " mapped: " + t.label + " (" + activeRemotes() + " live.remote~ with a target)");
     refreshEditor();
     notifyclients();
 }
@@ -1074,6 +1106,7 @@ function paramFirst(label) {
 }
 
 function refuse(s, msg, status, detail) {
+    log("knob " + (editKnob + 1) + " slot " + (s + 1) + " not mapped: " + msg);
     setSlotText(s, msg, THEME.error);
     sendEditState(status, detail, true);
     outlet(2, 1);                    // live.map stopped at the click: listen again
@@ -1103,6 +1136,7 @@ function refreshPaths(count) {
         if (!t.id) continue;
         var api = apiForId(t.id);
         if (!api) {                   // target was deleted
+            log("knob " + (k + 1) + " slot " + (s + 1) + ": its target is gone (" + t.label + ")");
             t.id = 0; t.path = ""; t.label = "";
             changed = true;
             continue;
@@ -1127,6 +1161,7 @@ function tracksChanged() {
 
 function pbtn(p) {
     if (!ready || p < 0 || p >= PRESETS) return;
+    log("preset " + (p + 1) + ": " + (storeMode ? "stored" : presets[p] ? "recalled" : "empty, nothing done"));
     if (storeMode) {
         storePreset(p);
         storeMode = false;
@@ -1139,6 +1174,7 @@ function pbtn(p) {
 // Shift + a bottom button on the Launch Control: save the knobs in preset p.
 function storepreset(p) {
     if (!ready || p < 0 || p >= PRESETS) return;
+    log("preset " + (p + 1) + ": stored (Shift on the LC3)");
     storePreset(p);
     storeMode = false;
     refreshPresets();
@@ -1206,7 +1242,7 @@ function unit(v, def) { return typeof v === "number" && v === v ? Math.max(0, Ma
 function applyState(str) {
     var data;
     try { data = JSON.parse(str); } catch (e) { data = null; }
-    if (!data || typeof data !== "object") { post("LC3 Mapper: bad saved state\n"); return; }
+    if (!data || typeof data !== "object") { log("bad saved state"); return; }
     if (data.t === undefined) data = { t: data, p: [] };          // format before presets (a list)
     for (var p = 0; p < PRESETS; p++) presets[p] = (data.p && data.p[p]) ? data.p[p] : null;
     for (var k = 0; k < MAX_KNOBS; k++) names[k] = (data.n && data.n[k]) ? String(data.n[k]) : "";
@@ -1218,6 +1254,7 @@ function applyState(str) {
     data = data.t || [];
     for (k = 0; k < MAX_KNOBS; k++)
         for (var s = 0; s < SLOTS; s++) targets[k][s] = emptySlot();
+    var lost = [];
     for (var i = 0; i < data.length; i++) {
         var e = data[i];
         if (!e || !(e[0] >= 0 && e[0] < MAX_KNOBS) || !(e[1] >= 0 && e[1] < SLOTS)) continue;
@@ -1225,9 +1262,11 @@ function applyState(str) {
         t.lo = unit(e[3], 0); t.hi = unit(e[4], 1);
         if (!e[2]) continue;
         var api = new LiveAPI(e[2]);
-        if (!api || Number(api.id) === 0) continue;   // target no longer exists
+        if (!api || Number(api.id) === 0) { lost.push((e[0] + 1) + "/" + (e[1] + 1)); continue; }   // target no longer exists
         t.id = Number(api.id);
         t.path = e[2];
         t.label = describeParam(api);
     }
+    log("saved state loaded: " + activeRemotes() + " targets found" +
+        (lost.length ? ", " + lost.length + " not found (knob/slot " + lost.join(" ") + ")" : ""));
 }

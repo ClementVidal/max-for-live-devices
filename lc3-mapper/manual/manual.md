@@ -289,9 +289,22 @@ device's Live presets. Which LC3 Mapper each bank was last on is not saved.
 | A parameter is refused when mapping | It is already on another knob (`Already on ...`), or it belongs to LC3 Mapper itself. |
 | The LC3 stopped controlling LC3 Mapper after Mode + Function | Those buttons switch the LC3 to another of its own modes. Do not use them with LC3 Mapper. Click the LC3 button on an LC3 Mapper to link it again. |
 | The LC3 is plugged in and in its normal mode, but the LC3 button says `LC3 linked` | The LC3 was unplugged or switched off, and restarted in its normal mode. Click `LC3 linked`: the LC3 is linked again. |
+| Something did not work as expected | Open the Max Console (click Edit on LC3 Mapper's title bar, then in Max: *Window > Max Console*, Cmd+M): each LC3 Mapper writes there one line per event, with the time (see *The log*). Copy the last lines and send them with a description of what you did. |
 | Track < > or Page Up / Down are off and do nothing | There is nowhere to go: no other LC3 Mapper in this bank, or no other bank with LC3 Mappers. |
 
+### The log
+
+Each LC3 Mapper writes what happens in the Max Console (Max's window of messages), one line per event: when it starts,
+links or hands over the LC3, a turn, a button or an arrow on the LC3, a target mapped or
+cleared, a preset recalled or stored. A line starts with `LC3M`, the device's id (each LC3
+Mapper has its own), `L` (the LC3) or `M` (the device), and the time. When Live keeps Max for
+Live waiting, for example while a device is added, a `stall` line says for how long. Moving a
+knob with the mouse or by automation writes nothing.
+
 ## Version history
+
+- **2.5** (2026-12-20): each LC3 Mapper writes a log of what happens in the Max Console (see
+  *The log*, under Troubleshooting).
 
 - **2.4** (2026-12-19): the LC3 is linked again after it is unplugged or switched off.
   - Clicking `LC3 linked` links the LC3 again from scratch (before, it did nothing).
