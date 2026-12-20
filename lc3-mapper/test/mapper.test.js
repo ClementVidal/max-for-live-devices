@@ -721,8 +721,7 @@ Object.keys(expected).forEach(function (name) {
     assert.deepStrictEqual(built[name], Array.prototype.slice.call(expected[name]), "layout of " + name);
 });
 
-// ---- the knobs' names in Live: the short names take them (unique); the long names stay
-// "Knob N" (Live reads them once, at load), and so do the Push banks
+// ---- the knobs' names in Live: the parameters take them (unique), the Push banks follow
 function runParams() { vm.runInContext("paramTask", sandbox).run(); }
 m.sel(0); m.rename("text", "Cutoff");
 m.sel(1); m.rename("text", "Cutoff");                 // the same name: made unique
@@ -731,20 +730,26 @@ m.sel(3); m.rename("text");                           // no name: "Knob 4"
 m.sel(4); m.rename("text", "Knob 4");                 // another knob's default name
 deviceBanks = [];
 runParams();
+assert.strictEqual(uiState["knob_0._parameter_longname"], "Cutoff");
 assert.strictEqual(uiState["knob_0._parameter_shortname"], "Cutoff");
-assert.strictEqual(uiState["knob_1._parameter_shortname"], "Cutoff (2)");
-assert.strictEqual(uiState["knob_2._parameter_shortname"], "Store (3)");
-assert.strictEqual(uiState["knob_3._parameter_shortname"], "Knob 4");
-assert.strictEqual(uiState["knob_4._parameter_shortname"], "Knob 4 (5)");
-assert.strictEqual(uiState["knob_0._parameter_longname"], undefined, "the long name is never changed");
+assert.strictEqual(uiState["knob_1._parameter_longname"], "Cutoff (2)");
+assert.strictEqual(uiState["knob_2._parameter_longname"], "Store (3)");
+assert.strictEqual(uiState["knob_3._parameter_longname"], "Knob 4");
+assert.strictEqual(uiState["knob_4._parameter_longname"], "Knob 4 (5)");
+assert.strictEqual(deviceBanks[0].params[0], "Cutoff", "Push banks name the renamed parameters");
+assert.strictEqual(deviceBanks[0].params[1], "Cutoff (2)");
 var names16 = vm.runInContext("paramNames()", sandbox);
+assert.strictEqual(names16.length, 16);
 assert.strictEqual(new Set(names16.map(function (n) { return n.toLowerCase(); })).size, 16, "all unique");
-uiState["knob_0._parameter_shortname"] = "untouched";
+// nothing changed: nothing sent again
+uiState["knob_0._parameter_longname"] = "untouched";
 runParams();
-assert.strictEqual(uiState["knob_0._parameter_shortname"], "untouched", "only names that change are sent");
+assert.strictEqual(uiState["knob_0._parameter_longname"], "untouched", "only names that change are sent");
+uiState["knob_0._parameter_longname"] = "Cutoff";
 m.sel(0); m.rename("text", "Resonance");
 runParams();
-assert.strictEqual(uiState["knob_0._parameter_shortname"], "Resonance");
+assert.strictEqual(uiState["knob_0._parameter_longname"], "Resonance", "renamed: the same parameter, new name");
+assert.strictEqual(deviceBanks[0].params[0], "Resonance");
 
 // ---- a long name under a dial scrolls while hovered, then comes back
 m.sel(5); m.rename("text", "Filter Frequency");

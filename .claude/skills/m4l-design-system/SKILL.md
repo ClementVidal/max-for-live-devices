@@ -483,10 +483,12 @@ This is the single source of truth for how devices look. When you build or chang
 - 2026-12-17, **LC3 Mapper 2.1**: a `live.menu` needs about 18 px beside its text (the triangle
   and margins): at 42 wide, `Bank 1` showed as `Ban...`. Sidebar row: Store (10, 126, 32 × 17),
   Bank menu (44, 126, 50 × 17). Size a menu for its longest item plus 18 px.
-- 2026-12-20, **LC3 Mapper 2.5**: **Live parameter names cannot follow the names given in the
-  device**: Live reads a parameter's long name once, when the device loads (tried in Live: an
-  automation lane kept `Knob 1`; changing it later is unsupported and can put Live and Max out
-  of step). Only the short name (display) is set from JS (`_parameter_shortname`), unique in the
-  device. A hover area over a name (an invisible `v8ui`, `onidle` / `onidleout`) was tried: its
-  embedded code, as written by build.py, did not load in Max ("a project without a name is
-  like a day without sunshine. fatal."). Not used until the format Max saves is known.
+- 2026-12-19, **LC3 Mapper 2.5**: **hover area**: an invisible `v8ui` (draws nothing, embedded
+  JS, `onidle` / `onidleout` / `onclick`) over an item's name, in front of it, same rect. It
+  says when the mouse is over the name and takes its clicks (it selects the item, as the name
+  did). A name longer than its box (about 9 characters in a 56 px knob name at 9 pt) scrolls
+  while hovered: a pause of 5 steps, then one character every 150 ms, round with 3 spaces
+  between the end and the start again; the whole name comes back when the mouse leaves.
+  **Live parameter names follow the names given in the device** (`_parameter_longname` and
+  `_parameter_shortname` set from JS once the name rests, unique in the device: a taken name
+  gets the item's number in brackets).
