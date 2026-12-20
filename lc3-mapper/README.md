@@ -18,8 +18,8 @@ LEDs follow the knobs, and most of the mapping is done from the hardware, withou
 
 Choose 2, 4, 8 or 16 knobs, then select a knob and click Map, then a parameter in Live. A
 target has a min and a max (min above max reverses it); a parameter can belong to one knob only.
-Each knob gets a name and one of Live's 16 clip colours, and is a Live parameter under that
-name (in automation lanes and on Push) that can be automated or MIDI-mapped.
+Each knob gets a name and one of Live's 16 clip colours, and is a Live parameter
+(`Knob 1` … `Knob 16`) that can be automated or MIDI-mapped.
 
 ### Presets
 

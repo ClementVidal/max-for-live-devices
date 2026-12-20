@@ -12,12 +12,13 @@ How the device is built and how its pieces work together. For what it does, see
   manual has its own version history). Update and rebuild it for every version.
 - `LC3 Mapper.amxd`: the device, **generated**. Do not edit it by hand; commit it with the
   sources.
-- `build.py`: builds the device with MaxPyLang and embeds `mapper.js` and `launchcontrol.js` as `[v8 @embed 1]`, `hover.js` as `[v8ui @embed 1]`.
+- `build.py`: builds the device with MaxPyLang and embeds both JS files as `[v8 @embed 1]`.
   `.venv/bin/python lc3-mapper/build.py` from the repo root.
 - `mapper.js`: the device (knobs, targets, ranges, presets, saving, layout, Push banks).
 - `launchcontrol.js`: the Launch Control 3.
-- `hover.js`: the invisible area over each knob's name (16 `v8ui @embed 1`, added to the
-  file by `build.py`, which MaxPyLang does not know): tells `mapper.js` it is hovered or clicked.
+- `hover.js`: an invisible area for over each knob's name (`v8ui`): tells `mapper.js` it is
+  hovered or clicked (`hov k hover 1/0`, `hov k click`), for the name to scroll. **Not in the
+  device yet**: embedded as `build.py` wrote it, Max did not load it.
 - `test/*.test.js`: tests outside Max, with a fake `LiveAPI`:
   `node lc3-mapper/test/mapper.test.js` and `node lc3-mapper/test/launchcontrol.test.js`.
   `mapper.test.js` also checks that `mapper.js`'s layout (`LAYOUT`) matches the built device:

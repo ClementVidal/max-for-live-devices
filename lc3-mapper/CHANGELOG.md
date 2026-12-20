@@ -5,12 +5,10 @@ One entry per version (`VERSION` in `build.py`), newest first. The workflow
 release: keep the format `- **<VERSION>** (date): ...`, with details in a sub-list indented by
 two spaces.
 
-- **2.5** (2026-12-19): the knobs' names in Live, and long names readable in the device.
-  - Each knob's Live parameter takes the knob's name: automation lanes, Live's parameter list
-    and Push show `Cutoff` instead of `Knob 1`. Renaming a knob renames the same parameter, so
-    its automation and MIDI mappings stay. Names are unique in the device: a name already taken
-    gets the knob's number (`Cutoff (2)`).
-  - A knob name too long for the space under its dial scrolls while the mouse is over it.
+- **2.5** (2026-12-20): each knob's Live parameter takes the knob's name as its **short name**
+  (the name Live may show for display), made unique in the device (a name already taken gets
+  the knob's number, `Cutoff (2)`). Its full name stays `Knob 1` .. `Knob 16`: Live reads it
+  only when the device loads, so automation lanes keep showing it.
 - **2.4** (2026-12-19): the Launch Control 3 is linked again after it is unplugged or switched
   off.
   - The device's **LC3 linked** button links the LC3 again from scratch when clicked: DAW mode,

@@ -162,7 +162,6 @@ function layoutFor(n) {
         r["sel_" + k] = [x + L.name[0], y + L.name[1], L.name[2], L.name[3]];
         r["bar_" + k] = [x + L.bar[0], y + L.bar[1], L.bar[2], L.bar[3]];
         r["hit_" + k] = [x + L.hit[0], y + L.hit[1], L.hit[2], L.hit[3]];
-        r["hov_" + k] = r["sel_" + k];                 // the hover area: over the name
     }
     var cx = cardX(n);
     for (var e in L.editor) {
@@ -429,7 +428,7 @@ function setHidden(name, hide) {
 
 // What is shown: the knobs in use, the editor card (or the palette in it), or the Settings
 function applyVisibility() {
-    var cell = ["knob_", "sel_", "bar_", "hit_", "hov_"], k, c, i;
+    var cell = ["knob_", "sel_", "bar_", "hit_"], k, c, i;
     for (k = 0; k < MAX_KNOBS; k++)
         for (c = 0; c < cell.length; c++) setHidden(cell[c] + k, settingsOpen || k >= knobCount);
     for (var e in LAYOUT.editor) setHidden(e, settingsOpen);
@@ -472,12 +471,11 @@ function refreshKnobNames() {
 }
 
 // ---------------------------------------------------------------- the knobs' names in Live
-// Each knob is a Live parameter, made as "Knob 1" .. "Knob 16". Live (automation lanes, the
-// parameter list, Push) shows it under the knob's name instead: its long and short names are
-// set to it once it rests (PARAM_MS). Only the name changes: the parameter stays the same one,
-// so its automation, MIDI mappings and Push banks stay with it. A parameter's name must be
-// unique in the device: a name already taken (by another knob or one of the device's own
-// parameters) gets the knob's number, "Cutoff (3)".
+// Each knob is a Live parameter, "Knob 1" .. "Knob 16". Live reads a parameter's long name
+// once, when the device loads: changing it afterwards is not supported (checked in Live 2.5:
+// automation lanes kept "Knob 1"; Live and Max can then disagree on the name). The short name
+// is only for display and may change: it is set to the knob's name once it rests (PARAM_MS).
+// Kept unique in the device all the same: a name already taken gets the knob's number.
 var PARAM_MS = 300;
 var PARAM_MAX = 28;
 var OWN_PARAMS = ["Knob Count", "Store", "Bank", "Take LC3", "Settings", "Color", "Reset Knob",
@@ -490,7 +488,6 @@ var OWN_PARAMS = ["Knob Count", "Store", "Bank", "Take LC3", "Settings", "Color"
 })();
 var paramShown = [];              // per knob: the name Live has now ("" until set)
 var paramTask = null;
-var paramWarned = false;
 
 // The parameter name of each knob: its name, made unique
 function paramNames() {
@@ -513,31 +510,21 @@ function paramNamesLater() {
 }
 
 function applyParamNames() {
-    var want = paramNames(), changed = false;
+    var want = paramNames();
     for (var k = 0; k < MAX_KNOBS; k++) {
         if (want[k] === paramShown[k]) continue;
         var o = ui("knob_" + k);
         if (!o) continue;
-        o.message("_parameter_longname", want[k]);
         o.message("_parameter_shortname", want[k]);
-        // what the dial says it is now (if Live refused the name, the banks must not use it)
-        var now = String([].concat(o.getattr("_parameter_longname")).join(" "));
-        if (now !== want[k] && !paramWarned) {
-            paramWarned = true;
-            post("LC3 Mapper: knob " + (k + 1) + "'s parameter name is '" + now + "', not '" + want[k] + "'\n");
-        }
-        paramShown[k] = now || ("Knob " + (k + 1));
-        changed = true;
+        paramShown[k] = want[k];
     }
-    if (changed) sendBanks();                // Push banks name the parameters
 }
 
-function paramName(k) { return paramShown[k] || ("Knob " + (k + 1)); }
-
 // ---------------------------------------------------------------- a long name, hovered
-// The name under a dial shows about LABEL_FIT characters. Hovering it (an invisible v8ui over
-// it, see hover.js: "hov k hover 1/0", "hov k click") scrolls a longer name through it, from
-// the start again once it has gone round; leaving it puts the name back.
+// The name under a dial shows about LABEL_FIT characters. Hovering it ("hov k hover 1/0",
+// "hov k click": meant for an invisible v8ui over the name, see hover.js; not in the device
+// yet: its embedded code did not load in Max) scrolls a longer name through it, from the start
+// again once it has gone round; leaving it puts the name back.
 var LABEL_FIT = 9;
 var SCROLL_STEP_MS = 150, SCROLL_PAUSE = 5;   // steps waited at the start
 var hoverKnob = -1, scrollAt = 0, scrollWait = 0;
@@ -815,7 +802,7 @@ function banks(what, n) {
     for (var first = 0; first < knobCount; first += 8) {
         var last = Math.min(knobCount, first + 8);
         var params = [];
-        for (var k = first; k < first + 8; k++) params.push(k < last ? paramName(k) : "-");
+        for (var k = first; k < first + 8; k++) params.push(k < last ? "Knob " + (k + 1) : "-");
         var name = knobCount <= 8 ? "Knobs" : "Knobs " + (first + 1) + "-" + last;
         outlet.apply(this, [5, "new", b++, name].concat(params));
     }
