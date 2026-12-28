@@ -1,0 +1,75 @@
+# GitHub releases of the devices, made when a version reaches main. For each device folder (a
+# folder at the root with a build.py), see .github/scripts/device_releases.py:
+#
+# - one release per version, tag <device>-v<VERSION> (VERSION in its build.py): the version's
+#   entry of the device's CHANGELOG.md as its text, and a zip <Name>-<VERSION>.zip of
+#   the device's .amxd and manual PDF (a zip keeps their names: GitHub turns spaces in an
+#   attached file's name into dots, and Live names a device after its file);
+# - one release per device, tag <device>-latest, whose zip <Name>.zip is replaced at each new
+#   version. Its download link never changes, for a website:
+#   https://github.com/<owner>/<repo>/releases/download/<device>-latest/<Name>.zip
+#
+# Devices whose version has its release already only get its text again (the changelog entry may
+# have been edited since): each device has its own pace.
+# No release is marked "Latest": that label is one per repository, and would jump from device
+# to device.
+name: Device releases
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: device-releases
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Release the device versions, update each device's latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/device_releases.py "$RUNNER_TEMP/out" > "$RUNNER_TEMP/devices.tsv"
+          while IFS=$'\t' read -r device tag title notes zipv ltag ltitle lnotes zipl; do
+            # this version's release
+            if ! gh release view "$tag" > /dev/null 2>&1; then
+              echo "$tag: releasing"
+              gh release create "$tag" "$zipv" --target "$GITHUB_SHA" --title "$title" \
+                --notes-file "$notes" --latest=false
+            else
+              assets="$(gh release view "$tag" --json assets -q '.assets[].name')"
+              if ! grep -qxF "$(basename "$zipv")" <<< "$assets"; then
+                echo "$tag: released before the zips: zip attached, loose files removed"
+                gh release upload "$tag" "$zipv"
+                for a in $(grep -E '\.(amxd|pdf)$' <<< "$assets" || true); do
+                  gh release delete-asset "$tag" "$a" --yes
+                done
+              else
+                echo "$tag: already released"
+              fi
+              gh release edit "$tag" --notes-file "$notes"     # a changelog entry edited since
+            fi
+            # the device's latest release: same tag and zip name for every version
+            current="$(gh release view "$ltag" --json name -q .name 2> /dev/null || true)"
+            if [ -z "$current" ]; then
+              echo "$ltag: created"
+              gh release create "$ltag" "$zipl" --target "$GITHUB_SHA" --title "$ltitle" \
+                --notes-file "$lnotes" --latest=false
+            elif [ "$current" != "$ltitle" ]; then
+              echo "$ltag: now $title"
+              gh release upload "$ltag" "$zipl" --clobber
+              gh release edit "$ltag" --title "$ltitle" --notes-file "$lnotes" --latest=false
+            else
+              echo "$ltag: up to date"
+              gh release edit "$ltag" --notes-file "$lnotes"
+            fi
+          done < "$RUNNER_TEMP/devices.tsv"

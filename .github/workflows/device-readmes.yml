@@ -1,0 +1,16 @@
+# Checks that each device's README.md keeps its fixed sections (see .github/scripts/device_readme.py):
+# code reads them, e.g. to fill a website.
+name: Device READMEs
+
+on:
+  push:
+    paths: ["*/README.md", "*/build.py", ".github/scripts/device_readme.py"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/scripts/device_readme.py
