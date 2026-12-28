@@ -11,7 +11,7 @@ recordings: four strings, bows with rosin, a bridge and a wooden body, simulated
 of real instruments. It plays up to four notes at once, each with its own bow. It is made for MPE
 pads: pressure draws the bow, sliding moves it between the fingerboard and the bridge, bending
 glides from note to note and rocking the finger is the vibrato. It also plays from any keyboard or
-clip, and it is built to run on Push 3 standalone.
+clip, and it runs on Push 3 standalone.
 
 ## Details
 
@@ -50,7 +50,7 @@ MIDI-mapped.
 ## Requirements
 
 - Ableton Live 12.4 Suite (or Standard with Max for Live), Max 9.1.4
-- macOS, or Push 3 standalone (not yet tried on the hardware)
+- macOS, or Push 3 standalone
 - Optional: MPE pads or keys, such as Push 3
 
 ## Links

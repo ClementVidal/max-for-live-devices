@@ -68,4 +68,5 @@ semitone that undoes the flattening by the bow. `test_port.py` turns the first t
   `live.banks` acts on Push.
 - CPU: in C, one note takes 2.0 % of a 2.3 GHz Xeon core, four take 2.6 % (Eco 1.5 and 2.0 %):
   the four strings are always computed, more notes only add bows. For one note, by instructions: delay
-  line reads and their weights a third, body a fifth, the rest spread thin. Not measured in `gen~` or on Push.
+  line reads and their weights a third, body a fifth, the rest spread thin. The user runs it in Live and on Push 3
+  standalone and finds the CPU fine; the figure there was not noted.
