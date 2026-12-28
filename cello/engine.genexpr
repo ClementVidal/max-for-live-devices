@@ -68,11 +68,16 @@ History ml$i(0); History mr$i(0); History ma$i(0); History mb$i(0); History m1$i
 History gsum(0); History hbl1(0); History hbl2(0); History hbr1(0); History hbr2(0); History hk(0); History tonek(0); History hlevto(1); History srinit(0); History osinit(0);
 History ctl(0); History ctlodd(0); History wpos(0); History evread(0);
 History hnheld(0); History hmod(0); History hvoices(0); History hage(0); History hlead(0);
-History hquiet(1); History hredo(0); History hdc(0); History htone(0); History htonel(0); History hlev(1);
+History hquiet(1); History hdip(1); History holdl(0); History holdr(0); History hredo(0); History hdc(0); History htone(0); History htonel(0); History hlev(1);
 History mpress(0); History mslide(0.5); History mbend(0.5);
 
 // ---------------------------------------------------------------- setup, at a new sample rate or quality
-osn = (eco > 0.5 || samplerate > 70000.0) ? 1.0 : 2.0;
+goalos = (eco > 0.5 || samplerate > 70000.0) ? 1.0 : 2.0;
+osn = goalos; dip = hdip;
+// another Quality restarts the strings: fade them out first (10 ms), then back in (40 ms), or it clicks
+if (srinit == samplerate && osinit != goalos && dip > 0.0) { osn = osinit; dip = max(0.0, dip - 100.0 / samplerate); }
+else { dip = min(1.0, dip + 25.0 / samplerate); }
+hdip = dip;
 fs = samplerate * osn;
 fsinv = 1.0 / fs;
 out3 = mpress; out4 = mslide; out5 = mbend; // the pads, for the device's meters
@@ -521,6 +526,7 @@ if (ctl == 0.0) {
 
 // ---------------------------------------------------------------- the sound, every sample
 outl = 0.0; outr = 0.0;
+if (setup > 0.5) { outl = holdl; outr = holdr; } // that sample is not computed: a zero there would click
 // asleep half a second after the last string has died away, and while the coefficients change
 if (quiet < 0.5 && setup < 0.5) {
 	along = (ctl + 1.0) / 16.0;
@@ -618,7 +624,7 @@ if (quiet < 0.5 && setup < 0.5) {
 //#end
 	force_b = fsum / osn;
 	dcn = hdc + (force_b - hdc) * twopi * 20.0 / samplerate; hdc = dcn;
-	xx = force_b - dcn;
+	xx = (force_b - dcn) * dip * dip * (3.0 - 2.0 * dip);
 	low = htonel + (xx - htonel) * tonek; htonel = low;
 	xx = xx + tone * (xx - low);
 	// the wooden body: one resonance per line
@@ -633,7 +639,7 @@ if (quiet < 0.5 && setup < 0.5) {
 	outl = mid + side; outr = mid - side;
 	quiet = abs(force_b) < 0.00002 ? quiet + 1.0 / samplerate : 0.0;
 }
-hquiet = quiet;
+hquiet = quiet; holdl = outl; holdr = outr;
 ctl = ctl > 14.5 ? 0.0 : ctl + 1.0;
 // peaks are rounded off above 0.6 and never reach 1
 lev = hlev + (levto - hlev) * 0.001; hlev = lev;

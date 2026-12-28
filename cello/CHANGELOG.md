@@ -5,6 +5,10 @@ One entry per version (`VERSION` in `build.py`), newest first. The workflow
 release: keep the format `- **<VERSION>** (date): ...`, with details in a sub-list indented by
 two spaces.
 
+- **1.4** (2026-12-28): no more click when Quality changes.
+  - Changing Quality while a note sounds no longer clicks: the note dips for a moment and starts again.
+  - The manual names the research Cello is built on, and gives its authors the credit.
+  - Otherwise, the sound and the controls do not change.
 - **1.3** (2026-12-28): slightly lighter on the processor.
   - About a quarter less work when no note sounds, and a few percent less at most while playing.
   - The sound and the controls do not change.

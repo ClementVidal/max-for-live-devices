@@ -66,7 +66,7 @@ Notes that do not overlap each get their own stroke.
 | Control | What it does |
 |---|---|
 | Articulation | Arco: the bow stays on the string. Spiccato: short bounced strokes. Pizzicato: plucked. Tremolo: fast repeated strokes. Martelé: a hard accent, then the bow lets go |
-| Quality | Full: the strings are computed at twice the sample rate. Eco: they are not, for about a quarter less CPU |
+| Quality | Full: the strings are computed at twice the sample rate. Eco: they are not, for about a quarter less CPU. Changed while a note sounds, the note dips for a moment and starts again |
 | Voices | How many notes can sound together, 1 to 4. With 1, overlapping notes are joined |
 
 ### Bow
@@ -156,6 +156,7 @@ not theirs.
 
 ## Version history
 
+- **1.4**: changing Quality while a note sounds no longer clicks; the research behind Cello is named.
 - **1.3**: slightly lighter on the processor; the sound and the controls do not change.
 - **1.2**: Bite is much stronger at both ends; Expression is now called Dynamics; Force is removed.
 - **1.1**: the help of each control says what its lowest and highest values do.

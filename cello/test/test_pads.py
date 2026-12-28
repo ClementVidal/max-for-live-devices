@@ -131,6 +131,17 @@ def main():
         spans.append(r[1][0] - r[0][0]); held.append(abs(r[1][1] - r[0][1]))
     check("Bite is heard at the start, not after", min(spans) > 12 and max(held) < 3, "start %s dB, held %s dB" % ([round(v) for v in spans], [round(v, 1) for v in held]))
 
+    # Quality changed under a held note: no click, and the note comes back. The strings start again, and
+    # may settle a few dB away: a bowed string has several steady motions
+    jumps, back, off = [], [], []
+    for n in (43, 55, 67):
+        for a, b in ((0, 1), (1, 0)):
+            p = Pads(*STEADY, "0 set eco %d" % a, "1.2 set eco %d" % b); p.on(.1, n, 80); p.press(.2, .5); x = p.play(2.4)
+            d = np.abs(np.diff(x[:, 0], 2)); w = lambda s, e: d[int(s * 48000):int(e * 48000)].max()
+            jumps.append(w(1.19, 1.3) / w(.7, 1.15)); back.append(db(x, 1.5, 2.3) - db(x, .7, 1.15)); off.append(100 * (pitch(x, 1.5, 2.3, n) - n))
+    check("changing Quality under a note does not click", max(jumps) < 2 and max(map(abs, back)) < 6 and max(map(abs, off)) < 15,
+          "largest jump %.1f x the held note, level back within %.1f dB, pitch within %.0f cents" % (max(jumps), max(map(abs, back)), max(map(abs, off))))
+
     # from one pad to the next, one voice, legato: two fingers, two channels, each with its own bend
     p = Pads("0 set voices 1", *STEADY); p.on(.1, 52, bend=.2); p.move("press", .13, 1, lambda u: .5); p.on(1, 55, ch=3, bend=-.3); p.move("press", 1, 2.5, lambda u: .5, 3)
     p.press(1.1, 0); p.off(1.12, 52); p.off(2.5, 55, 3); x = p.play(3.2)
