@@ -4,12 +4,17 @@ Sound engine of a future Max for Live cello, written in C to judge the sound bef
 device. No samples: like SWAM, a physical model is played by a "performer" layer that turns notes
 and continuous controls into bow and finger gestures.
 
-- **Strings** (`cello.c`): four strings coupled at the bridge, so open strings ring in sympathy.
-  Transverse and torsional waves, bow friction solved exactly at 2x oversampling, bow noise.
-- **Body** (`body.py`): 65 resonances. Their gains were fitted to harmonic levels measured on
+- **Strings** (`cello.c`): four strings with the impedance, losses and stiffness measured on real
+  cello strings, coupled through a bridge that has the main resonances of a measured cello.
+  Transverse and torsional waves, 2x oversampled.
+- **Friction** (`cello.c`): follows the temperature of the rosin, a one-state simplification of
+  the published thermal model, tied to the measured friction curve of rosin. It starts notes more
+  reliably than the curve alone.
+- **Body** (`body.py`): 62 resonances. Their gains were fitted to harmonic levels measured on
   recorded cello notes; the recordings are not used here.
 - **Performer** (`cello.c`): string choice, bow changes, slurs, slides (low velocity = slow slide),
-  vibrato that grows in, small irregularities. Modes: arco, spiccato, pizzicato, tremolo.
+  vibrato that grows in, small irregularities, extra bow force at each note start. Modes: arco,
+  spiccato and martele (curves measured on players), pizzicato, tremolo.
 - **Controls**: `expr` (bow speed, main dynamic), `press`, `pos`, `vib`, `rate`, `noise`, `human`.
 
 Render the demo phrases, dry and with a synthetic hall (needs gcc, numpy, scipy):
@@ -18,5 +23,21 @@ Render the demo phrases, dry and with a synthetic hall (needs gcc, numpy, scipy)
 python render.py out
 ```
 
-Known limits: monophonic, very soft low notes can take up to about 0.4 s to speak cleanly, the
-force curves are tuned at the default `press` and `pos`. Not ported to `gen~` yet.
+## Constraints for the device
+
+It must run on Push 3 standalone (Linux, Intel i3-1115G4): one `gen~` with a single codebox, no
+externals, no JavaScript, no sample files, parameters laid out in banks of 8. To keep the CPU low,
+the performer runs once every 16 samples, torsion is skipped on strings the bow has left, and the
+engine sleeps half a second after the sound has died away. `-DOS=1` turns oversampling off.
+
+## Known limits
+
+Monophonic. At very low bow pressure or full loudness, some low notes take over 120 ms to speak.
+Torsion is damped more than measured, because notes start better that way. Not ported to `gen~`.
+
+## Sources
+
+- Mansour, Woodhouse, Scavone, Enhanced Wave-Based Modelling of Musical Strings, parts 1 and 2 (2016)
+- Mansour, The bowed string and its playability, PhD thesis, McGill (2016)
+- Demoucron, The Violinist's Bestiary (2010): gesture curves
+- Beigi and Conneely, arXiv 2609.14990 (2026): two minimum bow forces

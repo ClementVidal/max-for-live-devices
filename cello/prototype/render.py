@@ -17,7 +17,7 @@ import body
 HERE = os.path.dirname(os.path.abspath(__file__))
 SR = 48000
 NAMES = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
-ARCO, SPICC, PIZZ, TREM = range(4)
+ARCO, SPICC, PIZZ, TREM, MART = range(5)
 
 
 def midi(n):
@@ -117,7 +117,7 @@ def bach():
 
 
 def articulations():
-    """Detache, spiccato, tremolo, pizzicato."""
+    """Detache, spiccato, martele, tremolo, pizzicato."""
     s = Score(100)
     s.cc("vib", (0, .15))
     s.cc("expr", (0, .62))
@@ -129,6 +129,10 @@ def articulations():
     for i, n in enumerate("D3 D3 F3 F3 A3 A3 D4 D4 C4 A3 F3 A3 D3".split()):
         s.short(n, .25 if i < 12 else 1, .8 if i < 12 else .3, 95 if i % 4 == 0 else 70)
     s.rest(.8)
+    s.mode(MART)
+    for n in "D3 A3 F3 D3".split():
+        s.short(n, .75, .9, 100)
+    s.rest(.6)
     s.mode(TREM)
     s.cc("expr", (0, .25), (3, .8), (4, .3))
     s.slur([("A2", 2), ("Bb2", 2, 100)], 70)
