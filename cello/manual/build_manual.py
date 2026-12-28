@@ -7,7 +7,8 @@ history (## Version history in manual.md). Run it at every version, with build.p
 the PDF with the sources.
 
 manual.md is a small Markdown: # / ## / ### headings, paragraphs, "- " lists, "1. " lists,
-tables (| a | b |, the second row |---|), **bold**, `code`, and {{VERSION}}.
+tables (| a | b |, the second row |---|), **bold**, *italic*, `code`,
+[links](https://...), and {{VERSION}}.
 Fonts: the PDF base fonts (Helvetica, Courier), so it builds anywhere without font files;
 characters they lack are replaced (see ASCII_FOR).
 """
@@ -56,6 +57,8 @@ def inline(text):
     text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     text = re.sub(r"`([^`]+)`", r'<font name="Courier">\1</font>', text)
     text = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", text)
+    text = re.sub(r"\*([^*]+)\*", r"<i>\1</i>", text)
+    text = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r'<link href="\2" color="#B8651A">\1</link>', text)
     return text
 
 

@@ -125,6 +125,33 @@ The controls come in three banks: **Bow**, **Pads** and **Tone**.
 - The device has no reverb. A cello is heard in a room: add Live's Hybrid Reverb after it.
 - If the CPU is short, set Quality to Eco first.
 
+## The research behind Cello
+
+Cello is built on published research about bowed strings. It simplifies that work so that it can run
+in real time, and its authors have no part in the device.
+
+- **The strings and the bridge**: the weight, stiffness and losses of real cello strings, and the
+  way a real cello's bridge moves. H. Mansour, J. Woodhouse, G. P. Scavone, *Enhanced Wave-Based
+  Modelling of Musical Strings. Part 1: Plucked Strings*, Acta Acustica united with Acustica 102,
+  2016, pages 1082-1093. [doi.org/10.3813/AAA.919021](https://doi.org/10.3813/AAA.919021)
+- **The bowed string**: how the bow drives the string. By the same authors, *Part 2: Bowed Strings*,
+  same volume, pages 1094-1107. [doi.org/10.3813/AAA.919026](https://doi.org/10.3813/AAA.919026)
+- **The grip of the bow**: how rosin, the resin rubbed on the bow hair, holds and lets go as it warms
+  up. J. H. Smith, J. Woodhouse, *The tribology of rosin*, Journal of the Mechanics and Physics of
+  Solids 48, 2000, pages 1633-1681.
+  [doi.org/10.1016/S0022-5096(99)00067-8](https://doi.org/10.1016/S0022-5096%2899%2900067-8)
+- **How hard to press**: the bow force that gives a clean note. J. C. Schelleng, *The bowed string and
+  the player*, Journal of the Acoustical Society of America 53, 1973, pages 26-41.
+  [doi.org/10.1121/1.1913322](https://doi.org/10.1121/1.1913322)
+- **How a note starts**: a string needs more force to start than to keep sounding. H. Beigi,
+  G. Conneely, *Learned Bow Control on a Measured Bowed-String Model: Two Minimum Bow Forces and the
+  Imitation of a Steady-State Tabulation*, Columbia University technical report, 2026.
+  [arxiv.org/abs/2609.14990](https://arxiv.org/abs/2609.14990)
+- **Spiccato and Martelé**: the movements of the bow measured on violinists. M. Demoucron, *The
+  Violinist's Bestiary: Characterizing Bowing Parameters of Technical Bow Strokes*, Proceedings of the
+  Second Vienna Talk, 2010.
+  [viennatalk.mdw.ac.at](https://viennatalk.mdw.ac.at/papers/Pap_01_50_Demoucron.pdf)
+
 ## Version history
 
 - **1.3**: slightly lighter on the processor; the sound and the controls do not change.

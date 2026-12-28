@@ -62,6 +62,23 @@ model alone lacks them: a shelf above 1.2 kHz that brightens the sound with dyna
 position (`TONE`; one shelf for all the voices, following their average), a lighter bow on the
 highest notes, which otherwise go flat (`HIGH`), and the 0.05 semitone that undoes the flattening by the bow. `test_port.py` turns the first two off.
 
+## Research it is built on
+
+Full references and links are in the manual, "The research behind Cello". What each one gives:
+
+| Source | In the engine |
+|---|---|
+| Mansour, Woodhouse, Scavone 2016, part 1 | `STRINGS` in `engine.py`: impedance, tension, stiffness, losses (table I). `BRIDGE`: 16 modes read off the measured admittance (figure 4a) |
+| Same authors, part 2 | The bowed string: friction at the bow, with waves across the string and in torsion |
+| Smith, Woodhouse 2000 | The friction curve `0.4 exp(-v/0.01) + 0.45 exp(-v/0.1) + 0.35` and the rosin's temperature, simplified to one state (`yieldt`) |
+| Schelleng 1973 | Bow force `pr`, set relative to the largest one that keeps the string in regular motion |
+| Beigi, Conneely 2026 (preprint) | More force at the start of a note than after it (`tset`) |
+| Demoucron 2010 | Bow speed and force curves of the short strokes (sautillé for Spiccato, and martelé) |
+
+Not from a paper: the gains of the body (`BODY_MODES`), fitted to the harmonic levels of 28 recorded
+cello notes (npm `tonejs-instrument-cello-wav`; no recording is in the device), and all that
+"What is modelled and what is shaped" lists as added.
+
 ## Known
 
 - The build prints one GraphWarning about the Push bank objects: MaxPyLang does not know that

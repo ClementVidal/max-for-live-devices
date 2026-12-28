@@ -40,4 +40,6 @@ Torsion is damped more than measured, because notes start better that way. Not p
 - Mansour, Woodhouse, Scavone, Enhanced Wave-Based Modelling of Musical Strings, parts 1 and 2 (2016)
 - Mansour, The bowed string and its playability, PhD thesis, McGill (2016)
 - Demoucron, The Violinist's Bestiary (2010): gesture curves
+- Smith and Woodhouse, The tribology of rosin (2000): friction curve and thermal model
+- Schelleng, The bowed string and the player (1973): bow force limits
 - Beigi and Conneely, arXiv 2609.14990 (2026): two minimum bow forces
