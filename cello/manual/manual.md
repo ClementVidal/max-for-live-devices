@@ -75,23 +75,22 @@ Percentages start at 50 % unless noted, which is a natural cello.
 
 | Control | What it does | Lowest value | Highest value |
 |---|---|---|---|
-| Expression | How loud the bow plays | 0 %: a whisper | 100 %: full bow, loud and bright |
-| Force | How hard the bow is pressed into the string. (Bow Force on Push) | 0 %: light, airy | 100 %: heavy, dense and louder |
+| Dynamics | How loud the cello plays | 0 %: a whisper | 100 %: full bow, loud and bright |
 | Position | Where the bow meets the string. (Bow Position on Push) | 0 %: over the fingerboard, soft and round | 100 %: near the bridge, louder and brilliant |
 | Bite | How the bow starts a note; the held note stays the same. For Arco and Tremolo | 0 %: laid on gently, the sound fades in over a tenth of a second or two | 100 %: a hard, loud, gritty attack |
+| Glide | Longest slide between two joined notes on one string, after a soft strike. Only with Voices at 1. Starts at 200 ms | 12 ms: no slide to be heard | 1000 ms: up to one second |
 | Vibrato | Depth of the automatic vibrato. Starts at 40 % | 0 %: none | 100 %: very wide, about a third of a semitone each way |
 | Vib Rate | Speed of the automatic vibrato. Starts at 5.5 Hz, usual for a cello | 3 Hz: three slow waves a second | 9 Hz: fast and nervous |
 | Vib Delay | How long a note is held before the vibrato grows. Starts at 150 ms | 0 ms: at once | 1000 ms: after one second; short notes stay plain |
-| Glide | Longest slide between two joined notes on one string, after a soft strike. Only with Voices at 1. Starts at 200 ms | 12 ms: no slide to be heard | 1000 ms: up to one second |
 
-With pads, their pressure plays the loudness and Expression shifts its range: 50 % leaves it whole,
+With pads, your pressure moves around the level that Dynamics sets: 50 % leaves its range whole,
 0 % keeps only the soft half, 100 % only the loud half.
 
 ### Pads
 
 | Control | What it does | Lowest value | Highest value |
 |---|---|---|---|
-| Press | How much the pressure draws the bow. Starts at 100 %. (Pad Press on Push) | 0 %: pressure is ignored, Expression alone sets the loudness | 100 %: from silence to full bow under your finger |
+| Press | How much the pressure draws the bow. Starts at 100 %. (Pad Press on Push) | 0 %: pressure is ignored, Dynamics alone sets the loudness | 100 %: from silence to full bow under your finger |
 | Slide | How far the slide moves what Slide To names. Starts at 60 %. (Pad Slide on Push) | 0 %: not at all | 100 %: over its whole range |
 | Bend | How much moving sideways bends the note. Starts at 100 %. (Pad Bend on Push) | 0 %: not at all | 100 %: exactly as far as the finger goes, in tune from pad to pad |
 | Curve | How the pad answers to pressure; 50 % is the pad as it is. (Press Curve on Push) | 0 %: easy, half a press already plays at 70 % | 100 %: firm, half a press plays at 25 % |
@@ -100,7 +99,6 @@ With pads, their pressure plays the loudness and Expression shifts its range: 50
 **Slide To** chooses what the slide moves. Sliding up raises it, sliding down lowers it:
 
 - Position: from soft to brilliant.
-- Force: from airy to heavy.
 - Vibrato: from none to very wide.
 
 ### Tone
@@ -129,7 +127,7 @@ The controls come in three banks: **Bow**, **Pads** and **Tone**.
 
 ## Version history
 
-- **1.2**: Bite is much stronger at both ends.
+- **1.2**: Bite is much stronger at both ends; Expression is now called Dynamics; Force is removed.
 - **1.1**: the help of each control says what its lowest and highest values do.
 - **1.0**: up to four notes at once, with the control Voices.
 - **0.9**: first version.

@@ -17,7 +17,7 @@ PROTO = host.HERE.parent / "prototype"
 sys.path.insert(0, str(PROTO))
 import render  # noqa: E402
 
-NAMES = {"expr": "expression", "press": "force", "pos": "position", "vib": "vibrato"}
+NAMES = {"expr": "dynamics", "pos": "position", "vib": "vibrato"}
 CASES = {
     "detached": "1.1 on 50 80\n1.6 off 50\n2 on 52 80\n2.5 off 52\n3 end",
     "slur, one string": "1.1 on 52 80\n1.6 on 54 80\n1.65 off 52\n2.5 off 54\n3 end",

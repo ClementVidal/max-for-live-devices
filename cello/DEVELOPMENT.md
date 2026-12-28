@@ -58,9 +58,9 @@ them.
 ## What is modelled and what is shaped
 
 The strings, bow, bridge and body are a physical model. Three things are added on top, because the
-model alone lacks them: a shelf above 1.2 kHz that brightens the sound with dynamics, position and
-force (`TONE`; one shelf for all the voices, following their average), a lighter bow on the highest notes, which otherwise go flat (`HIGH`), and the 0.05
-semitone that undoes the flattening by the bow. `test_port.py` turns the first two off.
+model alone lacks them: a shelf above 1.2 kHz that brightens the sound with dynamics and
+position (`TONE`; one shelf for all the voices, following their average), a lighter bow on the
+highest notes, which otherwise go flat (`HIGH`), and the 0.05 semitone that undoes the flattening by the bow. `test_port.py` turns the first two off.
 
 ## Known
 

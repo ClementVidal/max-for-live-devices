@@ -5,10 +5,16 @@ One entry per version (`VERSION` in `build.py`), newest first. The workflow
 release: keep the format `- **<VERSION>** (date): ...`, with details in a sub-list indented by
 two spaces.
 
-- **1.2** (2026-12-28): Bite is much easier to hear.
+- **1.2** (2026-12-28): Bite is much easier to hear, and loudness is one knob.
   - At 0 % the bow is laid on gently and the sound fades in; at 100 % the attack is hard, loud and
     gritty. The start of a note now changes by about 20 dB between the two, against 3 dB before.
   - Bite at 50 %, the default, sounds exactly as in 1.1.
+  - Expression is now called Dynamics.
+  - Force is removed: it mostly added loudness. The bow presses as Force did at 50 %. Slide To now offers
+    Position and Vibrato.
+  - In a Live Set made with an earlier version, set Dynamics and Slide To again if you had changed them,
+    and redo their automation.
+  - On Push, Vib Delay moves to the Bow bank.
 - **1.1** (2026-12-28): clearer help.
   - The help of each control (Live's Info View) and the manual say what its lowest and highest values do.
   - The sound and the controls do not change.

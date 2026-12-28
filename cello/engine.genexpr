@@ -14,8 +14,7 @@
 // - constants are written as floats (1.0, never 1): gen~ would divide whole numbers as such.
 
 // ---------------------------------------------------------------- the device's controls
-Param expression(0.5, min=0, max=1);
-Param force(0.5, min=0, max=1);
+Param dynamics(0.5, min=0, max=1);
 Param position(0.5, min=0, max=1);
 Param vibrato(0.5, min=0, max=1);
 Param vibrate(5.5, min=3, max=9);
@@ -26,7 +25,7 @@ Param attack(0.5, min=0, max=1);
 Param padpress(1, min=0, max=1);
 Param presscurve(0.5, min=0, max=1);
 Param padslide(0.6, min=0, max=1);
-Param slideto(0, min=0, max=2);
+Param slideto(0, min=0, max=1);
 Param padbend(1, min=0, max=1);
 Param padlift(1, min=0, max=1);
 Param bownoise(0.5, min=0, max=1);
@@ -337,10 +336,9 @@ if (ctl == 0.0) {
 	if (bowing > 0.5 && contact < 0.08) { rest = 1.0; }
 	if (rest > 0.5 && contact > 0.2) { rest = 0.0; dir = -dir; tset = 0.0; tnote = 0.0; swa = 0.0; vibenv = 0.0; }
 	sl = clamp((slid - sref) / 48.0, -1.0, 1.0) * padslide * 0.5;
-	texpr = clamp(expression + padpress * (dyn - 0.5), 0.0, 1.0);
-	tpos = position; tforce = force; tvib = vibrato;
+	texpr = clamp(dynamics + padpress * (dyn - 0.5), 0.0, 1.0);
+	tpos = position; tvib = vibrato;
 	if (slideto < 0.5) { tpos = clamp(position + sl, 0.0, 1.0); }
-	else if (slideto < 1.5) { tforce = clamp(force + sl, 0.0, 1.0); }
 	else { tvib = clamp(vibrato + 2.0 * sl, 0.0, 1.0); }
 	tvib = tvib + (1.0 - tvib) * modw;
 	if (cur < 0.0 && padpress > 0.0) { texpr = ce; } // the bow leaves as it was
@@ -357,14 +355,13 @@ if (ctl == 0.0) {
 	// --- controls, smoothed
 	if (fresh > 0.5 && (padpress > 0.0 || q > 0.5)) { ce = texpr; }
 	else { ce = ce + (texpr - ce) * dt / 0.02; }
-	if (fresh > 0.5 && q > 0.5) { cf = tforce; cp = tpos; cv = tvib; }
-	cf = cf + (tforce - cf) * dt / 0.02;
+	if (fresh > 0.5 && q > 0.5) { cp = tpos; cv = tvib; }
 	cp = cp + (tpos - cp) * dt / 0.02;
 	cv = cv + (tvib - cv) * dt / 0.02;
 
 	// The model alone hardly gets brighter with the bow: a real one does when played louder, nearer
-	// the bridge or with more force. A shelf above 1.2 kHz adds it (0 dB with everything at 50 %).
-	dbs = (0.115129 * @TONE@ * (16.0 * (ce - 0.5) + 14.0 * (cp - 0.5) + 6.0 * (cf - 0.5)));
+	// the bridge. A shelf above 1.2 kHz adds it (0 dB with everything at 50 %).
+	dbs = (0.115129 * @TONE@ * (16.0 * (ce - 0.5) + 14.0 * (cp - 0.5)));
 
 	// --- small irregularities, as slow random walks
 	wk = twopi * 1.5 * dt; np = np + wk * (noise() * sqrt(1.5 / wk) - np);
@@ -421,7 +418,7 @@ if (ctl == 0.0) {
 
 	// --- bow force, relative to the range that keeps the string in regular motion (Schelleng).
 	// Starting a string takes more than keeping it going (Beigi and Conneely 2026).
-	pr = 0.155 * pow(2.1, cf - 0.5) * (1.0 + 0.05 * hum * nfw);
+	pr = 0.155 * (1.0 + 0.05 * hum * nfw);
 	tset = tset + dt;
 	pr = pr * (1.0 + 0.9 * exp(-tset / 0.07));
 	if (mode != 1.0 && mode != 4.0) { pr = pr * (1.0 + 0.515 * acc * exp(-tnote / 0.044)); }
@@ -443,7 +440,7 @@ if (ctl == 0.0) {
 	lowest = fs / @DLMAX@.0;
 	losso = 0.004 * pow(2.0, (0.5 - resonance) * 4.0);
 //#each string
-	cs = @of(cs, ow$i); bowing = @of(bowing, ow$i); bsm = @of(bsm, ow$i); cf = @of(cf, ow$i); pzs = @of(pzs, ow$i); pzt = @of(pzt, ow$i);
+	cs = @of(cs, ow$i); bowing = @of(bowing, ow$i); bsm = @of(bsm, ow$i); pzs = @of(pzs, ow$i); pzt = @of(pzt, ow$i);
 	stiff = @type(INH, kd$i); weight = @of(pr, ow$i); speed = @of(vforce, ow$i); strength = @of(pza, ow$i);
 	wobble = @of(vib, ow$i) + @of(drift, ow$i);
 	bpos = @of(bpos, ow$i); shape = @of(shape, ow$i); op = @type(OPEN, kd$i); fop = @type(FOPEN, kd$i); ten = @type(TEN, kd$i); ei = @type(EI, kd$i);
@@ -460,7 +457,7 @@ if (ctl == 0.0) {
 	base = clamp(base, op - 12.0, 96.0);
 	stopped = abs(base - op) > 0.01 ? 1.0 : 0.0;
 	pp = base;
-	if (bowing > 0.5 && mine > 0.5) { pp = pp + 0.05 + 0.3 * max(0.0, cf - 0.5); } // undo the flattening by the bow
+	if (bowing > 0.5 && mine > 0.5) { pp = pp + 0.05; } // undo the flattening by the bow
 	if (stopped > 0.5 && mine > 0.5) { pp = pp + wobble; }
 	fb$i = max(lowest, 440.0 * exp2((pp - 69.0) / 12.0));
 	if (ctlodd == 0.0) {

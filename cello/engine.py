@@ -64,7 +64,7 @@ BODY_MODES = [
 PLAYER = dict(
     v1=0, v2=0, tauv=.02, cur=-1, chan=0, cs=3, dir=-1, bowing=0, tnote=9, nvel=.6, acc=0, tremt=0, splen=.15,
     pzt=9, pza=0, pzs=0, tset=9, swa=0, swt=.05, idle=9, vibenv=0, vph=0, np=0, nvw=0, nfw=0, nrw=0,
-    ce=.5, cf=.5, cp=.5, cv=.5, seed=1, seen=0, psm=0, bsm=0, blow=0, fv=0, sref=64, rest=0, born=0, wake=0,
+    ce=.5, cp=.5, cv=.5, seed=1, seen=0, psm=0, bsm=0, blow=0, fv=0, sref=64, rest=0, born=0, wake=0,
     bpos=.1, shape=0, pr=0, vforce=0, vib=0, drift=0)
 STATE, TYPE = list(PLAYER), list(STRINGS)
 RESULTS = "bpos shape pr vforce vib drift".split()    # made anew by the player, read by its string

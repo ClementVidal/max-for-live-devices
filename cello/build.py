@@ -56,13 +56,10 @@ STYLE = {
 P = 0.01
 DIALS = {
     "bow": [
-        ("expression", "Expression", "Expression", 0, 100, 50, "percent", 1, P,
-         "Expression: how loud the bow plays. 0 %: a whisper. 50 %: medium. 100 %: full bow, loud and "
-         "bright. With pads, their pressure plays the loudness and this shifts its range: 50 % leaves it "
-         "whole, 0 % keeps only the soft half, 100 % only the loud half."),
-        ("force", "Bow Force", "Force", 0, 100, 50, "percent", 1, P,
-         "Bow Force: how hard the bow is pressed into the string. 0 %: light, airy. 50 %: normal. 100 %: "
-         "heavy, dense and louder."),
+        ("dynamics", "Dynamics", "Dynamics", 0, 100, 50, "percent", 1, P,
+         "Dynamics: how loud the cello plays. 0 %: a whisper. 50 %: medium. 100 %: full bow, loud and bright. "
+         "With pads, your pressure moves around this level: 50 % leaves its range whole, 0 % keeps only the "
+         "soft half, 100 % only the loud half."),
         ("position", "Bow Position", "Position", 0, 100, 50, "percent", 1, P,
          "Bow Position: where the bow meets the string. 0 %: over the fingerboard, soft and round. 50 %: the "
          "usual place. 100 %: near the bridge, louder and brilliant."),
@@ -70,6 +67,10 @@ DIALS = {
          "Bite: how the bow starts a note, for Arco and Tremolo. 0 %: laid on gently, the sound fades in over "
          "a tenth of a second or two. 50 %: a natural start, sharper after a hard strike. 100 %: a hard, loud, "
          "gritty attack. The held note stays the same."),
+        ("glide", "Glide", "Glide", 12, 1000, 200, "time", 2, 1,
+         "Glide: longest slide between two notes joined on one string, with Voices at 1. 12 ms: no slide to "
+         "be heard. 1000 ms: up to one second. A soft strike slides the longest, a hard one goes straight to "
+         "the note."),
         ("vibrato", "Vibrato", "Vibrato", 0, 100, 40, "percent", 1, P,
          "Vibrato: depth of the automatic vibrato. 0 %: none. 50 %: about a sixth of a semitone each way. "
          "100 %: about a third, very wide. It gives way while you rock your finger on the pad; the mod wheel "
@@ -80,14 +81,10 @@ DIALS = {
         ("vibdelay", "Vib Delay", "Vib Delay", 0, 1000, 150, "time", 1, 1,
          "Vib Delay: how long a note is held before the automatic vibrato starts to grow. 0 ms: at once. "
          "1000 ms: after one second, so short notes stay plain."),
-        ("glide", "Glide", "Glide", 12, 1000, 200, "time", 2, 1,
-         "Glide: longest slide between two notes joined on one string, with Voices at 1. 12 ms: no slide to "
-         "be heard. 1000 ms: up to one second. A soft strike slides the longest, a hard one goes straight to "
-         "the note."),
     ],
     "pads": [
         ("padpress", "Pad Press", "Press", 0, 100, 100, "percent", 1, P,
-         "Pad Press: how much the pad's pressure draws the bow. 0 %: pressure is ignored, Expression alone "
+         "Pad Press: how much the pad's pressure draws the bow. 0 %: pressure is ignored, Dynamics alone "
          "sets the loudness. 100 %: from silence to full bow under your finger; letting go lifts the bow. "
          "The bar shows the pressure received."),
         ("padslide", "Pad Slide", "Slide", 0, 100, 60, "percent", 1, P,
@@ -124,12 +121,12 @@ DIALS = {
          "Width: stereo width of the body. 0 %: mono. 100 %: full width."),
     ],
 }
-SLIDE_TO = ["Position", "Force", "Vibrato"]
+SLIDE_TO = ["Position", "Vibrato"]
 ARTICULATIONS = ["Arco", "Spiccato", "Pizzicato", "Tremolo", "Martelé"]      # as in engine.genexpr
 BANKS = [
-    ("Bow", ["Expression", "Bow Force", "Bow Position", "Vibrato", "Vib Rate", "Glide", "Bite", "Articulation"]),
+    ("Bow", ["Dynamics", "Bow Position", "Bite", "Vibrato", "Vib Rate", "Vib Delay", "Glide", "Articulation"]),
     ("Pads", ["Pad Press", "Press Curve", "Pad Slide", "Slide To", "Pad Bend", "Pad Lift"]),
-    ("Tone", ["Bow Noise", "Human", "Resonance", "Body", "Width", "Vib Delay", "Voices", "Quality"]),
+    ("Tone", ["Bow Noise", "Human", "Resonance", "Body", "Width", "Voices", "Quality"]),
 ]
 METERS = {"padpress": 2, "padslide": 3, "padbend": 4}      # engine outlets
 
@@ -284,7 +281,7 @@ for g, (name, dials) in enumerate(DIALS.items()):
             label([x + 2, y + 16, 56, 14], "Slide To", style="name")
             menu = ui("live.menu", [x, y + 32, 60, 18], "slideto", "menu", raw=dict(annotation=(
                 "Slide To: what sliding the finger up the pad raises, and down the pad lowers. Position: from soft "
-                "to brilliant. Force: from airy to heavy. Vibrato: from none to very wide.")))
+                "to brilliant. Vibrato: from none to very wide.")))
             menu.parameter("Slide To", options=SLIDE_TO, initial=0)
             to_engine(menu, "slideto", px, py)
             continue
