@@ -5,6 +5,9 @@ One entry per version (`VERSION` in `build.py`), newest first. The workflow
 release: keep the format `- **<VERSION>** (date): ...`, with details in a sub-list indented by
 two spaces.
 
+- **1.3** (2026-12-28): slightly lighter on the processor.
+  - About a quarter less work when no note sounds, and a few percent less at most while playing.
+  - The sound and the controls do not change.
 - **1.2** (2026-12-28): Bite is much easier to hear, and loudness is one knob.
   - At 0 % the bow is laid on gently and the sound fades in; at 100 % the attack is hard, loud and
     gritty. The start of a note now changes by about 20 dB between the two, against 3 dB before.

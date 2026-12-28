@@ -55,7 +55,7 @@ History hlp$i(0); History htp$i(0); History htq$i(0); History hheat$i(0); Histor
 History hsg$i(1); History hsa$i(0.5); History hsc$i(0); History hsad$i(4);
 History pit$i(0); History pita$i(0); History pitb$i(0); History glt$i(0); History gld$i(0);
 History fing$i(0); History lift$i(9); History con$i(0); History cont$i(0); History conr$i(1);
-History own$i(0); History kind$i($i); History hzz$i($ZT); History hys$i($YS); History hha$i($HZ); History hht$i($HZT);
+History own$i(0); History hkey$i(-1); History kind$i($i); History hzz$i($ZT); History hys$i($YS); History hha$i($HZ); History hht$i($HZT);
 History hva$i(0); History hvb$i(0);
 History hfa$i(100); History hfb$i(100); History hna$i(0); History hnb$i(0); History hba$i(0.1); History hbb$i(0.1); History hxa$i(0); History hxb$i(0);
 //#end
@@ -65,10 +65,10 @@ History gc$i(0); History ga$i(0); History gb$i(0); History hg1$i(0); History hg2
 //#each body
 History ml$i(0); History mr$i(0); History ma$i(0); History mb$i(0); History m1$i(0); History m2$i(0);
 //#end
-History gsum(0); History hk(0); History tonek(0); History hlevto(1); History srinit(0); History osinit(0);
+History gsum(0); History hbl1(0); History hbl2(0); History hbr1(0); History hbr2(0); History hk(0); History tonek(0); History hlevto(1); History srinit(0); History osinit(0);
 History ctl(0); History ctlodd(0); History wpos(0); History evread(0);
 History hnheld(0); History hmod(0); History hvoices(0); History hage(0); History hlead(0);
-History hquiet(1); History hdc(0); History htone(0); History htonel(0); History hlev(1);
+History hquiet(1); History hredo(0); History hdc(0); History htone(0); History htonel(0); History hlev(1);
 History mpress(0); History mslide(0.5); History mbend(0.5);
 
 // ---------------------------------------------------------------- setup, at a new sample rate or quality
@@ -308,6 +308,7 @@ if (ctl == 0.0) {
 		}
 	}
 
+	bent = pow(4.0, presscurve - 0.5);
 	busy = 0.0; tones = 0.0; toned = 0.0; active = 0.0; hum = 2.0 * human;
 	for (q = 0.0; q < 3.5; q += 1.0) {
 	kcur = @of(cur, q); kidle = @of(idle, q);
@@ -323,7 +324,7 @@ if (ctl == 0.0) {
 	pn = pn / 127.0;
 	if (pn > 0.02) { seen = 1.0; }
 	if (seen > 0.5) { seed = seed - seed * dt / (chan > 1.5 ? 0.08 : 0.15); }
-	pc = pow(pn, pow(4.0, presscurve - 0.5));
+	pc = pow(pn, bent);
 	psm = psm + (pc - psm) * min(1.0, dt / 0.006);
 	// a finger on its own channel sends its pressure: the strike only fills in until it arrives, and a
 	// light touch starts from almost nothing. A plain keyboard has only the velocity.
@@ -371,7 +372,7 @@ if (ctl == 0.0) {
 	tnote = tnote + dt; idle = cur < 0.0 ? idle + dt : 0.0;
 
 	// --- bow speed: expression sets the target, the arm is a two-pole lag
-	vt = 0.045 * pow(14.0, ce) * (1.0 + 0.05 * hum * nvw) * contact;
+	vt = 0.045 * exp(2.6390573296152584 * ce) * (1.0 + 0.05 * hum * nvw) * contact;
 	sw = 0.0;
 	if (mode == 3.0 && bowing > 0.5) {
 		tremt = tremt - dt;
@@ -439,6 +440,8 @@ if (ctl == 0.0) {
 	// --- the strings, each with its player
 	lowest = fs / @DLMAX@.0;
 	losso = 0.004 * pow(2.0, (0.5 - resonance) * 4.0);
+	redo = fs + losso; again = redo != hredo ? 1.0 : 0.0; // what the coefficients depend on, for all the strings
+	if (ctlodd == 0.0) { hredo = redo; }
 //#each string
 	cs = @of(cs, ow$i); bowing = @of(bowing, ow$i); bsm = @of(bsm, ow$i); pzs = @of(pzs, ow$i); pzt = @of(pzt, ow$i);
 	stiff = @type(INH, kd$i); weight = @of(pr, ow$i); speed = @of(vforce, ow$i); strength = @of(pza, ow$i);
@@ -460,7 +463,9 @@ if (ctl == 0.0) {
 	if (bowing > 0.5 && mine > 0.5) { pp = pp + 0.05; } // undo the flattening by the bow
 	if (stopped > 0.5 && mine > 0.5) { pp = pp + wobble; }
 	fb$i = max(lowest, 440.0 * exp2((pp - 69.0) / 12.0));
-	if (ctlodd == 0.0) {
+	key = base + 1000.0 * stopped + 2000.0 * (fg$i < 0.5 ? 1.0 : 0.0) + 10000.0 * kd$i;
+	if (ctlodd == 0.0 && (again > 0.5 || key != hkey$i)) {
+		hkey$i = key;
 		// measured losses at the fundamental and at 3 kHz, stiffness, for this sounding length
 		f0 = 440.0 * exp2((base - 69.0) / 12.0);
 		extra = (stopped > 0.5 && fg$i < 0.5) ? 0.02 : 0.0; // a finger leaving the string damps it
@@ -619,8 +624,10 @@ if (quiet < 0.5 && setup < 0.5) {
 	// the wooden body: one resonance per line
 	bl = 0.0; br = 0.0;
 //#each body
-	yy = xx + m1$i; m1$i = m2$i - ma$i * yy; m2$i = -xx - mb$i * yy; bl = bl + ml$i * yy; br = br + mr$i * yy;
+	yy = xx - ma$i * m1$i - mb$i * m2$i; m2$i = m1$i; m1$i = yy; bl = bl + ml$i * yy; br = br + mr$i * yy;
 //#end
+	yk = bl; bl = yk - hbl2; hbl2 = hbl1; hbl1 = yk; // the zeros at 0 Hz and at the top, common to all
+	yk = br; br = yk - hbr2; hbr2 = hbr1; hbr1 = yk;
 	direct = xx * @DIRECT@ * (1.0 - bodymix);
 	mid = (bl + br) * 0.5 * bodymix + direct; side = (bl - br) * 0.5 * bodymix * width;
 	outl = mid + side; outr = mid - side;

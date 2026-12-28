@@ -127,6 +127,7 @@ The controls come in three banks: **Bow**, **Pads** and **Tone**.
 
 ## Version history
 
+- **1.3**: slightly lighter on the processor; the sound and the controls do not change.
 - **1.2**: Bite is much stronger at both ends; Expression is now called Dynamics; Force is removed.
 - **1.1**: the help of each control says what its lowest and highest values do.
 - **1.0**: up to four notes at once, with the control Voices.
