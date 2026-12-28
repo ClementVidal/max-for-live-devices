@@ -490,5 +490,6 @@ This is the single source of truth for how devices look. When you build or chang
   of JS. **Menu in a dial cell**: its label at (2, 16), the `live.menu` 60 × 18 at (0, 32). When the
   dial's label is shorter than the parameter's name (`Press` for `Pad Press`), the manual gives
   both. The user tried it in Live: it works.
-- 2026-12-28, **Cello 1.0**: a third sidebar section, Voices (a 1-4 tab), label at y 124 and tab at
+- 2026-12-28, **Cello 1.0**: a third sidebar section, Voices (a 1-4 `live.menu`, at the user's
+  request: a number of voices is a drop-down, not a tab), label at y 124 and menu at
   y 138, ends at 155.

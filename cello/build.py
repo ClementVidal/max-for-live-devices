@@ -247,11 +247,11 @@ quality.parameter("Quality", options=["Full", "Eco"], initial=0)
 to_engine(quality, "eco", 1220, 400)
 
 label([10, 124, 84, 12], "VOICES")
-voices = ui("live.tab", [10, 138, 84, 17], "voices", "tab", raw=dict(annotation=(
+voices = ui("live.menu", [10, 138, 84, 17], "voices", "menu", raw=dict(annotation=(
     "Voices: how many notes can sound together, each with its own bow and its own finger. With 1, notes that "
     "overlap are joined in one bow stroke, with slides: choose it for melodies.")))
 voices.parameter("Voices", options=["1", "2", "3", "4"], initial=3)
-to_engine(voices, "voices", 1340, 400, add=1)       # a tab counts from 0
+to_engine(voices, "voices", 1340, 400, add=1)       # a menu counts from 0
 
 for g, (name, dials) in enumerate(DIALS.items()):
     gx, cols = GROUPS[name]
