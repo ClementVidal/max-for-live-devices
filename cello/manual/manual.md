@@ -156,6 +156,7 @@ not theirs.
 
 ## Version history
 
+- **1.5**: Spiccato notes played hard are no longer almost silent, and all of them start more cleanly.
 - **1.4**: changing Quality while a note sounds no longer clicks; the research behind Cello is named.
 - **1.3**: slightly lighter on the processor; the sound and the controls do not change.
 - **1.2**: Bite is much stronger at both ends; Expression is now called Dynamics; Force is removed.

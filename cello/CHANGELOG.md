@@ -5,6 +5,10 @@ One entry per version (`VERSION` in `build.py`), newest first. The workflow
 release: keep the format `- **<VERSION>** (date): ...`, with details in a sub-list indented by
 two spaces.
 
+- **1.5** (2026-12-28): Spiccato sounds when played hard.
+  - Spiccato notes struck very hard, or pressed hard on the pads, were almost silent. They are now as loud as they should be.
+  - Spiccato notes start more cleanly at every loudness: the bow now moves at the speeds measured on players, and lands as it starts to move.
+  - The other articulations do not change.
 - **1.4** (2026-12-28): no more click when Quality changes.
   - Changing Quality while a note sounds no longer clicks: the note dips for a moment and starts again.
   - The manual names the research Cello is built on, and gives its authors the credit.

@@ -383,7 +383,8 @@ if (ctl == 0.0) {
 		tremt = tremt - dt;
 		if (tremt < 0.0) { dir = -dir; tremt = (1.0 + 0.12 * hum * noise()) / 11.5; tauv = 0.007; }
 	}
-	if (mode == 1.0 || mode == 4.0) { vt = vt * (1.0 + 0.8 * nvel); }
+	if (mode == 1.0) { vt = vt * (1.0 + 0.2 * nvel); } // up to 0.76 m/s, as players do: any faster and the bow only slides
+	else if (mode == 4.0) { vt = vt * (1.0 + 0.8 * nvel); }
 	else {
 		dbs = dbs + 0.115129 * @BSHELF@ * max(0.0, acc - 1.0) * exp(-tnote / 0.06); // the edge of a strong bite
 		 vt = vt * (1.0 + (0.35 * min(acc, 1.0) + @BSPEED@ * max(0.0, acc - 1.0)) * exp(-tnote / 0.07)); sw = swa * exp(-tnote / swt); }
@@ -393,12 +394,12 @@ if (ctl == 0.0) {
 
 	// short strokes, after curves fitted to measured players (Demoucron 2010)
 	shape = 0.0;
-	if (mode == 1.0) { // spiccato: half-sine speed; the bow lands and leaves while moving
+	if (mode == 1.0) { // spiccato: half-sine speed; the bow lands as it starts to move, and leaves before it stops
 		v2 = 0.0;
 		if (tnote < splen) { v2 = dir * vt * sin(pi * tnote / splen); }
 		v1 = v2;
-		uu = (tnote / splen - 0.16) / 0.68;
-		if (uu > 0.0 && uu < 1.0) { shape = 1.25 * (0.5 - 0.5 * cos(twopi * pow(uu, 0.85))); }
+		uu = tnote / (0.95 * splen);
+		if (uu > 0.0 && uu < 1.0) { shape = 1.25 * (0.5 - 0.5 * cos(twopi * pow(uu, 0.6))); }
 	}
 	else if (mode == 4.0) { // martele: a pinch, then the speed rises and falls while the force lets go
 		uu = (tnote - 0.018) / 0.3; qq = tnote - 0.018; svel = 0.0;

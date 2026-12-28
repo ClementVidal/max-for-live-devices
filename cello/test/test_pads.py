@@ -172,6 +172,19 @@ def main():
         p = Pads(*STEADY); p.on(.1, 57); p.move("press", .13, 1, lambda u: .6); p.off(1, 57, lift=lift); x = p.play(2); r.append(db(x, 1.03, 1.08) - db(x, .6, 1))
     check("lifting the finger fast stops the bow fast", r[0] > r[1] > r[2], "level just after: " + " ".join("%.1f dB" % q for q in r))
 
+    # hard strikes and full pressure are loud in every articulation (up to 1.4, spiccato went silent there)
+    for mode, name in enumerate(("arco", "spiccato", "pizzicato", "tremolo", "martele")):
+        r = []
+        for bite in (0, 40, 100):
+            for vel, press in ((127, 0), (127, .5), (127, 1), (80, 1), (30, 1)):
+                p = Pads(*STEADY, "0 set articulation %d" % mode, "0 set attack %g" % (bite / 100))
+                for i, n in enumerate(range(36, 85, 6)):
+                    p.on(.1 + i, n, vel)
+                    if press: p.press(.105 + i, press)
+                    p.off(.5 + i, n)
+                x = p.play(9.2); r += [20 * np.log10(abs(x[int((.1 + i) * SR):int((.5 + i) * SR)]).max() + 1e-9) for i in range(9)]
+        check("played hard, " + name, mode == 2 or min(r) > -20, "peaks from %.0f to %.0f dB" % (min(r), max(r)))
+
     p = Pads(*STEADY)
     for k in range(60): p.press(.2, k / 60, 3 + k % 5)
     p.on(.2, 52); x = p.play(1)

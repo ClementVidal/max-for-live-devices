@@ -333,7 +333,7 @@ int main(int argc, char **argv) {
       trem_t -= dt;
       if (trem_t < 0) { dir = -dir; trem_t = (1 + .12 * h * rnd()) / 11.5; tau_v = .007; }
     }
-    if (mode == SPICC || mode == MART) vt *= 1.0 + .8 * nvel;
+    if (mode == SPICC) vt *= 1.0 + .2 * nvel; else if (mode == MART) vt *= 1.0 + .8 * nvel;
     else { vt *= 1 + .35 * acc * exp(-tnote / .07); sw = sw_a * exp(-tnote / sw_t); }
     double goal = bowing ? dir * vt * (1 - sw) : 0;
     v1 += (goal - v1) * dt / tau_v; v2 += (v1 - v2) * dt / tau_v;
@@ -344,8 +344,8 @@ int main(int argc, char **argv) {
     double shape = 0;
     if (mode == SPICC) {
       v2 = v1 = bowing || tnote < sp_len ? dir * vt * (tnote < sp_len ? sin(TAU / 2 * tnote / sp_len) : 0) : 0;
-      double u = (tnote / sp_len - .16) / .68; /* force: slightly faster landing than release */
-      if (u > 0 && u < 1) shape = 1.25 * (.5 - .5 * cos(TAU * pow(u, .85)));
+      double u = tnote / (.95 * sp_len); /* force: lands as the bow starts to move */
+      if (u > 0 && u < 1) shape = 1.25 * (.5 - .5 * cos(TAU * pow(u, .6)));
     } else if (mode == MART) {
       double tp = .018, T = .30, u = (tnote - tp) / T, q = tnote - tp;
       double sv = u <= 0 || u >= 1 ? 0 : u < .25 ? .5 - .5 * cos(TAU / 2 * u / .25) : .5 + .5 * cos(TAU / 2 * (u - .25) / .75);

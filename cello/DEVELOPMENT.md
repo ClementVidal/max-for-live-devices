@@ -73,7 +73,17 @@ All the credit goes to these researchers. Full references and links are in the m
 | Smith, Woodhouse 2000 | The friction curve `0.4 exp(-v/0.01) + 0.45 exp(-v/0.1) + 0.35` and the rosin's temperature, simplified to one state (`yieldt`) |
 | Schelleng 1973 | Bow force `pr`, set relative to the largest one that keeps the string in regular motion |
 | Beigi, Conneely 2026 (preprint) | More force at the start of a note than after it (`tset`) |
-| Demoucron 2010 | Bow speed and force curves of the short strokes (sautillé for Spiccato, and martelé) |
+| Demoucron 2010 | Bow speed and force curves of the short strokes (sautillé for Spiccato, and martelé). Spiccato's speed stays under 0.76 m/s, their mean at forte (figure 4): faster, the bow only slides and the note is silent |
+
+Read again for 1.5: Mansour in full, Demoucron in full, Beigi and Conneely's parts on the string and the
+bow (not on their controller). Smith and Woodhouse, and Schelleng, are known only through the others. What
+the papers have and Cello leaves out: the second direction of vibration of the strings, and the
+bow hair as a resonator (part 2: they mostly move the range of bow forces that work; here every note of `test_range.py`
+already speaks, and a second direction would mean many more waves to compute; not tried).
+Measured against the papers: plucked open D has a Q of 150 to 610 over its partials, a real one 330 to
+600 (part 1, figure 8); only its fundamental dies away faster (210 against 600; Resonance lengthens it).
+Tried and dropped: a bow force that grows with loudness in Arco (loud low notes go flat), and torsion
+damped as little as measured (in `test_range.py` nothing gets better, and one note starts late or goes off).
 
 Not from a paper: the gains of the body (`BODY_MODES`), fitted to the harmonic levels of 28 recorded
 cello notes (npm `tonejs-instrument-cello-wav`; no recording is in the device), and all that
