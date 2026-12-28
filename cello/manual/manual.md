@@ -76,7 +76,7 @@ Notes that do not overlap each get their own stroke.
 | Expression | How loud the bow plays. With pads, it shifts the range of the pressure: 50 % is neutral |
 | Force | From a light, airy bow to one pressed hard. (Bow Force on Push) |
 | Position | From over the fingerboard (soft) to near the bridge (louder, brilliant). (Bow Position on Push) |
-| Attack | How much the strike's velocity bites the string |
+| Bite | How hard the bow bites the string at the start of a note, more so after a hard strike. For Arco and Tremolo |
 | Vibrato | Depth of the automatic vibrato |
 | Vib Rate | Its speed |
 | Vib Delay | How long a note is held before the vibrato grows |
@@ -112,7 +112,7 @@ The controls come in three banks: **Bow**, **Pads** and **Tone**.
 - For a slow melody, turn Vibrato down to about 15 % and make your own by rocking the finger.
 - For a melody with joined notes and slides, set Voices to 1.
 - If soft notes are hard to hold, raise Curve.
-- A note that starts too slowly was struck softly: strike harder, or raise Attack.
+- A note that starts too slowly was struck softly: strike harder, or raise Bite.
 - The device has no reverb. A cello is heard in a room: add Live's Hybrid Reverb after it.
 - If the CPU is short, set Quality to Eco first.
 

@@ -63,8 +63,9 @@ DIALS = {
          "Bow Force: from a light, airy bow to one pressed hard into the string."),
         ("position", "Bow Position", "Position", 0, 100, 50, "percent", 1, P,
          "Bow Position: from over the fingerboard (0 %: soft, round) to near the bridge (100 %: louder, brilliant)."),
-        ("attack", "Attack", "Attack", 0, 100, 50, "percent", 1, P,
-         "Attack: how much the strike's velocity bites the string at the start of a note."),
+        ("attack", "Bite", "Bite", 0, 100, 50, "percent", 1, P,
+         "Bite: how hard the bow bites the string at the start of a note, more so after a hard strike. For Arco "
+         "and Tremolo."),
         ("vibrato", "Vibrato", "Vibrato", 0, 100, 40, "percent", 1, P,
          "Vibrato: depth of the automatic vibrato. It gives way while you rock your finger on the pad. The "
          "mod wheel adds to it."),
@@ -107,7 +108,7 @@ DIALS = {
 SLIDE_TO = ["Position", "Force", "Vibrato"]
 ARTICULATIONS = ["Arco", "Spiccato", "Pizzicato", "Tremolo", "Martelé"]      # as in engine.genexpr
 BANKS = [
-    ("Bow", ["Expression", "Bow Force", "Bow Position", "Vibrato", "Vib Rate", "Glide", "Attack", "Articulation"]),
+    ("Bow", ["Expression", "Bow Force", "Bow Position", "Vibrato", "Vib Rate", "Glide", "Bite", "Articulation"]),
     ("Pads", ["Pad Press", "Press Curve", "Pad Slide", "Slide To", "Pad Bend", "Pad Lift"]),
     ("Tone", ["Bow Noise", "Human", "Resonance", "Body", "Width", "Vib Delay", "Voices", "Quality"]),
 ]
