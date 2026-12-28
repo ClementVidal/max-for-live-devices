@@ -1,5 +1,68 @@
 // Cello: bowed string physical model and its player, for one gen~ codebox.
 //
+// ================================================================ HOW IT WORKS
+//
+//   MIDI ring, controls
+//       |          every 16 samples ("a pass")
+//       v
+//   PLAYERS 0-3    a bow and a finger each. In: the pad (strike, pressure, slide, bend) and the
+//       |          controls. Out: speed, force and place of the bow, vibrato.
+//       v
+//   STRINGS 0-3    each one looks up its player (own$i) and sets where it must be at the end of the
+//       |          16 samples: pitch, bow speed, bow force... The way there is a straight ramp.
+//       v
+//       .          every sample, two "turns" each (Quality Full runs the strings at twice the rate)
+//   WAVES          nut |<== nut$i ==> bow <== bri$i ==>| bridge: two delay lines a string, the bow
+//       |          between them; two more for the torsion (tnut$i, tbri$i). Friction melts the rosin.
+//       v
+//   BRIDGE         16 resonances, moved by all the strings, moves all the strings: this is how the
+//       |          ones that are not played ring along. Its force goes to the Data "force".
+//       v          four samples at a time
+//   BODY           47 resonances, each with a left and a right gain; then Body, Width, the level, the
+//       |          rounded peaks and Volume. The 16 samples wait in bufl and bufr.
+//       v          every sample
+//   out1, out2     (out3-5: the pads, for the meters)
+//
+// The parts of this file, in order (search for the title): the device's controls; memory; 16 samples at
+// a time; setup; the players (MIDI messages, then each player, then "the strings, each with its
+// player"); the sound of the 16 samples (waves and bridge, then "the wooden body"); the output.
+//
+// ================================================================ WHAT MAKES IT LIGHT
+//
+// Each of these is marked by its name in brackets where it is in the code. What was tried and dropped,
+// and the figures, are in DEVELOPMENT.md, "Performance".
+//
+// [BLOCK]   No sound comes in, so the 16 samples of a pass are made in one go, on the first of them. The
+//           state (Histories) is copied to local variables once, used 16 times, stored once. By far the
+//           biggest gain: in gen~, reading or writing a History or a Data seems to cost more than a sum.
+//           So: inside the loops, only local variables; a new state needs its load before the loop and
+//           its store after it. Controls are read once a pass.
+// [WINDOW]  Reading between two samples of a delay line takes four values. Three of them were read on
+//           the turns before: they are kept (_p, _q, _r) and one is read. See WEIGHTS in engine.py.
+// [KEPT]    A result is kept with what it was made from, and made again only when that changes:
+//             bent (hbent)          from presscurve (hcurve)
+//             fb$i (hfb$i)          from the pitch pp (hpp$i)
+//             sg sa sc sad $i       from key (hkey$i): note, finger, build; and redo (hredo): rate, Resonance
+//             less (hless)          from the number of notes held (hactive)
+//             goalvol (hgoalvol)    from volume (hvolume)
+//           If a formula gets a new input, add it to its key, or the result will be out of date.
+// [GONE]    An exponential is not computed once it is too small to change a number of 64 bits: the result
+//           is exactly the same, not nearly. If a time constant changes, check its limit again.
+// [ASLEEP]  Half a second after the last string has died away, only the pass runs, not the sound.
+// [UNROLL]  //#each writes the code of each string and resonance in full: the values stay in variables,
+//           where a loop would have to fetch them from a Data.
+//
+// To check that a change for speed alone does not touch the sound, compare the samples before and after,
+// bit for bit, at 44.1, 48 and 96 kHz. A bow on a string is chaotic: the slightest rounding becomes
+// another sound wave within a second: as good, but no longer comparable. The order of the calls to
+// noise() matters too.
+//
+// ================================================================ HOW TO READ IT
+//
+// Names: $i is the number of a string or resonance. A name in h (hlp$i) is the History of the local
+// variable without it (lp$i). fa$i and fb$i, na/nb, ba/bb, xa/xb, va/vb: from a to b in 16 samples. The
+// other names of a string are explained in "memory", those of a player in engine.py, at PLAYER.
+//
 // This is a template: engine.py expands it into plain GenExpr (see "Template" there).
 //   //#each string|bridge|body|slot ... //#end   repeats the block; $i is the index, $NAME a table value
 //   @weights data id delay; ... @read dst data id;   interpolated read of a delay line: the weights once per
@@ -11,7 +74,9 @@
 // Rules kept here, so that the code means the same whatever gen~ does with them:
 // - a History is read before it is written, never after, in one sample: code that needs the new
 //   value works on a local copy;
-// - constants are written as floats (1.0, never 1): gen~ would divide whole numbers as such.
+// - constants are written as floats (1.0, never 1): gen~ would divide whole numbers as such;
+// - no peek() in a condition, and none written again after the block that made it first: Max refused it.
+// test/genexpr_to_c.py checks all three. Both sides of "a ? b : c" are taken to be computed: to save one, use if.
 
 // ---------------------------------------------------------------- the device's controls
 Param dynamics(0.5, min=0, max=1);
@@ -44,36 +109,56 @@ Param ev$i(0);
 //#end
 
 // ---------------------------------------------------------------- memory
+// yieldt: friction against rosin temperature. force: what the bridge gives the body in this pass.
+// bufl, bufr: the output
 Data yieldt(1026); Data force(16); Data bufl(16); Data bufr(16);
+// the keys held, oldest first (one voice: which note to go back to)
 Data heldnote(16); Data heldvel(16); Data heldchan(16);
+// pl: the players' state, a row each (PLAYER in engine.py). strt: the constants of the four builds of string (STRINGS)
 Data pl(@PLSIZE@); Data strt(@STSIZE@);
+// the last pressure of each key; the last pressure, slide and bend of each channel
 Data notepress(128); Data chpress(17); Data chslide(17); Data chbend(17);
 //#each string
 Data nut$i(@DL@); Data bri$i(@DL@); Data tnut$i(@DL@); Data tbri$i(@DL@);
+// the waves: stiffness filters (zin, y0-y3), losses (lp), torsion's losses (tp, tq), rosin temperature (heat),
+// sliding or not (slip), turns left before the torsion is forgotten (tact)
 History hzin$i(0); History hy0$i(0); History hy1$i(0); History hy2$i(0); History hy3$i(0);
 History hlp$i(0); History htp$i(0); History htq$i(0); History hheat$i(0); History hslip$i(0); History htact$i(0);
+// coefficients: loss at each round trip (sg) and its lowpass (sa); stiffness (sc) and the delay it adds (sad)
 History hsg$i(1); History hsa$i(0.5); History hsc$i(0); History hsad$i(4);
+// pitch (p$i below), with its glide: from (pa), to (pb), time so far (gt), length (gd, 0: none)
 History pit$i(0); History pita$i(0); History pitb$i(0); History glt$i(0); History gld$i(0);
+// a finger holds it (fg), time since it was put down or lifted (lf); bow contact 0-1 (cn), its goal (ct) and speed (cr)
 History fing$i(0); History lift$i(9); History con$i(0); History cont$i(0); History conr$i(1);
+// its player (ow); what its coefficients and its period were made from [KEPT]; its build 0-3 (kd), hence its
+// impedance (zz), its give under the bow (ys), and force to wave, across (ha) and in torsion (ht)
 History own$i(0); History hkey$i(-1); History hpp$i(-1); History kind$i($i); History hzz$i($ZT); History hys$i($YS); History hha$i($HZ); History hht$i($HZT);
+// the ramps of a pass: bow speed (v), then frequency (f), bow force (n), bow's place (b), pluck (x)
 History hva$i(0); History hvb$i(0);
 History hfa$i(100); History hfb$i(100); History hna$i(0); History hnb$i(0); History hba$i(0.1); History hbb$i(0.1); History hxa$i(0); History hxb$i(0);
 //#end
+// two-pole resonances: gains (gc; ml, mr: left, right), poles (ga, gb; ma, mb) and two past values each
 //#each bridge
 History gc$i(0); History ga$i(0); History gb$i(0); History hg1$i(0); History hg2$i(0);
 //#end
 //#each body
 History ml$i(0); History mr$i(0); History ma$i(0); History mb$i(0); History m1$i(0); History m2$i(0);
 //#end
+// gsum: the bridge's give. hbl, hbr: past outputs of the body. hk: how fast the rosin heats. tonek: the
+// lowpass of the tone shelf
 History gsum(0); History hbl1(0); History hbl2(0); History hbr1(0); History hbr2(0); History hk(0); History tonek(0); History hlevto(1); History srinit(0); History osinit(0);
+// ctl: place in the 16 samples. ctlodd: every other pass. wpos: write place in the delay lines. evread: the
+// last message read
 History ctl(0); History ctlodd(0); History wpos(0); History evread(0);
 History hnheld(0); History hmod(0); History hvoices(0); History hage(0); History hlead(0);
+// the rest: [KEPT] pairs; quiet: seconds of silence; dip: fade around a change of Quality; dc: slow average of the
+// force, taken away; tone, tonel: the shelf that follows loudness; lev: level by number of bows; vol: Volume
 History hcurve(-1); History hbent(1); History hactive(-1); History hless(1); History hquiet(1); History hdip(1); History hredo(0); History hdc(0); History htone(0); History htonel(0); History hlev(1); History hvol(1); History hgoalvol(1); History hvolume(0);
 History mpress(0); History mslide(0.5); History mbend(0.5);
 
 // ---------------------------------------------------------------- 16 samples at a time
 //
-// There is no sound coming in, so nothing has to wait: on the first of every 16 samples, the players
+// [BLOCK] There is no sound coming in, so nothing has to wait: on the first of every 16 samples, the players
 // move, then the 16 samples are made in one go and kept in bufl and bufr, to be played one by one. No
 // latency is added, and the state of the strings and of the body is fetched and stored once, not 16 times.
 // The block that opens here (not indented) ends just before the last lines of the file.
@@ -88,6 +173,7 @@ dipstep = 25.0 / samplerate;
 if (srinit == samplerate && osinit != goalos && dip > 0.0) { osn = osinit; dipstep = -100.0 / samplerate; }
 fs = samplerate * osn;
 fsinv = 1.0 / fs;
+// local copies: first: first sample ever; setup: coefficients made in this pass; sz: the strings' impedances, added
 tone = htone; first = 0.0; setup = 0.0; quiet = hquiet; erd = evread; sz = 0.0; levto = hlevto;
 //#each string
 fa$i = hfa$i; fb$i = hfb$i; na$i = hna$i; nb$i = hnb$i; ba$i = hba$i; bb$i = hbb$i; xa$i = hxa$i; xb$i = hxb$i;
@@ -128,6 +214,7 @@ if (srinit != samplerate || osinit != osn) {
 		}
 	}
 	setup = 1.0; gacc = 0.0;
+	// two-pole resonances (bilinear band-pass): frequency, Q and peak of the tables, at this rate
 //#each bridge
 	wk = twopi * $BF / fs; al = sin(wk) / (2.0 * $BQ);
 	g0 = $BY * al / (1.0 + al); gc$i = g0; gacc = gacc + g0;
@@ -146,7 +233,8 @@ if (srinit != samplerate || osinit != osn) {
 // A player is a bow and a finger. With one voice, player 0 moves over the four strings, with
 // legato. With more, each player keeps to one string, which takes the build of the string that
 // suits its note best: any chord then sounds as well as the same notes alone.
-dt = 16.0 / samplerate;
+// A player's results go through pl to its string, further down. No player knows about the sound.
+dt = 16.0 / samplerate; // the length of a pass
 	nheld = hnheld; modw = hmod; mode = floor(articulation + 0.5);
 	nvoice = floor(voices + 0.5); mono = nvoice < 1.5 ? 1.0 : 0.0; swap = nvoice == hvoices ? 0.0 : 1.0; hvoices = nvoice;
 	age = hage; lead = hlead;
@@ -319,9 +407,12 @@ dt = 16.0 / samplerate;
 		}
 	}
 
-	bent = hbent;
+	// --- the four players, one after the other
+	bent = hbent; // [KEPT]
 	if (presscurve != hcurve) { bent = pow(4.0, presscurve - 0.5); hbent = bent; hcurve = presscurve; }
+	// size of the steps of the random walks
 	rnp = sqrt(1.5 / (twopi * 1.5 * dt)); rnv = sqrt(1.5 / (twopi * 4.0 * dt)); rnf = sqrt(1.5 / (twopi * 3.0 * dt)); rnr = sqrt(1.5 / (twopi * 1.0 * dt));
+	// busy: something sounds. tones, toned: mean of the players' tone, by force. active: notes held
 	busy = 0.0; tones = 0.0; toned = 0.0; active = 0.0; hum = 2.0 * human;
 	for (q = 0.0; q < 3.5; q += 1.0) {
 	kcur = @of(cur, q); kidle = @of(idle, q);
@@ -395,11 +486,11 @@ dt = 16.0 / samplerate;
 	if (mode == 1.0) { vt = vt * (1.0 + 0.2 * nvel); } // up to 0.76 m/s, as players do: any faster and the bow only slides
 	else if (mode == 4.0) { vt = vt * (1.0 + 0.8 * nvel); }
 	else {
-		if (tnote < 3.0) { // later, nothing is left of the attack
+		if (tnote < 3.0) { // [GONE] exp(-3.0 / 0.07) is 2e-19
 			if (acc > 1.0) { dbs = dbs + 0.115129 * @BSHELF@ * (acc - 1.0) * exp(-tnote / 0.06); } // the edge of a strong bite
 			vt = vt * (1.0 + (0.35 * min(acc, 1.0) + @BSPEED@ * max(0.0, acc - 1.0)) * exp(-tnote / 0.07));
 		}
-		if (swa > 0.0 && tnote < 40.0 * swt) { sw = swa * exp(-tnote / swt); }
+		if (swa > 0.0 && tnote < 40.0 * swt) { sw = swa * exp(-tnote / swt); } // [GONE]
 	}
 	goal = bowing > 0.5 ? dir * vt * (1.0 - sw) : 0.0;
 	v1 = v1 + (goal - v1) * min(1.0, dt / tauv);
@@ -457,6 +548,9 @@ dt = 16.0 / samplerate;
 	if (toned > 0.0) { tone = tone + (exp(tones / toned) - 1.0 - tone) * min(1.0, dt / 0.01); htone = tone; }
 
 	// --- the strings, each with its player
+	//
+	// What each string must reach at the end of the 16 samples (fb, nb, bb, xb, vb: the ramps start from
+	// the values reached last time), and its coefficients when its note, its finger or its build changes.
 	lowest = fs / @DLMAX@.0;
 	losso = 0.004 * pow(2.0, (0.5 - resonance) * 4.0);
 	redo = fs + losso; again = redo != hredo ? 1.0 : 0.0; // what the coefficients depend on, for all the strings
@@ -466,7 +560,7 @@ dt = 16.0 / samplerate;
 	weight = @of(pr, ow$i); speed = @of(vforce, ow$i);
 	wobble = @of(vib, ow$i) + @of(drift, ow$i);
 	bpos = @of(bpos, ow$i); shape = @of(shape, ow$i); op = @type(OPEN, kd$i); fop = @type(FOPEN, kd$i);
-	if (gd$i > 0.0) {
+	if (gd$i > 0.0) { // a glide
 		gt$i = gt$i + dt; uu = clamp(gt$i / gd$i, 0.0, 1.0);
 		p$i = pa$i + (pb$i - pa$i) * (0.5 - 0.5 * cos(pi * uu));
 		if (uu >= 1.0) { gd$i = 0.0; }
@@ -474,15 +568,17 @@ dt = 16.0 / samplerate;
 	lf$i = lf$i + dt;
 	if (fg$i < 0.5 && lf$i > 0.35) { kd$i = $i.0; op = $OPEN; fop = $FOPEN; p$i = op; } // back to its own build
 	mine = cs == $i.0 ? 1.0 : 0.0;
+	// base: the pitch the finger gives. pp: the same, with the vibrato and the drift
 	base = p$i + ((mine > 0.5 && lf$i < 0.35) || fg$i > 0.5 ? bsm : 0.0);
 	base = clamp(base, op - 12.0, 96.0);
 	stopped = abs(base - op) > 0.01 ? 1.0 : 0.0;
 	pp = base;
 	if (bowing > 0.5 && mine > 0.5) { pp = pp + 0.05; } // undo the flattening by the bow
 	if (stopped > 0.5 && mine > 0.5) { pp = pp + wobble; }
+	// [KEPT] most strings do not move
 	if (setup > 0.5 || pp != hpp$i) { fb$i = max(lowest, 440.0 * exp2((pp - 69.0) / 12.0)); hpp$i = pp; }
 	key = base + 1000.0 * stopped + 2000.0 * (fg$i < 0.5 ? 1.0 : 0.0) + 10000.0 * kd$i;
-	if (ctlodd == 0.0 && (again > 0.5 || key != hkey$i)) {
+	if (ctlodd == 0.0 && (again > 0.5 || key != hkey$i)) { // [KEPT] and every other pass at most
 		hkey$i = key;
 		stiff = @type(INH, kd$i); ten = @type(TEN, kd$i); ei = @type(EI, kd$i); kf = @type(LF, kd$i); kb = @type(LB, kd$i); ka = @type(LA, kd$i);
 		// measured losses at the fundamental and at 3 kHz, stiffness, for this sounding length
@@ -497,8 +593,10 @@ dt = 16.0 / samplerate;
 		qh = (ten * (kf * (1.0 + 2.0 * stopped) + ka / (twopi * 3000.0)) + bk * kb) / (ten + bk);
 		gg = exp(-pi * (q1 + extra)); sg$i = gg;
 		gh = clamp(exp(-pi * 3000.0 / f0 * (qh + extra)) / gg, 0.02, 0.9995);
+		// the one-pole lowpass that loses this much at 3 kHz
 		cw = cos(twopi * 3000.0 / fs); qq = gh * gh; bw = (1.0 - qq * cw) / (1.0 - qq);
 		sa$i = bw - sqrt(bw * bw - 1.0);
+		// stiffness: four allpass filters, whose delay dd at 0 Hz solves dd^3 - dd = qq (Newton)
 		per = fs / f0; inh = stiff * pow(f0 / fop, 2.0);
 		qq = 1.5 * per * per * per * inh / (4.0 * 9.8696);
 		dd = pow(qq, 1.0 / 3.0);
@@ -508,6 +606,7 @@ dt = 16.0 / samplerate;
 	zz$i = @type(ZT, kd$i); ys$i = @type(YS, kd$i); ha$i = @type(HZ, kd$i); ht$i = @type(HZT, kd$i);
 	vb$i = @of(v2, ow$i);
 	cn$i = cn$i + clamp(ct$i - cn$i, -cr$i * dt, cr$i * dt);
+	// bow force, as a share of the range between too light and too heavy (Schelleng), hence speed / place
 	cc = cn$i;
 	if (mode == 1.0) { cc = mine * shape; }
 	else if (mode == 4.0) { cc = cc * shape; }
@@ -532,7 +631,7 @@ dt = 16.0 / samplerate;
 	if (busy > 0.5) { quiet = 0.0; }
 
 	// short strokes are held down a little; several bows at once: a little less each
-	less = hless;
+	less = hless; // [KEPT]
 	if (active != hactive) { less = pow(max(active, 1.0), -0.3); hless = less; hactive = active; }
 	levto = ((mode == 1.0 || mode == 4.0) ? @SHORT@ : 1.0) * less; hlevto = levto;
 	hnheld = nheld; hmod = modw; hage = age; hlead = lead;
@@ -540,22 +639,27 @@ dt = 16.0 / samplerate;
 	ctlodd = 1.0 - ctlodd;
 
 // ---------------------------------------------------------------- the sound of the 16 samples
-goalvol = hgoalvol;
+//
+// Three cases: the coefficients have just changed, nothing sounds, or the 16 samples are to be made.
+goalvol = hgoalvol; // [KEPT]
 if (volume != hvolume) { goalvol = volume < -59.5 ? 0.0 : exp(volume * 0.11512925464970229); hgoalvol = goalvol; hvolume = volume; }
 if (setup > 0.5) { // the coefficients have just changed: hold the last sample, a zero there would click
 	last = peek(bufl, 15.0); lastr = peek(bufr, 15.0);
 	for (n = 0.0; n < 15.5; n += 1.0) { poke(bufl, last, n); poke(bufr, lastr, n); }
 }
-else if (quiet >= 0.5) { // asleep half a second after the last string has died away
+else if (quiet >= 0.5) { // [ASLEEP] half a second after the last string has died away
 	for (n = 0.0; n < 15.5; n += 1.0) { poke(bufl, 0.0, n); poke(bufr, 0.0, n); }
 	hlev = levto; hvol = goalvol; hdip = clamp(dip + 16.0 * dipstep, 0.0, 1.0);
 }
 else {
+	// [BLOCK] the state, copied to local variables: stored again after the loop, under the same names
 	wp = wpos; dcn = hdc; low = htonel;
 //#each string
 	zin$i = hzin$i; y0$i = hy0$i; y1$i = hy1$i; y2$i = hy2$i; y3$i = hy3$i;
 	lp$i = hlp$i; tp$i = htp$i; tq$i = htq$i; heat$i = hheat$i; slip$i = hslip$i; tact$i = htact$i;
 	sz = sz + zz$i;
+	// [WINDOW] of the four delay lines (n, b, tn, tb). A delay _k of 0 is never right: the first sample of the
+	// pass reads the three kept values again. So nothing is stored between passes, nor to be reset.
 	n$i_k = 0.0; n$i_a = 0.0; n$i_b = 0.0; n$i_c = 0.0; n$i_d = 0.0; n$i_p = 0.0; n$i_q = 0.0; n$i_r = 0.0;
 	b$i_k = 0.0; b$i_a = 0.0; b$i_b = 0.0; b$i_c = 0.0; b$i_d = 0.0; b$i_p = 0.0; b$i_q = 0.0; b$i_r = 0.0;
 	tn$i_k = 0.0; tn$i_a = 0.0; tn$i_b = 0.0; tn$i_c = 0.0; tn$i_d = 0.0; tn$i_p = 0.0; tn$i_q = 0.0; tn$i_r = 0.0;
@@ -567,8 +671,11 @@ else {
 	// the strings and the bridge: what they give to the body
 	for (n = 0.0; n < 15.5; n += 1.0) {
 		along = (n + 1.0) / 16.0;
+		// bow noise, on the friction: whole when the hair slides, a quarter when it sticks
 		grit = 1.0 + noise() * 0.5 * bownoise;
 		gritstick = 1.0 + (grit - 1.0) * 0.25;
+		// where each string is on its ramps, and where to read its lines: fr is the period in turns, shared
+		// between bow and bridge (db) and bow and nut (dn), less the delay that the filters add
 //#each string
 		fr$i = fs / (fa$i + (fb$i - fa$i) * along); nn$i = na$i + (nb$i - na$i) * along;
 		bowv$i = va$i + (vb$i - va$i) * along;
@@ -576,6 +683,7 @@ else {
 		db$i = be$i * fr$i; dn$i = fr$i - sa$i / (1.0 - sa$i) - sad$i - db$i;
 		@weights nut$i n$i dn$i;
 		@weights bri$i b$i db$i;
+		// torsion waves run 5.2 times as fast (0.1938 = 1 / 5.16), and TD is their filter's delay
 		if (nn$i <= 0.0 && tact$i <= 0.0) { tn$i_k = 0.0; tb$i_k = 0.0; }
 		else {
 			dtn = clamp(((1.0 - be$i) * fr$i) * 0.19379844961240308 - @TD@, 1.0, @DLMAX@.0); dtb = clamp(db$i * 0.19379844961240308 - @TD@, 1.0, @DLMAX@.0);
@@ -584,6 +692,8 @@ else {
 		}
 //#end
 		fsum = 0.0; rr = 0.0;
+		// a turn: read the four ends, find the bridge's velocity, then the friction, then write the lines.
+		// All the strings are read before the bridge, and written after it.
 		for (turn = 0.0; turn < osn - 0.5; turn += 1.0) {
 			ff = 0.0;
 //#each string
@@ -597,7 +707,7 @@ else {
 			@read rr bri$i b$i;
 			lp$i = lp$i + (1.0 - sa$i) * (rr - lp$i);
 			wb$i = -sg$i * lp$i;
-			ff = ff + 2.0 * zz$i * rr;
+			ff = ff + 2.0 * zz$i * rr; // the force of the wave on a bridge that would not move
 			ta$i = 0.0; tb$i = 0.0;
 			if (nn$i > 0.0) { tact$i = 20000.0; }
 			else if (tact$i > 0.0) { tact$i = tact$i - 1.0; }
@@ -620,6 +730,9 @@ else {
 			yk = gc$i * ff; yy = yk + z1$i;
 			z1$i = z2$i - ga$i * yy; z2$i = -yk - gb$i * yy;
 //#end
+			// Where the bow is: dv is the velocity it has over the string. The friction that would stop it is
+			// dv / ys; if the hair can't hold that much, it slides at slide_v, and fric is what it can hold. The
+			// hold depends on the rosin's temperature (yieldt), which the sliding raises (heat).
 //#each string
 			wbb = wb$i + vbr; fric = 0.0;
 			if (nn$i > 0.000001) { // bow hair, rosin, string: stick or slide
@@ -634,6 +747,7 @@ else {
 				if (dv < 0.0) { fric = -fric; }
 			}
 			else { slip$i = 0.0; heat$i = heat$i * 0.9995; }
+			// the new waves, both ways: the one that goes through plus what bow (or finger, fx) adds
 			oo = (fric + fx$i) * ha$i; ot = fric * ht$i;
 			poke(nut$i, wbb + oo, wp);
 			poke(bri$i, wa$i + oo, wp);
@@ -646,6 +760,7 @@ else {
 			fsum = fsum + ff;
 		}
 		force_b = fsum / osn;
+		// no slow push (below 20 Hz), the fade of a change of Quality, the shelf above 1.2 kHz
 		dcn = dcn + (force_b - dcn) * twopi * 20.0 / samplerate;
 		dip = clamp(dip + dipstep, 0.0, 1.0);
 		xx = (force_b - dcn) * dip * dip * (3.0 - 2.0 * dip);
@@ -662,6 +777,9 @@ else {
 	hg1$i = z1$i; hg2$i = z2$i;
 //#end
 	// the wooden body: one resonance per line, four samples at a time
+	//
+	// [BLOCK] [UNROLL] u and v are the last two values of a resonance. ya, yb, yc and the new u are its next
+	// four, each made from the two before; xa-xd go in, la-ld and ra-rd add up the 47 left and right.
 //#each body
 	u$i = m1$i; v$i = m2$i;
 //#end
@@ -696,5 +814,7 @@ else {
 }
 hquiet = quiet;
 } // the 16 samples are ready
+
+// ---------------------------------------------------------------- the output: all that is done at every sample
 out1 = peek(bufl, ctl); out2 = peek(bufr, ctl);
 ctl = ctl > 14.5 ? 0.0 : ctl + 1.0;

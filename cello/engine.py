@@ -2,6 +2,8 @@
 
     codebox()  -> the text of the gen~ codebox
 
+Start with the header of engine.genexpr: how the engine works, what makes it light, how to read it.
+
 Template: `//#each <table>` ... `//#end` repeats its block for every row of a table, with $i the
 row number and $NAME the row's value; @NAME@ is a constant; `@weights` and `@read` read a
 delay line between samples. The repetition is unrolled (no loop at run time): values stay in registers
@@ -60,7 +62,24 @@ BODY_MODES = [
     (10491.1, 21.6, -30.7, -1), (11202.6, 20.5, -31.8, -1),
 ]
 
-# A player's state (engine.genexpr: @load, @save, @of), with its value before the first note
+# A player's state (engine.genexpr: @load, @save, @of), with its value before the first note. Times in
+# seconds, speeds in m/s, pitches in semitones; the rest from 0 to 1 unless said otherwise.
+#   the note     cur: key held (-1: none), chan: its channel, cs: its string, nvel: strike, born: order of
+#                arrival, idle: time since it was let go, wake: 1 until its first pass
+#   the bow      dir: direction (1 or -1), bowing: 1 while it plays, v1 v2: speed, smoothed twice in tauv,
+#                tnote: time since the stroke began, tset: since the bow was set on the string, acc: accent
+#                of Bite, swa swt: how much and how long the start is held back, rest: 1 when the finger's
+#                pressure is gone but the pad is held, tremt: time to the next tremolo stroke, splen: length
+#                of a spiccato stroke
+#   the pluck    pzt: time since, pza: strength, pzs: string
+#   the pad      seed: share of the strike that still stands for the pressure, seen: 1 when a pressure has
+#                come, psm: pressure, smoothed, sref: slide where the finger landed (0-127), bsm: bend,
+#                smoothed, blow: its slow average, fv: how much the finger rocks around it
+#   smoothed     ce: dynamics, cp: position, cv: vibrato
+#   vibrato      vibenv: how far it has grown, vph: phase
+#   random walks np: pitch, nvw: speed, nfw: force and place, nrw: rate of the vibrato
+#   results      bpos: place of the bow on the string, shape: force of a short stroke, pr: force in the
+#                playable range, vforce: speed that the force goes with, vib and drift: added to the pitch
 PLAYER = dict(
     v1=0, v2=0, tauv=.02, cur=-1, chan=0, cs=3, dir=-1, bowing=0, tnote=9, nvel=.6, acc=0, tremt=0, splen=.15,
     pzt=9, pza=0, pzs=0, tset=9, swa=0, swt=.05, idle=9, vibenv=0, vph=0, np=0, nvw=0, nfw=0, nrw=0,
@@ -97,7 +116,13 @@ def number(v):
 
 # Reading a delay line between samples: cubic interpolation, or linear in the first samples of the line.
 # _a .. _d are the weights of four values in a row, _k the delay of the second one. Only the newest of the
-# four is read from the line: the other three (_p, _q, _r) were read on the turns before, and are kept.
+# four is read from the line: the other three (_p, _q, _r) were read on the turns before, and are kept
+# ([WINDOW] in engine.genexpr). When the delay goes past a whole sample they are no longer the right ones,
+# and are read again; engine.genexpr sets _k to 0 to ask for the same at the start of a pass. A delay below 2 is
+# read as one of 2 with other weights, since the value before it is not written yet.
+#   in the line:   ... _r  _q  _p  newest ...  (written later ->)     delays: _k + 2, _k + 1, _k, _k - 1
+# The lines are rings: an index below 0 comes back at the end. No comments inside these texts: they are
+# put in after the comments have been taken out.
 WEIGHTS = """	knew = floor({d}); dfr = {d} - knew;
 	if (knew > 1.5) {{
 		dm = dfr - 1.0; dn = dfr - 2.0; dp = dfr + 1.0;
@@ -117,6 +142,7 @@ READ = """	dix = wp - {i}_k + 1.0; dix = dix < 0.0 ? dix + @DL@.0 : dix;
 
 
 def codebox():
+    """engine.genexpr with its blocks repeated, its @words replaced and its comments taken out."""
     tables = dict(string=STRINGS, bridge=BRIDGE, body=body(), slot=dict(X=[0] * SLOTS), four=dict(IN=["xa", "xb", "xc", "xd"]))
     out: list[str] = []
     block: list[str] = []

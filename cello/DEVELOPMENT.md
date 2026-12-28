@@ -8,7 +8,8 @@ How the device is built and how its pieces work together. For what it does, see
 
 - `Cello.amxd`: the device, **generated**. Commit it with the sources.
 - `build.py`: builds the device: controls, MIDI input, Push banks. `.venv/bin/python cello/build.py`.
-- `engine.genexpr`: the sound and the player, as a template of GenExpr.
+- `engine.genexpr`: the sound and the player, as a template of GenExpr. **Its header is the place to
+  start**: a map of the engine, what makes it light, and how to read the names.
 - `engine.py`: the measured tables, and the template expanded into the text of the codebox.
 - `prototype/`: the engine in C, where the model was found and tuned. See its README for the
   physics and the sources.
@@ -52,17 +53,19 @@ codebox: open the device in Max after a change to `engine.genexpr` and look at t
 
 ## Performance
 
-- **16 samples in one go**: with no sound coming in, nothing has to be computed sample by sample. On the
+The names in brackets mark the places in `engine.genexpr`; its header says what to mind when changing them.
+
+- **16 samples in one go** `[BLOCK]`: with no sound coming in, nothing has to be computed sample by sample. On the
   first of every 16 samples the engine makes all 16 and keeps them in `bufl` and `bufr` (since 1.7). No
   latency is added, as the players only move every 16 samples anyway. The gain is in the state (strings,
   bridge, the 47 resonances of the body): fetched and stored once instead of 16 times.
-- **Only the newest value is read** from a delay line; the three others of the interpolation were read
+- **Only the newest value is read** `[WINDOW]` from a delay line; the three others of the interpolation were read
   on the turns before and are kept (`WEIGHTS` and `READ` in `engine.py`).
-- **Nothing is computed twice in the players**: the pitch of a string that does not move, the curve of
+- **Nothing is computed twice in the players** `[KEPT]` `[GONE]`: the pitch of a string that does not move, the curve of
   the pads, what is left of an attack after 3 seconds.
 
-How it was measured, on a 2.1 GHz Xeon, in share of one core, 1.6 then 1.7. The engine up to 1.6 and
-in 1.7 gives the same samples, bit for bit, apart from the string fix in the changelog.
+How it was measured, on a 2.1 GHz Xeon, in share of one core, before and after these
+changes of 1.7. Both give the same samples, bit for bit, apart from the string fix in the changelog.
 
 | | One note | Four notes |
 |---|---|---|
@@ -72,7 +75,9 @@ in 1.7 gives the same samples, bit for bit, apart from the string fix in the cha
 
 "As gen~ is believed to write it": every read and write of a Data checked against its size, divisions
 guarded against zero, tiny numbers flushed from each History. This is from memory of gen~'s exported code,
-not checked against Max. Compare versions with it, not with instruction counts, which misled twice.
+not checked against Max. To make it again: take the C of `test/genexpr_to_c.py`, put those three checks
+around `PEEK`, `POKE`, `/` and the writes of the Histories, and build it as C++. Compare times, not
+instruction counts, which misled twice.
 
 Tried and dropped, because slower or no faster:
 
