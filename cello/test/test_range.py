@@ -1,6 +1,6 @@
 """Every note, at every pressure and slide of the pads: does the string speak, in tune?
 
-    python cello/test/test_range.py     (needs numpy, gcc)
+    python cello/test/test_range.py [attack=1 ...]     (needs numpy, gcc)
 """
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -12,9 +12,12 @@ NOTES = (36, 40, 43, 47, 50, 54, 57, 60, 64, 69, 74, 79, 84, 88, 91)
 PRESS, SLIDE = (.08, .25, .5, .75, 1.), (4, 64, 124)
 
 
+EXTRA = []      # e.g. "attack=1" on the command line: the same sweep with a control changed
+
+
 def one(a):
     n, pr, s = a
-    p = Pads(*STEADY); p.on(.1, n, 70); p.move("press", .13, 1.7, lambda u: pr)
+    p = Pads(*STEADY, *EXTRA); p.on(.1, n, 70); p.move("press", .13, 1.7, lambda u: pr)
     p.move("slide", .3, .5, lambda u: 64 + (s - 64) * u); p.off(1.7, n)
     x = p.play(1.75)
     # an octave jump or another regime shows as a weak fundamental comb: compare with half the pitch
@@ -30,6 +33,7 @@ def one(a):
 
 
 def main():
+    EXTRA.extend("0 set " + a.replace("=", " ") for a in sys.argv[1:])
     with ThreadPoolExecutor(4) as pool:
         r = list(pool.map(one, [(n, p, s) for n in NOTES for p in PRESS for s in SLIDE]))
     bad = [q for q in r if abs(q[3]) > 25 or q[4] > -15 or q[5] < .02]

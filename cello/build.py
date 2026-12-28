@@ -18,7 +18,7 @@ import engine  # noqa: E402
 
 os.chdir(HERE)
 DEVICE = "Cello.amxd"
-VERSION = "1.1"
+VERSION = "1.2"
 DESCRIPTION = (f"Cello {VERSION}, by MAIIRE. A bowed cello computed in real time, without samples, up to "
                "four notes at once, made for MPE pads (Push 3): pressure draws the bow, slide moves it between fingerboard and "
                "bridge, bending and rocking the finger make glides and vibrato.")
@@ -67,8 +67,9 @@ DIALS = {
          "Bow Position: where the bow meets the string. 0 %: over the fingerboard, soft and round. 50 %: the "
          "usual place. 100 %: near the bridge, louder and brilliant."),
         ("attack", "Bite", "Bite", 0, 100, 50, "percent", 1, P,
-         "Bite: the accent of the bow at the start of a note, stronger after a hard strike. 0 %: no accent, "
-         "the bow is laid on the string. 100 %: a sharp bite. For Arco and Tremolo."),
+         "Bite: how the bow starts a note, for Arco and Tremolo. 0 %: laid on gently, the sound fades in over "
+         "a tenth of a second or two. 50 %: a natural start, sharper after a hard strike. 100 %: a hard, loud, "
+         "gritty attack. The held note stays the same."),
         ("vibrato", "Vibrato", "Vibrato", 0, 100, 40, "percent", 1, P,
          "Vibrato: depth of the automatic vibrato. 0 %: none. 50 %: about a sixth of a semitone each way. "
          "100 %: about a third, very wide. It gives way while you rock your finger on the pad; the mod wheel "

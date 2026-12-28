@@ -78,7 +78,7 @@ Percentages start at 50 % unless noted, which is a natural cello.
 | Expression | How loud the bow plays | 0 %: a whisper | 100 %: full bow, loud and bright |
 | Force | How hard the bow is pressed into the string. (Bow Force on Push) | 0 %: light, airy | 100 %: heavy, dense and louder |
 | Position | Where the bow meets the string. (Bow Position on Push) | 0 %: over the fingerboard, soft and round | 100 %: near the bridge, louder and brilliant |
-| Bite | The accent of the bow at the start of a note, stronger after a hard strike. For Arco and Tremolo | 0 %: no accent, the bow is laid on the string | 100 %: a sharp bite |
+| Bite | How the bow starts a note; the held note stays the same. For Arco and Tremolo | 0 %: laid on gently, the sound fades in over a tenth of a second or two | 100 %: a hard, loud, gritty attack |
 | Vibrato | Depth of the automatic vibrato. Starts at 40 % | 0 %: none | 100 %: very wide, about a third of a semitone each way |
 | Vib Rate | Speed of the automatic vibrato. Starts at 5.5 Hz, usual for a cello | 3 Hz: three slow waves a second | 9 Hz: fast and nervous |
 | Vib Delay | How long a note is held before the vibrato grows. Starts at 150 ms | 0 ms: at once | 1000 ms: after one second; short notes stay plain |
@@ -129,6 +129,7 @@ The controls come in three banks: **Bow**, **Pads** and **Tone**.
 
 ## Version history
 
+- **1.2**: Bite is much stronger at both ends.
 - **1.1**: the help of each control says what its lowest and highest values do.
 - **1.0**: up to four notes at once, with the control Voices.
 - **0.9**: first version.

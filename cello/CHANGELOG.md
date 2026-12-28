@@ -5,6 +5,10 @@ One entry per version (`VERSION` in `build.py`), newest first. The workflow
 release: keep the format `- **<VERSION>** (date): ...`, with details in a sub-list indented by
 two spaces.
 
+- **1.2** (2026-12-28): Bite is much easier to hear.
+  - At 0 % the bow is laid on gently and the sound fades in; at 100 % the attack is hard, loud and
+    gritty. The start of a note now changes by about 20 dB between the two, against 3 dB before.
+  - Bite at 50 %, the default, sounds exactly as in 1.1.
 - **1.1** (2026-12-28): clearer help.
   - The help of each control (Live's Info View) and the manual say what its lowest and highest values do.
   - The sound and the controls do not change.

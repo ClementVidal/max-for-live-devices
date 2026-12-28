@@ -121,6 +121,16 @@ def main():
     check("a light touch starts from almost nothing", min(soft) > 28 and max(bump) < 5, "%s dB under the end, bumps %s dB" % ([round(v) for v in soft], [round(v) for v in bump]))
     check("a whisper is in tune", max(map(abs, tune)) < 20, "cents: %s" % [round(v) for v in tune])
 
+    # Bite: from a bow laid on gently to a sharp accent, whatever the strike; the held note stays the same
+    spans, held = [], []
+    for n, v in ((43, 80), (55, 45), (55, 80), (67, 80), (76, 80)):
+        r = []
+        for bite in (0, 1):
+            p = Pads(*STEADY, "0 set attack %d" % bite); p.on(.1, n, v); p.move("press", .12, .2, lambda u: .5 * u); p.press(.2, .5); x = p.play(2.)
+            r.append((db(x, .12, .2), db(x, 1.2, 1.9)))
+        spans.append(r[1][0] - r[0][0]); held.append(abs(r[1][1] - r[0][1]))
+    check("Bite is heard at the start, not after", min(spans) > 12 and max(held) < 3, "start %s dB, held %s dB" % ([round(v) for v in spans], [round(v, 1) for v in held]))
+
     # from one pad to the next, one voice, legato: two fingers, two channels, each with its own bend
     p = Pads("0 set voices 1", *STEADY); p.on(.1, 52, bend=.2); p.move("press", .13, 1, lambda u: .5); p.on(1, 55, ch=3, bend=-.3); p.move("press", 1, 2.5, lambda u: .5, 3)
     p.press(1.1, 0); p.off(1.12, 52); p.off(2.5, 55, 3); x = p.play(3.2)

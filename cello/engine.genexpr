@@ -272,11 +272,13 @@ if (ctl == 0.0) {
 			}
 //#end
 			@put(bsm, who, nbend); @put(blow, who, nbend); @put(fv, who, 0.0);
+			// Bite, from the middle up: more and more force, speed and edge; down: the bow is laid on more gently
+			bite = max(0.0, 2.0 * attack - 1.0); lay = max(0.0, 1.0 - 2.0 * attack);
 			if (mode == 2.0) { @put(pzt, who, 0.0); @put(pza, who, 0.6 + 5.0 * nv * nv); @put(pzs, who, ns); }
 			else if (legato < 0.5) { // a new bow stroke
-				@put(dir, who, 0.0 - dir); @put(tnote, who, 0.0); @put(acc, who, nv * 2.0 * attack);
-				if (idle > 0.06) { @put(swa, who, 0.85 * (1.0 - nv)); @put(swt, who, 0.02 + 0.13 * (1.0 - nv)); vibenv = 0.0; @put(wake, who, 1.0); }
-				else { @put(swa, who, 0.75 - 0.35 * nv); @put(swt, who, 0.03); vibenv = vibenv * 0.5; }
+				@put(dir, who, 0.0 - dir); @put(tnote, who, 0.0); @put(acc, who, nv * min(1.0, 2.0 * attack) + @BITE@ * bite * pow(nv, 0.35));
+				if (idle > 0.06) { @put(swa, who, 0.85 * (1.0 - nv) + (0.95 - 0.85 * (1.0 - nv)) * lay); @put(swt, who, 0.02 + 0.13 * (1.0 - nv) + 0.1 * lay); vibenv = 0.0; @put(wake, who, 1.0); }
+				else { @put(swa, who, 0.75 - 0.35 * nv); @put(swt, who, 0.03 + 0.1 * lay); vibenv = vibenv * 0.5; }
 				@put(tauv, who, 0.009 * pow(0.11, nv - 0.55)); @put(splen, who, 0.12 + 0.06 * (1.0 - nv));
 			}
 			if (legato > 0.5 && again < 0.5) { vibenv = vibenv * 0.45; }
@@ -379,7 +381,9 @@ if (ctl == 0.0) {
 		if (tremt < 0.0) { dir = -dir; tremt = (1.0 + 0.12 * hum * noise()) / 11.5; tauv = 0.007; }
 	}
 	if (mode == 1.0 || mode == 4.0) { vt = vt * (1.0 + 0.8 * nvel); }
-	else { vt = vt * (1.0 + 0.35 * acc * exp(-tnote / 0.07)); sw = swa * exp(-tnote / swt); }
+	else {
+		dbs = dbs + 0.115129 * @BSHELF@ * max(0.0, acc - 1.0) * exp(-tnote / 0.06); // the edge of a strong bite
+		 vt = vt * (1.0 + (0.35 * min(acc, 1.0) + @BSPEED@ * max(0.0, acc - 1.0)) * exp(-tnote / 0.07)); sw = swa * exp(-tnote / swt); }
 	goal = bowing > 0.5 ? dir * vt * (1.0 - sw) : 0.0;
 	v1 = v1 + (goal - v1) * min(1.0, dt / tauv);
 	v2 = v2 + (v1 - v2) * min(1.0, dt / tauv);
