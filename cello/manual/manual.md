@@ -127,8 +127,10 @@ The controls come in three banks: **Bow**, **Pads** and **Tone**.
 
 ## The research behind Cello
 
-Cello is built on published research about bowed strings. It simplifies that work so that it can run
-in real time, and its authors have no part in the device.
+Cello exists thanks to the researchers named here, and **all the credit goes to them**: they measured
+the instruments and the players, and worked out how a bowed string behaves. Cello only simplifies
+their work so that it can run in real time. They have no part in the device, and any mistake in it is
+not theirs.
 
 - **The strings and the bridge**: the weight, stiffness and losses of real cello strings, and the
   way a real cello's bridge moves. H. Mansour, J. Woodhouse, G. P. Scavone, *Enhanced Wave-Based

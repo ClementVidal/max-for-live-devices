@@ -64,7 +64,7 @@ highest notes, which otherwise go flat (`HIGH`), and the 0.05 semitone that undo
 
 ## Research it is built on
 
-Full references and links are in the manual, "The research behind Cello". What each one gives:
+All the credit goes to these researchers. Full references and links are in the manual, "The research behind Cello". What each one gives:
 
 | Source | In the engine |
 |---|---|
