@@ -3,8 +3,8 @@
     codebox()  -> the text of the gen~ codebox
 
 Template: `//#each <table>` ... `//#end` repeats its block for every row of a table, with $i the
-row number and $NAME the row's value; @NAME@ is a constant; `@read dst data delay;` reads a delay
-line between samples. The repetition is unrolled (no loop at run time): values stay in registers
+row number and $NAME the row's value; @NAME@ is a constant; `@weights` and `@read` read a
+delay line between samples. The repetition is unrolled (no loop at run time): values stay in registers
 instead of tables, which is what keeps the device light.
 """
 import re
@@ -70,8 +70,8 @@ STATE, TYPE = list(PLAYER), list(STRINGS)
 RESULTS = "bpos shape pr vforce vib drift".split()    # made anew by the player, read by its string
 
 TL = .654           # torsional losses
-CONST = dict(SOFT=.4, 
-    LASTSLOT=SLOTS - 1, DL=DL, DL2=2 * DL, DLMAX=DL - 4, VC=.742, HMAX=.345, HC=3e-5,
+CONST = dict(
+    SOFT=.4, LASTSLOT=SLOTS - 1, DL=DL, DL2=2 * DL, DLMAX=DL - 4, VC=.742, HMAX=.345, HC=3e-5,
     HSCALE=1024 / .345, TL=TL, TD=(1 - TL) / TL, TR=.867, PLSIZE=4 * len(STATE), STSIZE=4 * len(TYPE),
     TONE=1., HIGH=.5, SHORT=.7, LEVEL=.25, KNEE=.6, DIRECT=1.)
 
@@ -95,13 +95,15 @@ def number(v):
     return s if not s.startswith("-") else "(%s)" % s
 
 
-READ = """	dpos = {d}; dint = floor(dpos); dfr = dpos - dint; dix = wp + @DL@.0 - dint;
-	if (dint < 1.5) {{ {r} = peek({b}, dix) * (1.0 - dfr) + peek({b}, dix - 1.0) * dfr; }}
-	else {{
+# Cubic interpolation, or linear in the first samples of the line
+WEIGHTS = """	dint = floor({d}); dfr = {d} - dint; {i}_o = @DL@.0 - dint;
+	{i}_a = 0.0; {i}_b = 1.0 - dfr; {i}_c = dfr; {i}_d = 0.0;
+	if (dint > 1.5) {{
 		dm = dfr - 1.0; dn = dfr - 2.0; dp = dfr + 1.0;
-		{r} = (dp * dn * (dm * peek({b}, dix) * 0.5 - dfr * peek({b}, dix - 1.0) * 0.5)
-			+ dfr * dm * (dp * peek({b}, dix - 2.0) - dn * peek({b}, dix + 1.0)) * 0.16666666666666666);
+		{i}_a = dfr * dm * dn * (-0.16666666666666666); {i}_b = dp * dn * dm * 0.5; {i}_c = dp * dn * dfr * (-0.5); {i}_d = dfr * dm * dp * 0.16666666666666666;
 	}}"""
+READ = """	dix = wp + {i}_o;
+	{r} = peek({b}, dix + 1.0) * {i}_a + peek({b}, dix) * {i}_b + peek({b}, dix - 1.0) * {i}_c + peek({b}, dix - 2.0) * {i}_d;"""
 
 
 def codebox():
@@ -140,7 +142,8 @@ def codebox():
                   lambda m: "peek(strt, %s * %d.0 + %d.0)" % (m[2], m_, TYPE.index(m[1])), text)
     text = re.sub(r"@at\((\w+), ([\w.]+)\)", lambda m: "%s * %d.0 + %d.0" % (m[2], m_, TYPE.index(m[1])), text)
     text = re.sub(r"@read (\w+) (\w+) (\w+);",
-                  lambda m: READ.format(r=m[1], b=m[2], d=m[3]), text)
+                  lambda m: READ.format(r=m[1], b=m[2], i=m[3]), text)
+    text = re.sub(r"@weights (\w+) (\w+);", lambda m: WEIGHTS.format(i=m[1], d=m[2]), text)
     text = re.sub(r"@([A-Z0-9]+)@", lambda m: (str(CONST[m[1]]) if isinstance(CONST[m[1]], int)
                                              and m[1] not in ("LEVEL", "DIRECT", "KNEE", "TONE", "HIGH", "SHORT", "SOFT") else number(CONST[m[1]])), text)
     # comments and indentation stay in engine.genexpr: the codebox only needs the code

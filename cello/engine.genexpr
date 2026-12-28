@@ -2,7 +2,8 @@
 //
 // This is a template: engine.py expands it into plain GenExpr (see "Template" there).
 //   //#each string|bridge|body|slot ... //#end   repeats the block; $i is the index, $NAME a table value
-//   @read dst data delay;                        interpolated read of a delay line
+//   @weights id delay; ... @read dst data id;    interpolated read of a delay line: the weights once per
+//                                                sample, the reads twice (oversampling)
 //   @load q; ... @save q;                        what the lines between use of player q, to and from local copies
 //   @of(name, q)   @put(name, q, value);         one value of player q, read or written
 //   @type(NAME, k)                               one constant of string type k (0-3: C, G, D, A)
@@ -63,11 +64,11 @@ History hfa$i(100); History hfb$i(100); History hna$i(0); History hnb$i(0); Hist
 History gc$i(0); History ga$i(0); History gb$i(0); History hg1$i(0); History hg2$i(0);
 //#end
 //#each body
-History mc$i(0); History ma$i(0); History mb$i(0); History m1$i(0); History m2$i(0);
+History ml$i(0); History mr$i(0); History ma$i(0); History mb$i(0); History m1$i(0); History m2$i(0);
 //#end
-History gsum(0); History srinit(0); History osinit(0);
+History gsum(0); History hk(0); History tonek(0); History hlevto(1); History srinit(0); History osinit(0);
 History ctl(0); History ctlodd(0); History wpos(0); History evread(0);
-History hnheld(0); History hmod(0); History hvoices(0); History hage(0); History hlead(0); History hactive(0);
+History hnheld(0); History hmod(0); History hvoices(0); History hage(0); History hlead(0);
 History hquiet(1); History hdc(0); History htone(0); History htonel(0); History hlev(1);
 History mpress(0); History mslide(0.5); History mbend(0.5);
 
@@ -76,7 +77,7 @@ osn = (eco > 0.5 || samplerate > 70000.0) ? 1.0 : 2.0;
 fs = samplerate * osn;
 fsinv = 1.0 / fs;
 out3 = mpress; out4 = mslide; out5 = mbend; // the pads, for the device's meters
-tone = htone; first = 0.0; setup = 0.0; quiet = hquiet; erd = evread; sz = 0.0; many = max(hactive, 1.0);
+tone = htone; first = 0.0; setup = 0.0; quiet = hquiet; erd = evread; sz = 0.0; levto = hlevto;
 //#each string
 fa$i = hfa$i; fb$i = hfb$i; na$i = hna$i; nb$i = hnb$i; ba$i = hba$i; bb$i = hbb$i; xa$i = hxa$i; xb$i = hxb$i;
 va$i = hva$i; vb$i = hvb$i; zz$i = hzz$i; ys$i = hys$i; ha$i = hha$i; ht$i = hht$i;
@@ -121,10 +122,10 @@ if (srinit != samplerate || osinit != osn) {
 	g0 = $BY * al / (1.0 + al); gc$i = g0; gacc = gacc + g0;
 	ga$i = -2.0 * cos(wk) / (1.0 + al); gb$i = (1.0 - al) / (1.0 + al);
 //#end
-	gsum = gacc;
+	gsum = gacc; hk = 1.0 / (@HC@ * fs); tonek = 1.0 - exp(-twopi * 1200.0 / samplerate);
 //#each body
 	wk = twopi * min($MF, samplerate * 0.45) / samplerate; al = sin(wk) / (2.0 * $MQ);
-	mc$i = al / (1.0 + al); ma$i = -2.0 * cos(wk) / (1.0 + al); mb$i = (1.0 - al) / (1.0 + al);
+	ml$i = $ML * al / (1.0 + al); mr$i = $MR * al / (1.0 + al); ma$i = -2.0 * cos(wk) / (1.0 + al); mb$i = (1.0 - al) / (1.0 + al);
 //#end
 	srinit = samplerate; osinit = osn;
 }
@@ -505,7 +506,9 @@ if (ctl == 0.0) {
 //#end
 	if (busy > 0.5) { quiet = 0.0; }
 
-	hnheld = nheld; hmod = modw; hage = age; hlead = lead; hactive = active;
+	// short strokes are held down a little; several bows at once: a little less each
+	levto = ((mode == 1.0 || mode == 4.0) ? @SHORT@ : 1.0) * pow(max(active, 1.0), -0.3); hlevto = levto;
+	hnheld = nheld; hmod = modw; hage = age; hlead = lead;
 	evread = erd;
 	ctlodd = 1.0 - ctlodd;
 }
@@ -523,26 +526,32 @@ if (quiet < 0.5 && setup < 0.5) {
 	bowv$i = va$i + (vb$i - va$i) * along; sz = sz + zz$i;
 	be$i = ba$i + (bb$i - ba$i) * along; fx$i = xa$i + (xb$i - xa$i) * along;
 	db$i = be$i * fr$i; dn$i = fr$i - sa$i / (1.0 - sa$i) - sad$i - db$i;
-	dtn$i = clamp((1.0 - be$i) * fr$i / 5.16 - @TD@, 1.0, @DLMAX@.0); dtb$i = clamp(db$i / 5.16 - @TD@, 1.0, @DLMAX@.0);
+	@weights n$i dn$i;
+	@weights b$i db$i;
 	zin$i = hzin$i; y0$i = hy0$i; y1$i = hy1$i; y2$i = hy2$i; y3$i = hy3$i;
 	lp$i = hlp$i; tp$i = htp$i; tq$i = htq$i; heat$i = hheat$i; slip$i = hslip$i; tact$i = htact$i;
+	tn$i_o = 0.0; tn$i_a = 0.0; tn$i_b = 0.0; tn$i_c = 0.0; tn$i_d = 0.0; tb$i_o = 0.0; tb$i_a = 0.0; tb$i_b = 0.0; tb$i_c = 0.0; tb$i_d = 0.0;
+	if (nn$i > 0.0 || tact$i > 0.0) {
+		dtn = clamp(((1.0 - be$i) * fr$i) * 0.19379844961240308 - @TD@, 1.0, @DLMAX@.0); dtb = clamp(db$i * 0.19379844961240308 - @TD@, 1.0, @DLMAX@.0);
+		@weights tn$i dtn;
+		@weights tb$i dtb;
+	}
 //#end
 //#each bridge
 	z1$i = hg1$i; z2$i = hg2$i;
 //#end
-	hk = 1.0 / (@HC@ * fs); tonek = 1.0 - exp(-twopi * 1200.0 / samplerate);
 	fsum = 0.0; rr = 0.0;
 	for (turn = 0.0; turn < osn - 0.5; turn += 1.0) {
 		ff = 0.0;
 //#each string
 		// waves coming back from the nut (loss, stiffness) and from the bridge
-		@read rr nut$i dn$i;
+		@read rr nut$i n$i;
 		aa = sc$i * (rr - y0$i) + zin$i; zin$i = rr;
 		bw = sc$i * (aa - y1$i) + y0$i; y0$i = aa;
 		cw = sc$i * (bw - y2$i) + y1$i; y1$i = bw;
 		dd = sc$i * (cw - y3$i) + y2$i; y2$i = cw; y3$i = dd;
 		wa$i = -dd;
-		@read rr bri$i db$i;
+		@read rr bri$i b$i;
 		lp$i = lp$i + (1.0 - sa$i) * (rr - lp$i);
 		wb$i = -sg$i * lp$i;
 		ff = ff + 2.0 * zz$i * rr;
@@ -550,9 +559,9 @@ if (quiet < 0.5 && setup < 0.5) {
 		if (nn$i > 0.0) { tact$i = 20000.0; }
 		else if (tact$i > 0.0) { tact$i = tact$i - 1.0; }
 		if (tact$i > 0.0) { // torsion: faster, damped, only while the bow is around
-			@read rr tnut$i dtn$i;
+			@read rr tnut$i tn$i;
 			tp$i = tp$i + @TL@ * (rr - tp$i);
-			@read rr tbri$i dtb$i;
+			@read rr tbri$i tb$i;
 			tq$i = tq$i + @TL@ * (rr - tq$i);
 			ta$i = -@TR@ * tp$i; tb$i = -@TR@ * tq$i;
 		}
@@ -585,8 +594,10 @@ if (quiet < 0.5 && setup < 0.5) {
 		oo = (fric + fx$i) * ha$i; ot = fric * ht$i;
 		poke(nut$i, wbb + oo, wp); poke(nut$i, wbb + oo, wp + @DL@.0);
 		poke(bri$i, wa$i + oo, wp); poke(bri$i, wa$i + oo, wp + @DL@.0);
-		poke(tnut$i, tb$i + ot, wp); poke(tnut$i, tb$i + ot, wp + @DL@.0);
-		poke(tbri$i, ta$i + ot, wp); poke(tbri$i, ta$i + ot, wp + @DL@.0);
+		if (tact$i > 0.0) { // after 20000 turns without a bow the torsion has long died away
+			poke(tnut$i, tb$i + ot, wp); poke(tnut$i, tb$i + ot, wp + @DL@.0);
+			poke(tbri$i, ta$i + ot, wp); poke(tbri$i, ta$i + ot, wp + @DL@.0);
+		}
 //#end
 		wp = wp + 1.0; if (wp > @DL@.0 - 0.5) { wp = 0.0; }
 		fsum = fsum + ff;
@@ -607,7 +618,7 @@ if (quiet < 0.5 && setup < 0.5) {
 	// the wooden body: one resonance per line
 	bl = 0.0; br = 0.0;
 //#each body
-	yk = mc$i * xx; yy = yk + m1$i; m1$i = m2$i - ma$i * yy; m2$i = -yk - mb$i * yy; bl = bl + $ML * yy; br = br + $MR * yy;
+	yy = xx + m1$i; m1$i = m2$i - ma$i * yy; m2$i = -xx - mb$i * yy; bl = bl + ml$i * yy; br = br + mr$i * yy;
 //#end
 	direct = xx * @DIRECT@ * (1.0 - bodymix);
 	mid = (bl + br) * 0.5 * bodymix + direct; side = (bl - br) * 0.5 * bodymix * width;
@@ -616,9 +627,7 @@ if (quiet < 0.5 && setup < 0.5) {
 }
 hquiet = quiet;
 ctl = ctl > 14.5 ? 0.0 : ctl + 1.0;
-// short strokes are held down a little; peaks are rounded off above 0.6 and never reach 1
-levto = (articulation == 1.0 || articulation == 4.0) ? @SHORT@ : 1.0;
-levto = levto * pow(many, -0.3); // several bows at once: a little less each
+// peaks are rounded off above 0.6 and never reach 1
 lev = hlev + (levto - hlev) * 0.001; hlev = lev;
 outl = outl * lev * @LEVEL@; outr = outr * lev * @LEVEL@;
 over = abs(outl) - @KNEE@; if (over > 0.0) { over = @KNEE@ + 0.38 * (1.0 - exp(-over / 0.38)); outl = outl > 0.0 ? over : -over; }
