@@ -258,7 +258,7 @@ to_engine(articulation, "articulation", 1100, 400)
 
 label([8, 81, 86, 12], "QUALITY")
 quality = ui("live.tab", [10, 95, 84, 17], "quality", "tab", raw=dict(annotation=(
-    "Quality: Full computes the strings at twice the sample rate. Eco does not: about a quarter less CPU, a "
+    "Quality: Full computes the strings at twice the sample rate. Eco does not: about a fifth less CPU, a "
     "slightly rougher attack. Above 70 kHz both are the same.")))
 quality.parameter("Quality", options=["Full", "Eco"], initial=0)
 to_engine(quality, "eco", 1220, 400)

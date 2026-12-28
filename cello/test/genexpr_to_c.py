@@ -58,7 +58,8 @@ def translate(code, ring):
         errors.append("reserved name " + n)
     for m in re.finditer(r"(?<![\w.])(\d+)(?![\w.])", code):
         errors.append("whole number near: " + code[max(0, m.start() - 30):m.end() + 20].replace("\n", " "))
-    scopes, out, written = [set()], [], {}
+    scopes, out, written = [set()], [], set()
+    blocks, last = [], (set(), set())    # what was written before each open block, and in the branches beside it
     # a reading of a History after its write: looked for in text order, which is how gen~ runs it
     tokens = re.split(r"([{};])", code)
     paren = 0; stmt = ""
@@ -100,12 +101,15 @@ def translate(code, ring):
                 else:
                     scopes[-1].add(target); s = "double " + s
         for h in pending:
-            written[h] = 1
+            written.add(h)
         pending = []
         if opening:
             scopes.append({target} if target else set())
+            before, beside = last if s.startswith("else") else (set(written), set())
+            blocks.append((before, beside)); written = set(before)
         if closing:
             scopes.pop()
+            before, beside = blocks.pop(); written |= beside; last = (before, set(written))
         out.append(s)
     text = "\n".join(out)
     text = re.sub(r"\bpeek\((\w+), ", r"PEEK(\1, ", text)

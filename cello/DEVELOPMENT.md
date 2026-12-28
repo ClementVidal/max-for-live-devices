@@ -50,6 +50,42 @@ codebox: open the device in Max after a change to `engine.genexpr` and look at t
 - **Loops are unrolled** (`//#each` in the template): values stay in variables, not tables.
 - **Asleep** half a second after the last string has died away.
 
+## Performance
+
+- **16 samples in one go**: with no sound coming in, nothing has to be computed sample by sample. On the
+  first of every 16 samples the engine makes all 16 and keeps them in `bufl` and `bufr` (since 1.7). No
+  latency is added, as the players only move every 16 samples anyway. The gain is in the state (strings,
+  bridge, the 47 resonances of the body): fetched and stored once instead of 16 times.
+- **Only the newest value is read** from a delay line; the three others of the interpolation were read
+  on the turns before and are kept (`WEIGHTS` and `READ` in `engine.py`).
+- **Nothing is computed twice in the players**: the pitch of a string that does not move, the curve of
+  the pads, what is left of an attack after 3 seconds.
+
+How it was measured, on a 2.1 GHz Xeon, in share of one core, 1.6 then 1.7. The engine up to 1.6 and
+in 1.7 gives the same samples, bit for bit, apart from the string fix in the changelog.
+
+| | One note | Four notes |
+|---|---|---|
+| Plain C (`test/host.c`, gcc -O2) | 2.4 -> 1.9 % | 3.3 -> 2.6 % |
+| As gen~ is believed to write its code, clang -O3 with AVX2 as on Push 3 | 2.8 -> 2.1 % | 3.9 -> 2.7 % |
+| The same without AVX2 | 3.3 -> 2.0 % | 4.8 -> 2.9 % |
+
+"As gen~ is believed to write it": every read and write of a Data checked against its size, divisions
+guarded against zero, tiny numbers flushed from each History. This is from memory of gen~'s exported code,
+not checked against Max. Compare versions with it, not with instruction counts, which misled twice.
+
+Tried and dropped, because slower or no faster:
+
+- interpolation weights read from a precomputed table (4096 steps): 8 % slower, four reads cost more
+  than the few multiplications they replace;
+- the two past values of a body resonance taking turns, to write one instead of two: up to 40 % slower;
+- keeping the weights of strings that do not move, fewer divisions, the bridge's sum in pairs: 0 to 5 %,
+  within the noise, and no longer the same samples.
+
+What is left, for one note: body about a quarter, players and string control about a quarter, bridge 10
+to 20 %, the rest strings and bow. Going further means changing the sound (fewer resonances, or the low
+ones at half the rate).
+
 ## Push standalone rules
 
 One `gen~`, one codebox, no JavaScript, no externals, no files, banks of 8. `test_device.py` checks
@@ -93,7 +129,5 @@ cello notes (npm `tonejs-instrument-cello-wav`; no recording is in the device), 
 
 - The build prints one GraphWarning about the Push bank objects: MaxPyLang does not know that
   `live.banks` acts on Push.
-- CPU: in C, one note takes 2.0 % of a 2.3 GHz Xeon core, four take 2.6 % (Eco 1.5 and 2.0 %):
-  the four strings are always computed, more notes only add bows. For one note, by instructions: delay
-  line reads and their weights a third, body a fifth, the rest spread thin. The user runs it in Live and on Push 3
-  standalone and finds the CPU fine; the figure there was not noted.
+- CPU: see "Performance". The user runs the device in Live and on Push 3 standalone and finds the CPU
+  fine; the figure there was not noted, and 1.7 was not measured there.

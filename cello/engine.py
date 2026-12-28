@@ -71,7 +71,7 @@ RESULTS = "bpos shape pr vforce vib drift".split()    # made anew by the player,
 
 TL = .654           # torsional losses
 CONST = dict(
-    SOFT=.4, BITE=6., BSPEED=.5, BSHELF=3., LASTSLOT=SLOTS - 1, DL=DL, DL2=2 * DL, DLMAX=DL - 4, VC=.742, HMAX=.345, HC=3e-5,
+    SOFT=.4, BITE=6., BSPEED=.5, BSHELF=3., LASTSLOT=SLOTS - 1, DL=DL, DLMAX=DL - 4, VC=.742, HMAX=.345, HC=3e-5,
     HSCALE=1024 / .345, TL=TL, TD=(1 - TL) / TL, TR=.867, PLSIZE=4 * len(STATE), STSIZE=4 * len(TYPE),
     TONE=1., HIGH=.5, SHORT=.7, LEVEL=.25, KNEE=.6, DIRECT=1.)
 
@@ -95,19 +95,29 @@ def number(v):
     return s if not s.startswith("-") else "(%s)" % s
 
 
-# Cubic interpolation, or linear in the first samples of the line
-WEIGHTS = """	dint = floor({d}); dfr = {d} - dint; {i}_o = @DL@.0 - dint;
-	{i}_a = 0.0; {i}_b = 1.0 - dfr; {i}_c = dfr; {i}_d = 0.0;
-	if (dint > 1.5) {{
+# Reading a delay line between samples: cubic interpolation, or linear in the first samples of the line.
+# _a .. _d are the weights of four values in a row, _k the delay of the second one. Only the newest of the
+# four is read from the line: the other three (_p, _q, _r) were read on the turns before, and are kept.
+WEIGHTS = """	knew = floor({d}); dfr = {d} - knew;
+	if (knew > 1.5) {{
 		dm = dfr - 1.0; dn = dfr - 2.0; dp = dfr + 1.0;
 		{i}_a = dfr * dm * dn * (-0.16666666666666666); {i}_b = dp * dn * dm * 0.5; {i}_c = dp * dn * dfr * (-0.5); {i}_d = dfr * dm * dp * 0.16666666666666666;
+	}}
+	else {{ knew = 2.0; {i}_a = 1.0 - dfr; {i}_b = dfr; {i}_c = 0.0; {i}_d = 0.0; }}
+	if (knew != {i}_k) {{
+		{i}_k = knew;
+		dix1 = wp - {i}_k; dix1 = dix1 < 0.0 ? dix1 + @DL@.0 : dix1; {i}_p = peek({b}, dix1);
+		dix2 = dix1 < 0.5 ? @DL@.0 - 1.0 : dix1 - 1.0; {i}_q = peek({b}, dix2);
+		dix3 = dix2 < 0.5 ? @DL@.0 - 1.0 : dix2 - 1.0; {i}_r = peek({b}, dix3);
 	}}"""
-READ = """	dix = wp + {i}_o;
-	{r} = peek({b}, dix + 1.0) * {i}_a + peek({b}, dix) * {i}_b + peek({b}, dix - 1.0) * {i}_c + peek({b}, dix - 2.0) * {i}_d;"""
+READ = """	dix = wp - {i}_k + 1.0; dix = dix < 0.0 ? dix + @DL@.0 : dix;
+	newest = peek({b}, dix);
+	{r} = newest * {i}_a + {i}_p * {i}_b + {i}_q * {i}_c + {i}_r * {i}_d;
+	{i}_r = {i}_q; {i}_q = {i}_p; {i}_p = newest;"""
 
 
 def codebox():
-    tables = dict(string=STRINGS, bridge=BRIDGE, body=body(), slot=dict(X=[0] * SLOTS))
+    tables = dict(string=STRINGS, bridge=BRIDGE, body=body(), slot=dict(X=[0] * SLOTS), four=dict(IN=["xa", "xb", "xc", "xd"]))
     out: list[str] = []
     block: list[str] = []
     table: dict = {}
@@ -117,7 +127,7 @@ def codebox():
             table, block = tables[s.split()[1]], []
         elif s == "//#end":
             for i in range(len(next(iter(table.values())))):
-                row = re.sub(r"\$([A-Z]+)", lambda m: number(table[m[1]][i]), "\n".join(block))
+                row = re.sub(r"\$([A-Z]+)", lambda m: table[m[1]][i] if isinstance(table[m[1]][i], str) else number(table[m[1]][i]), "\n".join(block))
                 out.append(row.replace("$i", str(i)))
             table = {}
         else:
@@ -143,7 +153,7 @@ def codebox():
     text = re.sub(r"@at\((\w+), ([\w.]+)\)", lambda m: "%s * %d.0 + %d.0" % (m[2], m_, TYPE.index(m[1])), text)
     text = re.sub(r"@read (\w+) (\w+) (\w+);",
                   lambda m: READ.format(r=m[1], b=m[2], i=m[3]), text)
-    text = re.sub(r"@weights (\w+) (\w+);", lambda m: WEIGHTS.format(i=m[1], d=m[2]), text)
+    text = re.sub(r"@weights (\w+) (\w+) (\w+);", lambda m: WEIGHTS.format(b=m[1], i=m[2], d=m[3]), text)
     text = re.sub(r"@([A-Z0-9]+)@", lambda m: (str(CONST[m[1]]) if isinstance(CONST[m[1]], int)
                                              and m[1] not in ("LEVEL", "DIRECT", "KNEE", "TONE", "HIGH", "SHORT", "SOFT", "BITE", "BSPEED", "BSHELF") else number(CONST[m[1]])), text)
     # comments and indentation stay in engine.genexpr: the codebox only needs the code

@@ -2,7 +2,7 @@
 //
 // This is a template: engine.py expands it into plain GenExpr (see "Template" there).
 //   //#each string|bridge|body|slot ... //#end   repeats the block; $i is the index, $NAME a table value
-//   @weights id delay; ... @read dst data id;    interpolated read of a delay line: the weights once per
+//   @weights data id delay; ... @read dst data id;   interpolated read of a delay line: the weights once per
 //                                                sample, the reads twice (oversampling)
 //   @load q; ... @save q;                        what the lines between use of player q, to and from local copies
 //   @of(name, q)   @put(name, q, value);         one value of player q, read or written
@@ -44,18 +44,18 @@ Param ev$i(0);
 //#end
 
 // ---------------------------------------------------------------- memory
-Data yieldt(1026);
+Data yieldt(1026); Data force(16); Data bufl(16); Data bufr(16);
 Data heldnote(16); Data heldvel(16); Data heldchan(16);
 Data pl(@PLSIZE@); Data strt(@STSIZE@);
 Data notepress(128); Data chpress(17); Data chslide(17); Data chbend(17);
 //#each string
-Data nut$i(@DL2@); Data bri$i(@DL2@); Data tnut$i(@DL2@); Data tbri$i(@DL2@);
+Data nut$i(@DL@); Data bri$i(@DL@); Data tnut$i(@DL@); Data tbri$i(@DL@);
 History hzin$i(0); History hy0$i(0); History hy1$i(0); History hy2$i(0); History hy3$i(0);
 History hlp$i(0); History htp$i(0); History htq$i(0); History hheat$i(0); History hslip$i(0); History htact$i(0);
 History hsg$i(1); History hsa$i(0.5); History hsc$i(0); History hsad$i(4);
 History pit$i(0); History pita$i(0); History pitb$i(0); History glt$i(0); History gld$i(0);
 History fing$i(0); History lift$i(9); History con$i(0); History cont$i(0); History conr$i(1);
-History own$i(0); History hkey$i(-1); History kind$i($i); History hzz$i($ZT); History hys$i($YS); History hha$i($HZ); History hht$i($HZT);
+History own$i(0); History hkey$i(-1); History hpp$i(-1); History kind$i($i); History hzz$i($ZT); History hys$i($YS); History hha$i($HZ); History hht$i($HZT);
 History hva$i(0); History hvb$i(0);
 History hfa$i(100); History hfb$i(100); History hna$i(0); History hnb$i(0); History hba$i(0.1); History hbb$i(0.1); History hxa$i(0); History hxb$i(0);
 //#end
@@ -68,19 +68,26 @@ History ml$i(0); History mr$i(0); History ma$i(0); History mb$i(0); History m1$i
 History gsum(0); History hbl1(0); History hbl2(0); History hbr1(0); History hbr2(0); History hk(0); History tonek(0); History hlevto(1); History srinit(0); History osinit(0);
 History ctl(0); History ctlodd(0); History wpos(0); History evread(0);
 History hnheld(0); History hmod(0); History hvoices(0); History hage(0); History hlead(0);
-History hquiet(1); History hdip(1); History holdl(0); History holdr(0); History hredo(0); History hdc(0); History htone(0); History htonel(0); History hlev(1); History hvol(1); History hgoalvol(1); History hvolume(0);
+History hcurve(-1); History hbent(1); History hactive(-1); History hless(1); History hquiet(1); History hdip(1); History hredo(0); History hdc(0); History htone(0); History htonel(0); History hlev(1); History hvol(1); History hgoalvol(1); History hvolume(0);
 History mpress(0); History mslide(0.5); History mbend(0.5);
+
+// ---------------------------------------------------------------- 16 samples at a time
+//
+// There is no sound coming in, so nothing has to wait: on the first of every 16 samples, the players
+// move, then the 16 samples are made in one go and kept in bufl and bufr, to be played one by one. No
+// latency is added, and the state of the strings and of the body is fetched and stored once, not 16 times.
+// The block that opens here (not indented) ends just before the last lines of the file.
+out3 = mpress; out4 = mslide; out5 = mbend; // the pads, for the device's meters
+if (ctl == 0.0) {
 
 // ---------------------------------------------------------------- setup, at a new sample rate or quality
 goalos = (eco > 0.5 || samplerate > 70000.0) ? 1.0 : 2.0;
 osn = goalos; dip = hdip;
 // another Quality restarts the strings: fade them out first (10 ms), then back in (40 ms), or it clicks
-if (srinit == samplerate && osinit != goalos && dip > 0.0) { osn = osinit; dip = max(0.0, dip - 100.0 / samplerate); }
-else { dip = min(1.0, dip + 25.0 / samplerate); }
-hdip = dip;
+dipstep = 25.0 / samplerate;
+if (srinit == samplerate && osinit != goalos && dip > 0.0) { osn = osinit; dipstep = -100.0 / samplerate; }
 fs = samplerate * osn;
 fsinv = 1.0 / fs;
-out3 = mpress; out4 = mslide; out5 = mbend; // the pads, for the device's meters
 tone = htone; first = 0.0; setup = 0.0; quiet = hquiet; erd = evread; sz = 0.0; levto = hlevto;
 //#each string
 fa$i = hfa$i; fb$i = hfb$i; na$i = hna$i; nb$i = hnb$i; ba$i = hba$i; bb$i = hbb$i; xa$i = hxa$i; xb$i = hxb$i;
@@ -114,7 +121,7 @@ if (srinit != samplerate || osinit != osn) {
 	}
 	else {
 		// the strings and the bridge restart from rest: their waves belong to the old rate
-		for (k = 0.0; k < @DL2@.0; k += 1.0) {
+		for (k = 0.0; k < @DL@.0; k += 1.0) {
 //#each string
 			poke(nut$i, 0.0, k); poke(bri$i, 0.0, k); poke(tnut$i, 0.0, k); poke(tbri$i, 0.0, k);
 //#end
@@ -140,7 +147,6 @@ if (srinit != samplerate || osinit != osn) {
 // legato. With more, each player keeps to one string, which takes the build of the string that
 // suits its note best: any chord then sounds as well as the same notes alone.
 dt = 16.0 / samplerate;
-if (ctl == 0.0) {
 	nheld = hnheld; modw = hmod; mode = floor(articulation + 0.5);
 	nvoice = floor(voices + 0.5); mono = nvoice < 1.5 ? 1.0 : 0.0; swap = nvoice == hvoices ? 0.0 : 1.0; hvoices = nvoice;
 	age = hage; lead = hlead;
@@ -313,7 +319,9 @@ if (ctl == 0.0) {
 		}
 	}
 
-	bent = pow(4.0, presscurve - 0.5);
+	bent = hbent;
+	if (presscurve != hcurve) { bent = pow(4.0, presscurve - 0.5); hbent = bent; hcurve = presscurve; }
+	rnp = sqrt(1.5 / (twopi * 1.5 * dt)); rnv = sqrt(1.5 / (twopi * 4.0 * dt)); rnf = sqrt(1.5 / (twopi * 3.0 * dt)); rnr = sqrt(1.5 / (twopi * 1.0 * dt));
 	busy = 0.0; tones = 0.0; toned = 0.0; active = 0.0; hum = 2.0 * human;
 	for (q = 0.0; q < 3.5; q += 1.0) {
 	kcur = @of(cur, q); kidle = @of(idle, q);
@@ -329,7 +337,8 @@ if (ctl == 0.0) {
 	pn = pn / 127.0;
 	if (pn > 0.02) { seen = 1.0; }
 	if (seen > 0.5) { seed = seed - seed * dt / (chan > 1.5 ? 0.08 : 0.15); }
-	pc = pow(pn, bent);
+	pc = pn;
+	if (bent != 1.0) { pc = pow(pn, bent); }
 	psm = psm + (pc - psm) * min(1.0, dt / 0.006);
 	// a finger on its own channel sends its pressure: the strike only fills in until it arrives, and a
 	// light touch starts from almost nothing. A plain keyboard has only the velocity.
@@ -370,10 +379,10 @@ if (ctl == 0.0) {
 	dbs = (0.115129 * @TONE@ * (16.0 * (ce - 0.5) + 14.0 * (cp - 0.5)));
 
 	// --- small irregularities, as slow random walks
-	wk = twopi * 1.5 * dt; np = np + wk * (noise() * sqrt(1.5 / wk) - np);
-	wk = twopi * 4.0 * dt; nvw = nvw + wk * (noise() * sqrt(1.5 / wk) - nvw);
-	wk = twopi * 3.0 * dt; nfw = nfw + wk * (noise() * sqrt(1.5 / wk) - nfw);
-	wk = twopi * 1.0 * dt; nrw = nrw + wk * (noise() * sqrt(1.5 / wk) - nrw);
+	wk = twopi * 1.5 * dt; np = np + wk * (noise() * rnp - np);
+	wk = twopi * 4.0 * dt; nvw = nvw + wk * (noise() * rnv - nvw);
+	wk = twopi * 3.0 * dt; nfw = nfw + wk * (noise() * rnf - nfw);
+	wk = twopi * 1.0 * dt; nrw = nrw + wk * (noise() * rnr - nrw);
 	tnote = tnote + dt; idle = cur < 0.0 ? idle + dt : 0.0;
 
 	// --- bow speed: expression sets the target, the arm is a two-pole lag
@@ -386,8 +395,12 @@ if (ctl == 0.0) {
 	if (mode == 1.0) { vt = vt * (1.0 + 0.2 * nvel); } // up to 0.76 m/s, as players do: any faster and the bow only slides
 	else if (mode == 4.0) { vt = vt * (1.0 + 0.8 * nvel); }
 	else {
-		dbs = dbs + 0.115129 * @BSHELF@ * max(0.0, acc - 1.0) * exp(-tnote / 0.06); // the edge of a strong bite
-		 vt = vt * (1.0 + (0.35 * min(acc, 1.0) + @BSPEED@ * max(0.0, acc - 1.0)) * exp(-tnote / 0.07)); sw = swa * exp(-tnote / swt); }
+		if (tnote < 3.0) { // later, nothing is left of the attack
+			if (acc > 1.0) { dbs = dbs + 0.115129 * @BSHELF@ * (acc - 1.0) * exp(-tnote / 0.06); } // the edge of a strong bite
+			vt = vt * (1.0 + (0.35 * min(acc, 1.0) + @BSPEED@ * max(0.0, acc - 1.0)) * exp(-tnote / 0.07));
+		}
+		if (swa > 0.0 && tnote < 40.0 * swt) { sw = swa * exp(-tnote / swt); }
+	}
 	goal = bowing > 0.5 ? dir * vt * (1.0 - sw) : 0.0;
 	v1 = v1 + (goal - v1) * min(1.0, dt / tauv);
 	v2 = v2 + (v1 - v2) * min(1.0, dt / tauv);
@@ -427,8 +440,8 @@ if (ctl == 0.0) {
 	// Starting a string takes more than keeping it going (Beigi and Conneely 2026).
 	pr = 0.155 * (1.0 + 0.05 * hum * nfw);
 	tset = tset + dt;
-	pr = pr * (1.0 + 0.9 * exp(-tset / 0.07));
-	if (mode != 1.0 && mode != 4.0) { pr = pr * (1.0 + 0.515 * acc * exp(-tnote / 0.044)); }
+	if (tset < 3.0) { pr = pr * (1.0 + 0.9 * exp(-tset / 0.07)); }
+	if (mode != 1.0 && mode != 4.0 && tnote < 3.0) { pr = pr * (1.0 + 0.515 * acc * exp(-tnote / 0.044)); }
 	pr = pr * (1.0 - @HIGH@ * clamp((cur - 72.0) / 19.0, 0.0, 1.0)); // short strings: a lighter bow, or they go flat
 	vforce = max(abs(v2), 0.85 * vt * (1.0 - 0.5 * sw));
 	if (mode == 1.0 || mode == 4.0) { vforce = 0.8 * vt; }
@@ -450,17 +463,16 @@ if (ctl == 0.0) {
 	if (ctlodd == 0.0) { hredo = redo; }
 //#each string
 	cs = @of(cs, ow$i); bowing = @of(bowing, ow$i); bsm = @of(bsm, ow$i); pzs = @of(pzs, ow$i); pzt = @of(pzt, ow$i);
-	stiff = @type(INH, kd$i); weight = @of(pr, ow$i); speed = @of(vforce, ow$i); strength = @of(pza, ow$i);
+	weight = @of(pr, ow$i); speed = @of(vforce, ow$i);
 	wobble = @of(vib, ow$i) + @of(drift, ow$i);
-	bpos = @of(bpos, ow$i); shape = @of(shape, ow$i); op = @type(OPEN, kd$i); fop = @type(FOPEN, kd$i); ten = @type(TEN, kd$i); ei = @type(EI, kd$i);
-	kf = @type(LF, kd$i); kb = @type(LB, kd$i); ka = @type(LA, kd$i);
+	bpos = @of(bpos, ow$i); shape = @of(shape, ow$i); op = @type(OPEN, kd$i); fop = @type(FOPEN, kd$i);
 	if (gd$i > 0.0) {
 		gt$i = gt$i + dt; uu = clamp(gt$i / gd$i, 0.0, 1.0);
 		p$i = pa$i + (pb$i - pa$i) * (0.5 - 0.5 * cos(pi * uu));
 		if (uu >= 1.0) { gd$i = 0.0; }
 	}
 	lf$i = lf$i + dt;
-	if (fg$i < 0.5 && lf$i > 0.35) { kd$i = $i.0; op = $OPEN; p$i = op; }
+	if (fg$i < 0.5 && lf$i > 0.35) { kd$i = $i.0; op = $OPEN; fop = $FOPEN; p$i = op; } // back to its own build
 	mine = cs == $i.0 ? 1.0 : 0.0;
 	base = p$i + ((mine > 0.5 && lf$i < 0.35) || fg$i > 0.5 ? bsm : 0.0);
 	base = clamp(base, op - 12.0, 96.0);
@@ -468,10 +480,11 @@ if (ctl == 0.0) {
 	pp = base;
 	if (bowing > 0.5 && mine > 0.5) { pp = pp + 0.05; } // undo the flattening by the bow
 	if (stopped > 0.5 && mine > 0.5) { pp = pp + wobble; }
-	fb$i = max(lowest, 440.0 * exp2((pp - 69.0) / 12.0));
+	if (setup > 0.5 || pp != hpp$i) { fb$i = max(lowest, 440.0 * exp2((pp - 69.0) / 12.0)); hpp$i = pp; }
 	key = base + 1000.0 * stopped + 2000.0 * (fg$i < 0.5 ? 1.0 : 0.0) + 10000.0 * kd$i;
 	if (ctlodd == 0.0 && (again > 0.5 || key != hkey$i)) {
 		hkey$i = key;
+		stiff = @type(INH, kd$i); ten = @type(TEN, kd$i); ei = @type(EI, kd$i); kf = @type(LF, kd$i); kb = @type(LB, kd$i); ka = @type(LA, kd$i);
 		// measured losses at the fundamental and at 3 kHz, stiffness, for this sounding length
 		f0 = 440.0 * exp2((base - 69.0) / 12.0);
 		extra = (stopped > 0.5 && fg$i < 0.5) ? 0.02 : 0.0; // a finger leaving the string damps it
@@ -502,7 +515,7 @@ if (ctl == 0.0) {
 	nb$i = cc * weight * 2.0 * zz$i * speed / (bpos * 0.5);
 	xb$i = 0.0;
 	if (pzs == $i.0 && pzt < 0.02) { // the finger pulls the string for 12 ms, then lets go
-		bb$i = 0.19;
+		bb$i = 0.19; strength = @of(pza, ow$i);
 		pull = 0.0;
 		if (pzt < 0.012) { pull = sin(halfpi * pzt / 0.012); pull = pull * pull; }
 		else if (pzt < 0.0125) { pull = 0.5 + 0.5 * cos(pi * (pzt - 0.012) / 0.0005); }
@@ -519,103 +532,128 @@ if (ctl == 0.0) {
 	if (busy > 0.5) { quiet = 0.0; }
 
 	// short strokes are held down a little; several bows at once: a little less each
-	levto = ((mode == 1.0 || mode == 4.0) ? @SHORT@ : 1.0) * pow(max(active, 1.0), -0.3); hlevto = levto;
+	less = hless;
+	if (active != hactive) { less = pow(max(active, 1.0), -0.3); hless = less; hactive = active; }
+	levto = ((mode == 1.0 || mode == 4.0) ? @SHORT@ : 1.0) * less; hlevto = levto;
 	hnheld = nheld; hmod = modw; hage = age; hlead = lead;
 	evread = erd;
 	ctlodd = 1.0 - ctlodd;
-}
 
-// ---------------------------------------------------------------- the sound, every sample
-outl = 0.0; outr = 0.0;
-if (setup > 0.5) { outl = holdl; outr = holdr; } // that sample is not computed: a zero there would click
-// asleep half a second after the last string has died away, and while the coefficients change
-if (quiet < 0.5 && setup < 0.5) {
-	along = (ctl + 1.0) / 16.0;
-	grit = 1.0 + noise() * 0.5 * bownoise;
-	gritstick = 1.0 + (grit - 1.0) * 0.25;
-	wp = wpos;
+// ---------------------------------------------------------------- the sound of the 16 samples
+goalvol = hgoalvol;
+if (volume != hvolume) { goalvol = volume < -59.5 ? 0.0 : exp(volume * 0.11512925464970229); hgoalvol = goalvol; hvolume = volume; }
+if (setup > 0.5) { // the coefficients have just changed: hold the last sample, a zero there would click
+	last = peek(bufl, 15.0); lastr = peek(bufr, 15.0);
+	for (n = 0.0; n < 15.5; n += 1.0) { poke(bufl, last, n); poke(bufr, lastr, n); }
+}
+else if (quiet >= 0.5) { // asleep half a second after the last string has died away
+	for (n = 0.0; n < 15.5; n += 1.0) { poke(bufl, 0.0, n); poke(bufr, 0.0, n); }
+	hlev = levto; hvol = goalvol; hdip = clamp(dip + 16.0 * dipstep, 0.0, 1.0);
+}
+else {
+	wp = wpos; dcn = hdc; low = htonel;
 //#each string
-	fr$i = fs / (fa$i + (fb$i - fa$i) * along); nn$i = na$i + (nb$i - na$i) * along;
-	bowv$i = va$i + (vb$i - va$i) * along; sz = sz + zz$i;
-	be$i = ba$i + (bb$i - ba$i) * along; fx$i = xa$i + (xb$i - xa$i) * along;
-	db$i = be$i * fr$i; dn$i = fr$i - sa$i / (1.0 - sa$i) - sad$i - db$i;
-	@weights n$i dn$i;
-	@weights b$i db$i;
 	zin$i = hzin$i; y0$i = hy0$i; y1$i = hy1$i; y2$i = hy2$i; y3$i = hy3$i;
 	lp$i = hlp$i; tp$i = htp$i; tq$i = htq$i; heat$i = hheat$i; slip$i = hslip$i; tact$i = htact$i;
-	tn$i_o = 0.0; tn$i_a = 0.0; tn$i_b = 0.0; tn$i_c = 0.0; tn$i_d = 0.0; tb$i_o = 0.0; tb$i_a = 0.0; tb$i_b = 0.0; tb$i_c = 0.0; tb$i_d = 0.0;
-	if (nn$i > 0.0 || tact$i > 0.0) {
-		dtn = clamp(((1.0 - be$i) * fr$i) * 0.19379844961240308 - @TD@, 1.0, @DLMAX@.0); dtb = clamp(db$i * 0.19379844961240308 - @TD@, 1.0, @DLMAX@.0);
-		@weights tn$i dtn;
-		@weights tb$i dtb;
-	}
+	sz = sz + zz$i;
+	n$i_k = 0.0; n$i_a = 0.0; n$i_b = 0.0; n$i_c = 0.0; n$i_d = 0.0; n$i_p = 0.0; n$i_q = 0.0; n$i_r = 0.0;
+	b$i_k = 0.0; b$i_a = 0.0; b$i_b = 0.0; b$i_c = 0.0; b$i_d = 0.0; b$i_p = 0.0; b$i_q = 0.0; b$i_r = 0.0;
+	tn$i_k = 0.0; tn$i_a = 0.0; tn$i_b = 0.0; tn$i_c = 0.0; tn$i_d = 0.0; tn$i_p = 0.0; tn$i_q = 0.0; tn$i_r = 0.0;
+	tb$i_k = 0.0; tb$i_a = 0.0; tb$i_b = 0.0; tb$i_c = 0.0; tb$i_d = 0.0; tb$i_p = 0.0; tb$i_q = 0.0; tb$i_r = 0.0;
 //#end
 //#each bridge
 	z1$i = hg1$i; z2$i = hg2$i;
 //#end
-	fsum = 0.0; rr = 0.0;
-	for (turn = 0.0; turn < osn - 0.5; turn += 1.0) {
-		ff = 0.0;
+	// the strings and the bridge: what they give to the body
+	for (n = 0.0; n < 15.5; n += 1.0) {
+		along = (n + 1.0) / 16.0;
+		grit = 1.0 + noise() * 0.5 * bownoise;
+		gritstick = 1.0 + (grit - 1.0) * 0.25;
 //#each string
-		// waves coming back from the nut (loss, stiffness) and from the bridge
-		@read rr nut$i n$i;
-		aa = sc$i * (rr - y0$i) + zin$i; zin$i = rr;
-		bw = sc$i * (aa - y1$i) + y0$i; y0$i = aa;
-		cw = sc$i * (bw - y2$i) + y1$i; y1$i = bw;
-		dd = sc$i * (cw - y3$i) + y2$i; y2$i = cw; y3$i = dd;
-		wa$i = -dd;
-		@read rr bri$i b$i;
-		lp$i = lp$i + (1.0 - sa$i) * (rr - lp$i);
-		wb$i = -sg$i * lp$i;
-		ff = ff + 2.0 * zz$i * rr;
-		ta$i = 0.0; tb$i = 0.0;
-		if (nn$i > 0.0) { tact$i = 20000.0; }
-		else if (tact$i > 0.0) { tact$i = tact$i - 1.0; }
-		if (tact$i > 0.0) { // torsion: faster, damped, only while the bow is around
-			@read rr tnut$i tn$i;
-			tp$i = tp$i + @TL@ * (rr - tp$i);
-			@read rr tbri$i tb$i;
-			tq$i = tq$i + @TL@ * (rr - tq$i);
-			ta$i = -@TR@ * tp$i; tb$i = -@TR@ * tq$i;
+		fr$i = fs / (fa$i + (fb$i - fa$i) * along); nn$i = na$i + (nb$i - na$i) * along;
+		bowv$i = va$i + (vb$i - va$i) * along;
+		be$i = ba$i + (bb$i - ba$i) * along; fx$i = xa$i + (xb$i - xa$i) * along;
+		db$i = be$i * fr$i; dn$i = fr$i - sa$i / (1.0 - sa$i) - sad$i - db$i;
+		@weights nut$i n$i dn$i;
+		@weights bri$i b$i db$i;
+		if (nn$i <= 0.0 && tact$i <= 0.0) { tn$i_k = 0.0; tb$i_k = 0.0; }
+		else {
+			dtn = clamp(((1.0 - be$i) * fr$i) * 0.19379844961240308 - @TD@, 1.0, @DLMAX@.0); dtb = clamp(db$i * 0.19379844961240308 - @TD@, 1.0, @DLMAX@.0);
+			@weights tnut$i tn$i dtn;
+			@weights tbri$i tb$i dtb;
 		}
 //#end
-		// bridge velocity, with the strings' own load on it
-		st = 0.0;
-//#each bridge
-		st = st + z1$i;
+		fsum = 0.0; rr = 0.0;
+		for (turn = 0.0; turn < osn - 0.5; turn += 1.0) {
+			ff = 0.0;
+//#each string
+			// waves coming back from the nut (loss, stiffness) and from the bridge
+			@read rr nut$i n$i;
+			aa = sc$i * (rr - y0$i) + zin$i; zin$i = rr;
+			bw = sc$i * (aa - y1$i) + y0$i; y0$i = aa;
+			cw = sc$i * (bw - y2$i) + y1$i; y1$i = bw;
+			dd = sc$i * (cw - y3$i) + y2$i; y2$i = cw; y3$i = dd;
+			wa$i = -dd;
+			@read rr bri$i b$i;
+			lp$i = lp$i + (1.0 - sa$i) * (rr - lp$i);
+			wb$i = -sg$i * lp$i;
+			ff = ff + 2.0 * zz$i * rr;
+			ta$i = 0.0; tb$i = 0.0;
+			if (nn$i > 0.0) { tact$i = 20000.0; }
+			else if (tact$i > 0.0) { tact$i = tact$i - 1.0; }
+			if (tact$i > 0.0) { // torsion: faster, damped, only while the bow is around
+				@read rr tnut$i tn$i;
+				tp$i = tp$i + @TL@ * (rr - tp$i);
+				@read rr tbri$i tb$i;
+				tq$i = tq$i + @TL@ * (rr - tq$i);
+				ta$i = -@TR@ * tp$i; tb$i = -@TR@ * tq$i;
+			}
 //#end
-		vbr = (st + gsum * ff) / (1.0 + gsum * sz);
-		ff = ff - sz * vbr;
+			// bridge velocity, with the strings' own load on it
+			st = 0.0;
 //#each bridge
-		yk = gc$i * ff; yy = yk + z1$i;
-		z1$i = z2$i - ga$i * yy; z2$i = -yk - gb$i * yy;
+			st = st + z1$i;
+//#end
+			vbr = (st + gsum * ff) / (1.0 + gsum * sz);
+			ff = ff - sz * vbr;
+//#each bridge
+			yk = gc$i * ff; yy = yk + z1$i;
+			z1$i = z2$i - ga$i * yy; z2$i = -yk - gb$i * yy;
 //#end
 //#each string
-		wbb = wb$i + vbr; fric = 0.0;
-		if (nn$i > 0.000001) { // bow hair, rosin, string: stick or slide
-			dv = bowv$i - wa$i - wbb - ta$i - tb$i;
-			hz = clamp(heat$i * @HSCALE@, 0.0, 1023.999); hj = floor(hz);
-			ylo = peek(yieldt, hj); yhi = peek(yieldt, hj + 1.0);
-			gr = slip$i > 0.5 ? grit : gritstick;
-			slide_v = max(abs(dv) - ys$i * nn$i * gr * (ylo + (yhi - ylo) * (hz - hj)), 0.0);
-			fric = (abs(dv) - slide_v) / ys$i;
-			heat$i = (heat$i + hk * fric / nn$i * slide_v) / (1.0 + hk * (@VC@ + slide_v));
-			slip$i = slide_v > 0.02 ? 1.0 : 0.0;
-			if (dv < 0.0) { fric = -fric; }
-		}
-		else { slip$i = 0.0; heat$i = heat$i * 0.9995; }
-		oo = (fric + fx$i) * ha$i; ot = fric * ht$i;
-		poke(nut$i, wbb + oo, wp); poke(nut$i, wbb + oo, wp + @DL@.0);
-		poke(bri$i, wa$i + oo, wp); poke(bri$i, wa$i + oo, wp + @DL@.0);
-		if (tact$i > 0.0) { // after 20000 turns without a bow the torsion has long died away
-			poke(tnut$i, tb$i + ot, wp); poke(tnut$i, tb$i + ot, wp + @DL@.0);
-			poke(tbri$i, ta$i + ot, wp); poke(tbri$i, ta$i + ot, wp + @DL@.0);
-		}
+			wbb = wb$i + vbr; fric = 0.0;
+			if (nn$i > 0.000001) { // bow hair, rosin, string: stick or slide
+				dv = bowv$i - wa$i - wbb - ta$i - tb$i;
+				hz = clamp(heat$i * @HSCALE@, 0.0, 1023.999); hj = floor(hz);
+				ylo = peek(yieldt, hj); yhi = peek(yieldt, hj + 1.0);
+				gr = slip$i > 0.5 ? grit : gritstick;
+				slide_v = max(abs(dv) - ys$i * nn$i * gr * (ylo + (yhi - ylo) * (hz - hj)), 0.0);
+				fric = (abs(dv) - slide_v) / ys$i;
+				heat$i = (heat$i + hk * fric / nn$i * slide_v) / (1.0 + hk * (@VC@ + slide_v));
+				slip$i = slide_v > 0.02 ? 1.0 : 0.0;
+				if (dv < 0.0) { fric = -fric; }
+			}
+			else { slip$i = 0.0; heat$i = heat$i * 0.9995; }
+			oo = (fric + fx$i) * ha$i; ot = fric * ht$i;
+			poke(nut$i, wbb + oo, wp);
+			poke(bri$i, wa$i + oo, wp);
+			if (tact$i > 0.0) { // after 20000 turns without a bow the torsion has long died away
+				poke(tnut$i, tb$i + ot, wp);
+				poke(tbri$i, ta$i + ot, wp);
+			}
 //#end
-		wp = wp + 1.0; if (wp > @DL@.0 - 0.5) { wp = 0.0; }
-		fsum = fsum + ff;
+			wp = wp + 1.0; if (wp > @DL@.0 - 0.5) { wp = 0.0; }
+			fsum = fsum + ff;
+		}
+		force_b = fsum / osn;
+		dcn = dcn + (force_b - dcn) * twopi * 20.0 / samplerate;
+		dip = clamp(dip + dipstep, 0.0, 1.0);
+		xx = (force_b - dcn) * dip * dip * (3.0 - 2.0 * dip);
+		low = low + (xx - low) * tonek;
+		poke(force, xx + tone * (xx - low), n);
+		quiet = abs(force_b) < 0.00002 ? quiet + 1.0 / samplerate : 0.0;
 	}
-	wpos = wp;
+	wpos = wp; hdc = dcn; htonel = low; hdip = dip;
 //#each string
 	hzin$i = zin$i; hy0$i = y0$i; hy1$i = y1$i; hy2$i = y2$i; hy3$i = y3$i;
 	hlp$i = lp$i; htp$i = tp$i; htq$i = tq$i; hheat$i = heat$i; hslip$i = slip$i; htact$i = tact$i;
@@ -623,33 +661,40 @@ if (quiet < 0.5 && setup < 0.5) {
 //#each bridge
 	hg1$i = z1$i; hg2$i = z2$i;
 //#end
-	force_b = fsum / osn;
-	dcn = hdc + (force_b - hdc) * twopi * 20.0 / samplerate; hdc = dcn;
-	xx = (force_b - dcn) * dip * dip * (3.0 - 2.0 * dip);
-	low = htonel + (xx - htonel) * tonek; htonel = low;
-	xx = xx + tone * (xx - low);
-	// the wooden body: one resonance per line
-	bl = 0.0; br = 0.0;
+	// the wooden body: one resonance per line, four samples at a time
 //#each body
-	yy = xx - ma$i * m1$i - mb$i * m2$i; m2$i = m1$i; m1$i = yy; bl = bl + ml$i * yy; br = br + mr$i * yy;
+	u$i = m1$i; v$i = m2$i;
 //#end
-	yk = bl; bl = yk - hbl2; hbl2 = hbl1; hbl1 = yk; // the zeros at 0 Hz and at the top, common to all
-	yk = br; br = yk - hbr2; hbr2 = hbr1; hbr1 = yk;
-	direct = xx * @DIRECT@ * (1.0 - bodymix);
-	mid = (bl + br) * 0.5 * bodymix + direct; side = (bl - br) * 0.5 * bodymix * width;
-	outl = mid + side; outr = mid - side;
-	quiet = abs(force_b) < 0.00002 ? quiet + 1.0 / samplerate : 0.0;
+	bl1 = hbl1; bl2 = hbl2; br1 = hbr1; br2 = hbr2; vol = hvol; lev = hlev;
+	for (n = 0.0; n < 15.5; n += 4.0) {
+		xa = peek(force, n); xb = peek(force, n + 1.0); xc = peek(force, n + 2.0); xd = peek(force, n + 3.0);
+		la = 0.0; lb = 0.0; lc = 0.0; ld = 0.0; ra = 0.0; rb = 0.0; rc = 0.0; rd = 0.0;
+//#each body
+		ya = xa - ma$i * u$i - mb$i * v$i; yb = xb - ma$i * ya - mb$i * u$i; yc = xc - ma$i * yb - mb$i * ya; u$i = xd - ma$i * yc - mb$i * yb; v$i = yc;
+		la = la + ml$i * ya; lb = lb + ml$i * yb; lc = lc + ml$i * yc; ld = ld + ml$i * u$i; ra = ra + mr$i * ya; rb = rb + mr$i * yb; rc = rc + mr$i * yc; rd = rd + mr$i * u$i;
+//#end
+		// the zeros at 0 Hz and at the top, common to all
+		yl0 = la - bl2; yl1 = lb - bl1; yl2 = lc - la; yl3 = ld - lb; bl2 = lc; bl1 = ld;
+		yr0 = ra - br2; yr1 = rb - br1; yr2 = rc - ra; yr3 = rd - rb; br2 = rc; br1 = rd;
+//#each four
+		direct = $IN * @DIRECT@ * (1.0 - bodymix);
+		mid = (yl$i + yr$i) * 0.5 * bodymix + direct; side = (yl$i - yr$i) * 0.5 * bodymix * width;
+		// peaks are rounded off above 0.6 and never reach 1. Volume: a boost comes before the rounding, so
+		// it can't clip; a cut comes after it, so it changes the level alone
+		vol = vol + (goalvol - vol) * 0.002; lev = lev + (levto - lev) * 0.001;
+		boost = lev * @LEVEL@ * max(vol, 1.0); cut = min(vol, 1.0);
+		outl = (mid + side) * boost; outr = (mid - side) * boost;
+		over = abs(outl) - @KNEE@; if (over > 0.0) { over = @KNEE@ + 0.38 * (1.0 - exp(-over / 0.38)); outl = outl > 0.0 ? over : -over; }
+		over = abs(outr) - @KNEE@; if (over > 0.0) { over = @KNEE@ + 0.38 * (1.0 - exp(-over / 0.38)); outr = outr > 0.0 ? over : -over; }
+		poke(bufl, outl * cut, n + $i.0); poke(bufr, outr * cut, n + $i.0);
+//#end
+	}
+//#each body
+	m1$i = u$i; m2$i = v$i;
+//#end
+	hbl1 = bl1; hbl2 = bl2; hbr1 = br1; hbr2 = br2; hvol = vol; hlev = lev;
 }
-hquiet = quiet; holdl = outl; holdr = outr;
+hquiet = quiet;
+} // the 16 samples are ready
+out1 = peek(bufl, ctl); out2 = peek(bufr, ctl);
 ctl = ctl > 14.5 ? 0.0 : ctl + 1.0;
-// peaks are rounded off above 0.6 and never reach 1. Volume: a boost comes before the rounding, so it
-// can't clip; a cut comes after it, so it changes the level alone
-goalvol = hgoalvol;
-if (volume != hvolume) { goalvol = volume < -59.5 ? 0.0 : exp(volume * 0.11512925464970229); hgoalvol = goalvol; hvolume = volume; }
-vol = hvol + (goalvol - hvol) * 0.002; hvol = vol;
-lev = hlev + (levto - hlev) * 0.001; hlev = lev;
-boost = lev * @LEVEL@ * max(vol, 1.0); cut = min(vol, 1.0);
-outl = outl * boost; outr = outr * boost;
-over = abs(outl) - @KNEE@; if (over > 0.0) { over = @KNEE@ + 0.38 * (1.0 - exp(-over / 0.38)); outl = outl > 0.0 ? over : -over; }
-over = abs(outr) - @KNEE@; if (over > 0.0) { over = @KNEE@ + 0.38 * (1.0 - exp(-over / 0.38)); outr = outr > 0.0 ? over : -over; }
-out1 = outl * cut; out2 = outr * cut;
