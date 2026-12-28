@@ -1,7 +1,7 @@
 # Cello engine prototype
 
-Sound engine of a future Max for Live cello, written in C to judge the sound before building the
-device. No samples: like SWAM, a physical model is played by a "performer" layer that turns notes
+Where the sound engine of Cello was found and tuned, in C. The device's own engine is
+`../engine.genexpr`, ported from this one (`../test/test_port.py` compares them). No samples: like SWAM, a physical model is played by a "performer" layer that turns notes
 and continuous controls into bow and finger gestures.
 
 - **Strings** (`cello.c`): four strings with the impedance, losses and stiffness measured on real

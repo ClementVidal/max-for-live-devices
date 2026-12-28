@@ -1,0 +1,125 @@
+"""The sound engine: the tables of the cello, and engine.genexpr expanded into plain GenExpr.
+
+    codebox()  -> the text of the gen~ codebox
+
+Template: `//#each <table>` ... `//#end` repeats its block for every row of a table, with $i the
+row number and $NAME the row's value; @NAME@ is a constant; `@read dst data delay;` reads a delay
+line between samples. The repetition is unrolled (no loop at run time): values stay in registers
+instead of tables, which is what keeps the device light.
+"""
+import re
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+SLOTS = 64          # ring of MIDI messages
+DL = 4096           # longest string, in samples
+
+# Measured cello strings, C2 G2 D3 A3 (Mansour, Woodhouse and Scavone 2016, part 1, table I):
+# impedance, tension, bending stiffness, inharmonicity, and three loss coefficients
+STRINGS = dict(
+    OPEN=[36, 43, 50, 57], ZT=[1.46, 1.00, 0.67, 0.56], TEN=[131.5, 135.5, 135.9, 171],
+    EI=[6.20e-4, 1.88e-4, 2.48e-4, 3.26e-4], INH=[97.8e-6, 28.7e-6, 37.9e-6, 39.5e-6],
+    LF=[12e-5, 20e-5, 23e-5, 22e-5], LB=[4.7e-2, 13e-2, 12.5e-2, 11.4e-2], LA=[.07, .04, .11, .12])
+Z = STRINGS["ZT"]
+STRINGS["FOPEN"] = [440 * 2 ** ((n - 69) / 12) for n in STRINGS["OPEN"]]
+STRINGS["YS"] = [.5 / z + .5 / (2.6 * z) + .05 for z in Z]   # give of the string, its torsion, the bow hair
+STRINGS["HZ"] = [.5 / z for z in Z]
+STRINGS["HZT"] = [.5 / (2.6 * z) for z in Z]
+
+# Bridge: main modes of the measured admittance of a cello (same paper, figure 4a, read off the
+# plot): frequency, Q, peak in m/s/N
+BRIDGE = dict(
+    BF=[97, 160, 190, 201, 315, 385, 430, 545, 690, 770, 850, 980, 1100, 1750, 2150, 2700],
+    BQ=[40, 35, 38, 38, 35, 35, 40, 35, 35, 35, 35, 40, 40, 14, 8, 6],
+    BY=[.02, .025, .10, .045, .045, .045, .10, .05, .028, .033, .042, .08, .07, .022, .028, .014])
+
+# Body: frequency, Q, gain (dB), sign. See prototype/README.md for where they come from.
+BODY_MODES = [
+    (97.0, 30.0, -3.9, -1), (128.0, 20.0, 9.3, 1), (160.0, 30.0, -3.3, 1),
+    (190.0, 32.0, 2.9, 1), (201.0, 32.0, 19.6, -1), (231.0, 24.0, 2.2, 1),
+    (268.0, 26.0, 9.6, 1), (315.0, 32.0, 1.3, 1), (350.0, 28.0, -3.6, -1),
+    (385.0, 32.0, 1.8, -1), (430.0, 36.0, 1.5, 1), (480.0, 30.0, -3.1, -1),
+    (545.0, 32.0, 0.7, -1), (600.0, 30.0, -7.3, 1), (645.0, 30.0, -6.5, -1),
+    (690.0, 32.0, -1.3, 1), (730.0, 30.0, -6.7, 1), (770.0, 32.0, -2.4, -1),
+    (810.0, 30.0, 0.8, -1), (850.0, 32.0, 3.9, -1), (910.0, 30.0, -4.0, -1),
+    (980.0, 36.0, -5.3, -1), (1040.0, 30.0, -7.7, -1), (1100.0, 36.0, -4.8, 1),
+    (1186.7, 24.7, 2.5, 1), (1278.8, 20.5, -4.5, -1), (1364.4, 32.2, -1.8, 1),
+    (1427.9, 19.5, -8.9, -1), (1500.5, 30.4, -1.7, 1), (1598.1, 20.9, -8.4, 1),
+    (1691.9, 30.1, -10.9, 1), (1790.3, 29.2, -2.8, 1), (1942.8, 29.7, -0.2, -1),
+    (2052.8, 20.8, 2.0, -1), (2164.4, 26.3, -4.5, -1), (2340.6, 30.5, -9.7, -1),
+    (2464.6, 32.8, 5.6, 1), (2613.8, 28.6, 4.8, -1), (2725.0, 18.6, 2.0, 1),
+    (2853.6, 31.4, -0.2, -1), (3056.0, 30.5, -15.5, -1), (3267.4, 23.0, -5.3, 1),
+    (3472.6, 25.8, -10.3, 1), (3750.3, 23.0, -9.9, -1), (4055.8, 25.5, -14.3, 1),
+    (4373.5, 23.4, -20.6, -1), (4686.4, 20.7, -21.8, 1), (4982.3, 18.7, -22.9, 1),
+    (5192.5, 15.8, -23.7, 1), (5566.5, 22.0, -19.2, -1), (6021.4, 27.4, -23.2, 1),
+    (6360.4, 29.2, -20.8, -1), (6783.8, 25.9, -28.2, -1), (7173.2, 17.4, -18.6, 1),
+    (7501.1, 17.0, -24.8, -1), (8004.8, 15.9, -26.3, -1), (8310.5, 26.0, -23.5, 1),
+    (8660.6, 20.5, -23.9, 1), (9192.6, 22.7, -28.4, -1), (9764.4, 26.9, -27.3, 1),
+    (10491.1, 21.6, -30.7, -1), (11202.6, 20.5, -31.8, -1),
+]
+
+TL = .654           # torsional losses
+CONST = dict(
+    LASTSLOT=SLOTS - 1, DL=DL, DL2=2 * DL, DLMAX=DL - 4, VC=.742, HMAX=.345, HC=3e-5,
+    HSCALE=1024 / .345, TL=TL, TD=(1 - TL) / TL, TR=.867, SZ=sum(Z),
+    TONE=1., HIGH=.5, SHORT=.7, LEVEL=.25, KNEE=.6, DIRECT=1.)
+
+
+def body():
+    rng = np.random.default_rng(3)
+    t = dict(MF=[], MQ=[], ML=[], MR=[])
+    for f, q, db, sign in BODY_MODES:
+        g = sign * 10 ** (db / 20)
+        # left and right drift apart as the wavelength gets shorter
+        side = np.interp(np.log(f), np.log([200, 3000]), [0.08, 0.55]) * rng.uniform(-1, 1)
+        for k, v in zip(t, (f, q, g * (1 + side), g * (1 - side))):
+            t[k].append(float("%.5g" % v))
+    return t
+
+
+def number(v):
+    """A float literal: gen~ reads 1 as a whole number, and 1 / 2 as 0."""
+    s = format(float(v), ".10f").rstrip("0")
+    s = s + "0" if s.endswith(".") else s
+    return s if not s.startswith("-") else "(%s)" % s
+
+
+READ = """	dpos = {d}; dint = floor(dpos); dfr = dpos - dint; dix = wp + @DL@.0 - dint;
+	if (dint < 1.5) {{ {r} = peek({b}, dix) * (1.0 - dfr) + peek({b}, dix - 1.0) * dfr; }}
+	else {{
+		dm = dfr - 1.0; dn = dfr - 2.0; dp = dfr + 1.0;
+		{r} = (dp * dn * (dm * peek({b}, dix) * 0.5 - dfr * peek({b}, dix - 1.0) * 0.5)
+			+ dfr * dm * (dp * peek({b}, dix - 2.0) - dn * peek({b}, dix + 1.0)) * 0.16666666666666666);
+	}}"""
+
+
+def codebox():
+    tables = dict(string=STRINGS, bridge=BRIDGE, body=body(), slot=dict(X=[0] * SLOTS))
+    out: list[str] = []
+    block: list[str] = []
+    table: dict = {}
+    for line in (HERE / "engine.genexpr").read_text().split("\n"):
+        s = line.strip()
+        if s.startswith("//#each"):
+            table, block = tables[s.split()[1]], []
+        elif s == "//#end":
+            for i in range(len(next(iter(table.values())))):
+                row = re.sub(r"\$([A-Z]+)", lambda m: number(table[m[1]][i]), "\n".join(block))
+                out.append(row.replace("$i", str(i)))
+            table = {}
+        else:
+            (block if table else out).append(line)
+    text = re.sub(r"//.*", "", "\n".join(out))
+    text = re.sub(r"@read (\w+) (\w+) (\w+);",
+                  lambda m: READ.format(r=m[1], b=m[2], d=m[3]), text)
+    text = re.sub(r"@([A-Z0-9]+)@", lambda m: (str(CONST[m[1]]) if isinstance(CONST[m[1]], int)
+                                             and m[1] not in ("LEVEL", "DIRECT", "KNEE", "TONE", "HIGH", "SHORT") else number(CONST[m[1]])), text)
+    # comments and indentation stay in engine.genexpr: the codebox only needs the code
+    lines = [x.strip() for x in text.split("\n")]
+    return "\n".join(x for x in lines if x) + "\n"
+
+
+if __name__ == "__main__":
+    print(codebox())

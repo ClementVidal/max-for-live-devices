@@ -1,0 +1,63 @@
+# Cello: development
+
+How the device is built and how its pieces work together. For what it does, see
+[README.md](README.md); for how to use it, the manual (`manual/manual.md`, built into
+`Cello Manual.pdf`).
+
+## Files
+
+- `Cello.amxd`: the device, **generated**. Commit it with the sources.
+- `build.py`: builds the device: controls, MIDI input, Push banks. `.venv/bin/python cello/build.py`.
+- `engine.genexpr`: the sound and the player, as a template of GenExpr.
+- `engine.py`: the measured tables, and the template expanded into the text of the codebox.
+- `prototype/`: the engine in C, where the model was found and tuned. See its README for the
+  physics and the sources.
+- `test/`:
+  - `test_device.py`: the built `.amxd` (wiring, ranges, banks, layout). Repo's `.venv`.
+  - `test_port.py`: the codebox plays like the C prototype.
+  - `test_pads.py`: what each pad gesture does to the sound.
+  - `test_range.py`: 15 notes x 5 pressures x 3 slides, in tune and on time.
+  - The last three need gcc, numpy and scipy.
+
+## Running the codebox outside Max
+
+There is no Max here, so `test/genexpr_to_c.py` turns the codebox into C and `test/host.c` runs it
+with timed MIDI. It covers only the subset used here and refuses what could behave differently in
+`gen~`: whole-number constants, a History read after its write in the same sample, a variable used
+outside the block that made it, names `gen~` keeps. It does not prove that Max compiles the
+codebox: open the device in Max after a change to `engine.genexpr` and look at the Max window.
+
+## Architecture
+
+    midiin > midiparse (midievent) > ring of 64 messages (params ev0..ev63, evwrite) > gen~
+    live.* controls > prepend <param> ------------------------------------------------> gen~
+    gen~ out 1-2 > clip~ > plugout~        gen~ out 3-5 > snapshot~ > bars of the pads
+    live.thisdevice > live.banks (Push banks, deleted and made again at each load)
+
+- **Why a ring**: a param keeps only its last value in a signal vector, and a chord or a moving
+  finger sends many messages in one. The device writes `ev<k>` then `evwrite k`; the engine reads up
+  to there. No `buffer~`: nothing to name, nothing to share between two Cellos.
+- **MPE**: `is_mpe 1` in the patcher. Channels 2-16 bend by 48 semitones, channel 1 by 2 (a plain
+  keyboard); CC 74 is the slide, channel pressure the pressure, note-off velocity the lift.
+- **Player**: every 16 samples, its outputs are ramped. **Strings**: 2x oversampled (Quality Full).
+- **Loops are unrolled** (`//#each` in the template): values stay in variables, not tables.
+- **Asleep** half a second after the last string has died away.
+
+## Push standalone rules
+
+One `gen~`, one codebox, no JavaScript, no externals, no files, banks of 8. `test_device.py` checks
+them.
+
+## What is modelled and what is shaped
+
+The strings, bow, bridge and body are a physical model. Three things are added on top, because the
+model alone lacks them: a shelf above 1.2 kHz that brightens the sound with dynamics, position and
+force (`TONE`), a lighter bow on the highest notes, which otherwise go flat (`HIGH`), and the 0.05
+semitone that undoes the flattening by the bow. `test_port.py` turns the first two off.
+
+## Known
+
+- The build prints one GraphWarning about the Push bank objects: MaxPyLang does not know that
+  `live.banks` acts on Push.
+- CPU: about 2 % of a 2.3 GHz Xeon core in C (Eco 1.5 to 1.8 %). Not measured in `gen~` or on Push.
+- `test_range.py`: 224 of 225 cases pass; the last, MIDI note 91 pressed fully, has a rough tone.

@@ -483,3 +483,10 @@ This is the single source of truth for how devices look. When you build or chang
 - 2026-12-17, **LC3 Mapper 2.1**: a `live.menu` needs about 18 px beside its text (the triangle
   and margins): at 42 wide, `Bank 1` showed as `Ban...`. Sidebar row: Store (10, 126, 32 × 17),
   Bank menu (44, 126, 50 × 17). Size a menu for its longest item plus 18 px.
+- 2026-12-28, **Cello 0.9**: a device without JavaScript (Push standalone): static panel, 736 wide,
+  the 100 px sidebar (Articulation menu, Quality tab), then three groups of dials in 60 × 78 cells
+  (4, 3 and 3 columns) with a "Group separator" in the 11 px between them. Names are "Static dial
+  label". "Value meter" under Press, Slide and Bend, fed by `snapshot~ 50` from the engine instead
+  of JS. **Menu in a dial cell**: its label at (2, 16), the `live.menu` 60 × 18 at (0, 32). When the
+  dial's label is shorter than the parameter's name (`Press` for `Pad Press`), the manual gives
+  both. Not yet checked in Live.
