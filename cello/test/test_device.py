@@ -49,7 +49,7 @@ for i, p in params.items():
     low, high = p.get("parameter_mmin", 0), p.get("parameter_mmax", 127)
     if p.get("parameter_enum"):
         low, high = 0, len(p["parameter_enum"]) - 1
-    at, factor = i, 1
+    at, factor, add = i, 1, 0
     for _ in range(3):
         nxt = [d[0] for s, d in cords if s == [at, 0]]
         if len(nxt) != 1 or nxt[0] == gen:
@@ -57,8 +57,10 @@ for i, p in params.items():
         at = nxt[0]
         if text(boxes[at]).startswith("* "):
             factor = float(text(boxes[at])[2:])
+        if text(boxes[at]).startswith("+ "):
+            add = float(text(boxes[at])[2:])
     name = text(boxes[at]).replace("prepend ", "")
-    ok = nxt == [gen] and name in ranges and ranges[name][0] <= low * factor and high * factor <= ranges[name][1] + 1e-9
+    ok = nxt == [gen] and name in ranges and ranges[name][0] <= low * factor + add and high * factor + add <= ranges[name][1] + 1e-9
     seen.add(name)
     if not ok:
         check("parameter " + p["parameter_longname"], False, "%s %s" % (name, ranges.get(name)))

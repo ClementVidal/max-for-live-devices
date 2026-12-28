@@ -18,9 +18,9 @@ import engine  # noqa: E402
 
 os.chdir(HERE)
 DEVICE = "Cello.amxd"
-VERSION = "0.9"
-DESCRIPTION = (f"Cello {VERSION}, by MAIIRE. A bowed cello computed in real time, without samples, made for "
-               "MPE pads (Push 3): pressure draws the bow, slide moves it between fingerboard and "
+VERSION = "1.0"
+DESCRIPTION = (f"Cello {VERSION}, by MAIIRE. A bowed cello computed in real time, without samples, up to "
+               "four notes at once, made for MPE pads (Push 3): pressure draws the bow, slide moves it between fingerboard and "
                "bridge, bending and rocking the finger make glides and vibrato.")
 
 # ---------------------------------------------------------------- theme (design system tokens)
@@ -109,7 +109,7 @@ ARTICULATIONS = ["Arco", "Spiccato", "Pizzicato", "Tremolo", "Martelé"]      # 
 BANKS = [
     ("Bow", ["Expression", "Bow Force", "Bow Position", "Vibrato", "Vib Rate", "Glide", "Attack", "Articulation"]),
     ("Pads", ["Pad Press", "Press Curve", "Pad Slide", "Slide To", "Pad Bend", "Pad Lift"]),
-    ("Tone", ["Bow Noise", "Human", "Resonance", "Body", "Width", "Vib Delay", "Quality"]),
+    ("Tone", ["Bow Noise", "Human", "Resonance", "Body", "Width", "Vib Delay", "Voices", "Quality"]),
 ]
 METERS = {"padpress": 2, "padslide": 3, "padbend": 4}      # engine outlets
 
@@ -160,9 +160,9 @@ connections += [(synth.outs[k], limit[k].ins[0]) for k in (0, 1)]
 connections += [(limit[k].outs[0], plug_out.ins[k]) for k in (0, 1)]
 
 
-def to_engine(src, name, x, y, factor=1):
-    if factor != 1:
-        scale = place(f"* {factor}", x, y)
+def to_engine(src, name, x, y, factor=1, add=0):
+    if factor != 1 or add:
+        scale = place(f"+ {add}" if add else f"* {factor}", x, y)
         connections.append((src.outs[0], scale.ins[0]))
         src, y = scale, y + 30
     pre = place(f"prepend {name}", x, y)
@@ -193,7 +193,7 @@ connections += [
 # live.banks keeps them with the device: at load, delete what is there, then make them again. Live
 # can hold one more empty bank than it said: asked again half a second later (seen with LC3 Mapper).
 quote = lambda n: '"%s"' % n if " " in n else n
-names = {d[1] for g in DIALS.values() for d in g if d} | {"Articulation", "Slide To", "Quality"}
+names = {d[1] for g in DIALS.values() for d in g if d} | {"Articulation", "Slide To", "Quality", "Voices"}
 assert {n for _, b in BANKS for n in b} == names
 new_banks = ", ".join("new %d %s %s" % (i, name, " ".join(quote(p) for p in params + ["-"] * (8 - len(params))))
                       for i, (name, params) in enumerate(BANKS))
@@ -245,6 +245,13 @@ quality = ui("live.tab", [10, 95, 84, 17], "quality", "tab", raw=dict(annotation
     "slightly rougher attack. Above 70 kHz both are the same.")))
 quality.parameter("Quality", options=["Full", "Eco"], initial=0)
 to_engine(quality, "eco", 1220, 400)
+
+label([10, 124, 84, 12], "VOICES")
+voices = ui("live.tab", [10, 138, 84, 17], "voices", "tab", raw=dict(annotation=(
+    "Voices: how many notes can sound together, each with its own bow and its own finger. With 1, notes that "
+    "overlap are joined in one bow stroke, with slides: choose it for melodies.")))
+voices.parameter("Voices", options=["1", "2", "3", "4"], initial=3)
+to_engine(voices, "voices", 1340, 400, add=1)       # a tab counts from 0
 
 for g, (name, dials) in enumerate(DIALS.items()):
     gx, cols = GROUPS[name]

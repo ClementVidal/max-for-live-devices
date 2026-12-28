@@ -489,4 +489,6 @@ This is the single source of truth for how devices look. When you build or chang
   label". "Value meter" under Press, Slide and Bend, fed by `snapshot~ 50` from the engine instead
   of JS. **Menu in a dial cell**: its label at (2, 16), the `live.menu` 60 × 18 at (0, 32). When the
   dial's label is shorter than the parameter's name (`Press` for `Pad Press`), the manual gives
-  both. Not yet checked in Live.
+  both. The user tried it in Live: it works.
+- 2026-12-28, **Cello 1.0**: a third sidebar section, Voices (a 1-4 tab), label at y 124 and tab at
+  y 138, ends at 155.

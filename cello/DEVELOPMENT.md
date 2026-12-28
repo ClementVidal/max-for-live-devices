@@ -17,7 +17,8 @@ How the device is built and how its pieces work together. For what it does, see
   - `test_port.py`: the codebox plays like the C prototype.
   - `test_pads.py`: what each pad gesture does to the sound.
   - `test_range.py`: 15 notes x 5 pressures x 3 slides, in tune and on time.
-  - The last three need gcc, numpy and scipy.
+  - `test_poly.py`: chords, each finger's independence, note stealing, 400 random notes.
+  - The last four need gcc, numpy and scipy.
 
 ## Running the codebox outside Max
 
@@ -39,7 +40,12 @@ codebox: open the device in Max after a change to `engine.genexpr` and look at t
   to there. No `buffer~`: nothing to name, nothing to share between two Cellos.
 - **MPE**: `is_mpe 1` in the patcher. Channels 2-16 bend by 48 semitones, channel 1 by 2 (a plain
   keyboard); CC 74 is the slide, channel pressure the pressure, note-off velocity the lift.
-- **Player**: every 16 samples, its outputs are ramped. **Strings**: 2x oversampled (Quality Full).
+- **Players**: every 16 samples, their outputs are ramped. A player is a bow and a finger; its state
+  is a row of the Data `pl` (`PLAYER` in `engine.py`), copied to variables by `@load` and back by
+  `@save`. Voices 1: player 0 moves over the four strings, with legato. Voices 2 to 4: each player
+  keeps to one string, whose build (`kind`: C, G, D or A, in the Data `strt`) becomes the one that
+  suits its note, so four low notes can sound together, which no real cello can do.
+- **Strings**: 2x oversampled (Quality Full).
 - **Loops are unrolled** (`//#each` in the template): values stay in variables, not tables.
 - **Asleep** half a second after the last string has died away.
 
@@ -52,12 +58,12 @@ them.
 
 The strings, bow, bridge and body are a physical model. Three things are added on top, because the
 model alone lacks them: a shelf above 1.2 kHz that brightens the sound with dynamics, position and
-force (`TONE`), a lighter bow on the highest notes, which otherwise go flat (`HIGH`), and the 0.05
+force (`TONE`; one shelf for all the voices, following their average), a lighter bow on the highest notes, which otherwise go flat (`HIGH`), and the 0.05
 semitone that undoes the flattening by the bow. `test_port.py` turns the first two off.
 
 ## Known
 
 - The build prints one GraphWarning about the Push bank objects: MaxPyLang does not know that
   `live.banks` acts on Push.
-- CPU: about 2 % of a 2.3 GHz Xeon core in C (Eco 1.5 to 1.8 %). Not measured in `gen~` or on Push.
-- `test_range.py`: 224 of 225 cases pass; the last, MIDI note 91 pressed fully, has a rough tone.
+- CPU: in C, one note takes 2.3 % of a 2.3 GHz Xeon core, four take 3.0 % (Eco 1.8 and 2.3 %):
+  the four strings are always computed, more notes only add bows. Not measured in `gen~` or on Push.

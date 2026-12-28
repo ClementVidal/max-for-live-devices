@@ -7,11 +7,11 @@ A bowed cello computed in real time, without samples, played with the MPE pads o
 ## Description
 
 Cello is a Max for Live instrument that computes the sound of a bowed cello instead of playing
-recordings: four strings, a bow with rosin, a bridge and a wooden body, simulated from measurements
-of real instruments. It is made for MPE pads: pressure draws the bow, sliding moves it between the
-fingerboard and the bridge, bending glides from note to note and rocking the finger is the vibrato.
-It also plays from any MIDI keyboard or clip, and it is built to run on Push 3 standalone: a single
-file, without JavaScript, externals or audio files.
+recordings: four strings, bows with rosin, a bridge and a wooden body, simulated from measurements
+of real instruments. It plays up to four notes at once, each with its own bow. It is made for MPE
+pads: pressure draws the bow, sliding moves it between the fingerboard and the bridge, bending
+glides from note to note and rocking the finger is the vibrato. It also plays from any keyboard or
+clip, and it is built to run on Push 3 standalone.
 
 ## Details
 
@@ -26,6 +26,11 @@ the stiffness, losses and bridge measured on real cellos.
 Each finger's pressure, slide and bend shape its own note. Letting the pressure go without leaving
 the pad lifts the bow; pressing again is a new stroke. Bars under the dials show what the pads send.
 
+### Voices
+
+Up to four notes sound together, each with its own string, bow and finger, through one shared bridge
+and body. With one voice, the cello plays melodies: overlapping notes are joined in one bow stroke.
+
 ### The player
 
 Between the notes and the strings, a layer does what a player does: it chooses the string, turns the
@@ -39,7 +44,7 @@ on players' bows.
 
 ### Push
 
-The 21 controls come in three banks: Bow, Pads and Tone. All of them can be automated and
+The 22 controls come in three banks: Bow, Pads and Tone. All of them can be automated and
 MIDI-mapped.
 
 ## Requirements

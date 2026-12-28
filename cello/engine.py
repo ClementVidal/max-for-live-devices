@@ -60,10 +60,18 @@ BODY_MODES = [
     (10491.1, 21.6, -30.7, -1), (11202.6, 20.5, -31.8, -1),
 ]
 
+# A player's state (engine.genexpr: @load, @save, @of), with its value before the first note
+PLAYER = dict(
+    v1=0, v2=0, tauv=.02, cur=-1, chan=0, cs=3, dir=-1, bowing=0, tnote=9, nvel=.6, acc=0, tremt=0, splen=.15,
+    pzt=9, pza=0, pzs=0, tset=9, swa=0, swt=.05, idle=9, vibenv=0, vph=0, np=0, nvw=0, nfw=0, nrw=0,
+    ce=.5, cf=.5, cp=.5, cv=.5, seed=1, seen=0, psm=0, bsm=0, blow=0, fv=0, sref=64, rest=0, born=0, wake=0,
+    bpos=.1, shape=0, pr=0, vforce=0, vib=0, drift=0)
+STATE, TYPE = list(PLAYER), list(STRINGS)
+
 TL = .654           # torsional losses
 CONST = dict(
     LASTSLOT=SLOTS - 1, DL=DL, DL2=2 * DL, DLMAX=DL - 4, VC=.742, HMAX=.345, HC=3e-5,
-    HSCALE=1024 / .345, TL=TL, TD=(1 - TL) / TL, TR=.867, SZ=sum(Z),
+    HSCALE=1024 / .345, TL=TL, TD=(1 - TL) / TL, TR=.867, PLSIZE=4 * len(STATE), STSIZE=4 * len(TYPE),
     TONE=1., HIGH=.5, SHORT=.7, LEVEL=.25, KNEE=.6, DIRECT=1.)
 
 
@@ -112,6 +120,18 @@ def codebox():
         else:
             (block if table else out).append(line)
     text = re.sub(r"//.*", "", "\n".join(out))
+    n, m_ = len(STATE), len(TYPE)
+    text = text.replace("@initplayers", "\n".join("poke(pl, %s, k * %d.0 + %d.0);" % (number(v), n, i)
+                                                  for i, v in enumerate(PLAYER.values())))
+    text = re.sub(r"@load (\w+);", lambda m: "\n".join(
+        "%s = peek(pl, %s * %d.0 + %d.0);" % (v, m[1], n, i) for i, v in enumerate(STATE)), text)
+    text = re.sub(r"@save (\w+);", lambda m: "\n".join(
+        "poke(pl, %s, %s * %d.0 + %d.0);" % (v, m[1], n, i) for i, v in enumerate(STATE)), text)
+    text = re.sub(r"@of\((\w+), (max\(free, 0\.0\)|[\w.]+)\)",
+                  lambda m: "peek(pl, %s * %d.0 + %d.0)" % (m[2], n, STATE.index(m[1])), text)
+    text = re.sub(r"@type\((\w+), (\w+)\)",
+                  lambda m: "peek(strt, %s * %d.0 + %d.0)" % (m[2], m_, TYPE.index(m[1])), text)
+    text = re.sub(r"@at\((\w+), ([\w.]+)\)", lambda m: "%s * %d.0 + %d.0" % (m[2], m_, TYPE.index(m[1])), text)
     text = re.sub(r"@read (\w+) (\w+) (\w+);",
                   lambda m: READ.format(r=m[1], b=m[2], d=m[3]), text)
     text = re.sub(r"@([A-Z0-9]+)@", lambda m: (str(CONST[m[1]]) if isinstance(CONST[m[1]], int)

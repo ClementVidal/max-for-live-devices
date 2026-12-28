@@ -36,7 +36,7 @@ PHRASES = ("held", "melody", "bach", "articulations")
 
 
 def convert(text):
-    out = ["0 set %s 0" % n for n in ("padpress", "padslide", "human", "bownoise")]
+    out = ["0 set voices 1"] + ["0 set %s 0" % n for n in ("padpress", "padslide", "human", "bownoise")]
     for line in text.strip().split("\n"):
         t, kind, *a = line.split()
         if kind == "on":

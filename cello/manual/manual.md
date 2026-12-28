@@ -11,8 +11,7 @@ sense each finger, such as those of Push 3.
    instrument. Notes outside it are silent.
 3. On Push 3, press a pad and keep changing the pressure: the bow follows your finger.
 
-Cello plays one note at a time. When notes overlap, it plays the newest; when you release it, it
-goes back to the one still held.
+Cello plays up to four notes at once: see Chords and melodies, below.
 
 ## Playing with the pads
 
@@ -41,7 +40,20 @@ From a plain keyboard or a clip without pressure, the velocity sets how loud the
 aftertouch draws the bow, pitch bend moves the note by 2 semitones, and the mod wheel (CC 1)
 adds vibrato.
 
-### Joining notes
+## Chords and melodies
+
+**Voices** sets how many notes can sound together.
+
+### Voices 2, 3 or 4: chords
+
+Each note has its own bow and its own finger. Press one pad harder and only that note grows; bend one
+and the others stay in tune. With more fingers than voices, the oldest note gives its place to the
+new one. Notes that overlap are not joined: each starts with its own stroke. To glide from one
+note to another, slide the finger sideways across the pads.
+
+### Voices 1: melodies
+
+Cello plays one note at a time, the newest. When you release it, it goes back to the one still held.
 
 In Arco and Tremolo, notes that overlap are joined in one bow stroke (legato). On one string,
 the finger slides from note to note: slowly after a soft strike, at once after a hard one.
@@ -55,6 +67,7 @@ Notes that do not overlap each get their own stroke.
 |---|---|
 | Articulation | Arco: the bow stays on the string. Spiccato: short bounced strokes. Pizzicato: plucked. Tremolo: fast repeated strokes. Martelé: a hard accent, then the bow lets go |
 | Quality | Full: the strings are computed at twice the sample rate. Eco: they are not, for about a quarter less CPU |
+| Voices | How many notes can sound together, 1 to 4. With 1, overlapping notes are joined |
 
 ### Bow
 
@@ -67,7 +80,7 @@ Notes that do not overlap each get their own stroke.
 | Vibrato | Depth of the automatic vibrato |
 | Vib Rate | Its speed |
 | Vib Delay | How long a note is held before the vibrato grows |
-| Glide | Longest slide between two joined notes on one string |
+| Glide | Longest slide between two joined notes on one string. Only with Voices at 1 |
 
 ### Pads
 
@@ -97,6 +110,7 @@ The controls come in three banks: **Bow**, **Pads** and **Tone**.
 ## Tips
 
 - For a slow melody, turn Vibrato down to about 15 % and make your own by rocking the finger.
+- For a melody with joined notes and slides, set Voices to 1.
 - If soft notes are hard to hold, raise Curve.
 - A note that starts too slowly was struck softly: strike harder, or raise Attack.
 - The device has no reverb. A cello is heard in a room: add Live's Hybrid Reverb after it.
@@ -104,4 +118,5 @@ The controls come in three banks: **Bow**, **Pads** and **Tone**.
 
 ## Version history
 
+- **1.0**: up to four notes at once, with the control Voices.
 - **0.9**: first version.

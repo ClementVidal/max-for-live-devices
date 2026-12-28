@@ -111,8 +111,8 @@ def main():
         x = p.play(3.5); r.append(pitch(x, 2, 2.9, 52 + s) - 52 - s)
     check("bend: the pitch follows the finger", max(map(abs, r)) < .15, "error in cents: " + " ".join("%.0f" % (100 * q) for q in r))
 
-    # from one pad to the next, legato: two fingers, two channels, each with its own bend
-    p = Pads(*STEADY); p.on(.1, 52, bend=.2); p.move("press", .13, 1, lambda u: .5); p.on(1, 55, ch=3, bend=-.3); p.move("press", 1, 2.5, lambda u: .5, 3)
+    # from one pad to the next, one voice, legato: two fingers, two channels, each with its own bend
+    p = Pads("0 set voices 1", *STEADY); p.on(.1, 52, bend=.2); p.move("press", .13, 1, lambda u: .5); p.on(1, 55, ch=3, bend=-.3); p.move("press", 1, 2.5, lambda u: .5, 3)
     p.press(1.1, 0); p.off(1.12, 52); p.off(2.5, 55, 3); x = p.play(3.2)
     a, b = pitch(x, .5, .95, 52), pitch(x, 1.6, 2.4, 55)
     check("legato between pads, each finger's own bend", abs(a - 52.2) < .12 and abs(b - 54.7) < .12 and db(x, 1.05, 1.3) > db(x, .5, .95) - 6, "%.2f then %.2f" % (a, b))
