@@ -25,7 +25,8 @@ How the device is built and how its pieces work together. For what it does, see
 There is no Max here, so `test/genexpr_to_c.py` turns the codebox into C and `test/host.c` runs it
 with timed MIDI. It covers only the subset used here and refuses what could behave differently in
 `gen~`: whole-number constants, a History read after its write in the same sample, a variable used
-outside the block that made it, names `gen~` keeps. It does not prove that Max compiles the
+outside the block that made it, names `gen~` keeps, `peek` in a condition or repeated after the block
+that first made it (the first build of 1.0: "variable peek_8370 is not defined"). It does not prove that Max compiles the
 codebox: open the device in Max after a change to `engine.genexpr` and look at the Max window.
 
 ## Architecture

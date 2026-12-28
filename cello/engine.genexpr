@@ -3,8 +3,8 @@
 // This is a template: engine.py expands it into plain GenExpr (see "Template" there).
 //   //#each string|bridge|body|slot ... //#end   repeats the block; $i is the index, $NAME a table value
 //   @read dst data delay;                        interpolated read of a delay line
-//   @load q; @save q;                            all the state of player q, to and from local copies
-//   @of(name, q)                                 one value of player q
+//   @load q; ... @save q;                        what the lines between use of player q, to and from local copies
+//   @of(name, q)   @put(name, q, value);         one value of player q, read or written
 //   @type(NAME, k)                               one constant of string type k (0-3: C, G, D, A)
 //
 // Rules kept here, so that the code means the same whatever gen~ does with them:
@@ -170,7 +170,10 @@ if (ctl == 0.0) {
 		else if (kind == 8.0 || kind == 9.0) {
 			// forget the key, then go back to the one held before it, or lift the bow
 			at = -1.0;
-			for (k = 0.0; k < nheld - 0.5; k += 1.0) { if (peek(heldnote, k) == d1 && peek(heldchan, k) == ch) { at = k; } }
+			for (k = 0.0; k < nheld - 0.5; k += 1.0) {
+				kcur = peek(heldnote, k); kchan = peek(heldchan, k);
+				if (kcur == d1 && kchan == ch) { at = k; }
+			}
 			if (at >= 0.0) {
 				for (k = at; k < nheld - 1.5; k += 1.0) {
 					poke(heldnote, peek(heldnote, k + 1.0), k); poke(heldvel, peek(heldvel, k + 1.0), k); poke(heldchan, peek(heldchan, k + 1.0), k);
@@ -179,7 +182,8 @@ if (ctl == 0.0) {
 			}
 			if (kind == 8.0 && d2 > 0.0) { lifted = 0.5 + (d2 - 64.0) / 128.0; }
 			if (mono > 0.5) {
-				if (d1 == @of(cur, 0.0) && ch == @of(chan, 0.0)) {
+				kcur = @of(cur, 0.0); kchan = @of(chan, 0.0);
+				if (d1 == kcur && ch == kchan) {
 					if (nheld > 0.5) {
 						start = 1.0; again = 1.0;
 						nnote = peek(heldnote, nheld - 1.0); nv = peek(heldvel, nheld - 1.0) / 127.0; nch = peek(heldchan, nheld - 1.0);
@@ -188,7 +192,10 @@ if (ctl == 0.0) {
 				}
 			}
 			else {
-				for (k = 0.0; k < 3.5; k += 1.0) { if (d1 == @of(cur, k) && ch == @of(chan, k)) { stop = 1.0; who = k; } }
+				for (k = 0.0; k < 3.5; k += 1.0) {
+					kcur = @of(cur, k); kchan = @of(chan, k);
+					if (d1 == kcur && ch == kchan) { stop = 1.0; who = k; }
+				}
 			}
 		}
 		else if (kind == 13.0) { poke(chpress, d1, ch); }
@@ -214,22 +221,27 @@ if (ctl == 0.0) {
 			if (mono < 0.5) {
 				// the same key again, else a free player (the best string, or the one silent for longest),
 				// else the oldest note gives its place
-				same = -1.0; busy = 0.0; oldest = 0.0; free = -1.0;
+				again = -1.0; busy = 0.0; oldest = 0.0; first = 0.0; free = -1.0; longest = -1.0; best = 0.0;
 				for (k = 0.0; k < 3.5; k += 1.0) {
-					if (@of(cur, k) >= 0.0) {
-						if (@of(cur, k) == nnote && @of(chan, k) == nch) { same = k; }
-						if (busy < 0.5 || @of(born, k) < @of(born, oldest)) { oldest = k; }
+					kcur = @of(cur, k); kchan = @of(chan, k); kborn = @of(born, k); kidle = @of(idle, k);
+					if (kcur >= 0.0) {
+						if (kcur == nnote && kchan == nch) { again = k; }
+						if (busy < 0.5 || kborn < first) { oldest = k; first = kborn; }
 						busy = busy + 1.0;
 					}
-					else if (free < -0.5 || @of(idle, k) > @of(idle, max(free, 0.0))) { free = k; }
+					else {
+						if (kidle > longest) { free = k; longest = kidle; }
+						if (k == nt) { best = 1.0; }
+					}
 				}
-				if (same >= 0.0) { who = same; }
+				if (again >= 0.0) { who = again; }
 				else if (busy > nvoice - 0.5) { who = oldest; }
-				else if (@of(cur, nt) < 0.0) { who = nt; }
+				else if (best > 0.5) { who = nt; }
 				else { who = free; }
+				again = 0.0;
 			}
-			@load who;
-			age = age + 1.0; born = age; lead = who;
+			cur = @of(cur, who); cs = @of(cs, who); bsm = @of(bsm, who); idle = @of(idle, who); dir = @of(dir, who); vibenv = @of(vibenv, who);
+			age = age + 1.0; @put(born, who, age); lead = who;
 			legato = (mono > 0.5 && cur >= 0.0 && (mode == 0.0 || mode == 3.0)) ? 1.0 : 0.0;
 			// in a line, small steps stay on the string
 			ns = mono > 0.5 ? nt : who;
@@ -239,7 +251,8 @@ if (ctl == 0.0) {
 			same = (legato > 0.5 && ns == cs) ? 1.0 : 0.0;
 			glen = 0.0; // soft key: slow slide
 			if (same > 0.5) { glen = 0.012 * pow(glide / 12.0, pow(1.0 - nv, 1.5)); }
-			nbend = peek(chbend, nch) * (nch > 1.5 ? 48.0 : 2.0) * padbend;
+			nbend = peek(chbend, nch);
+			nbend = nbend * (nch > 1.5 ? 48.0 : 2.0) * padbend;
 //#each string
 			if (ns == $i.0) {
 				pa$i = p$i;
@@ -257,34 +270,37 @@ if (ctl == 0.0) {
 				if (mode != 2.0) { cr$i = legato > 0.5 ? 1.0 / 0.035 : 1.0 / 0.012; }
 			}
 //#end
-			bsm = nbend; blow = nbend; fv = 0.0;
-			if (mode == 2.0) { pzt = 0.0; pza = 0.6 + 5.0 * nv * nv; pzs = ns; }
+			@put(bsm, who, nbend); @put(blow, who, nbend); @put(fv, who, 0.0);
+			if (mode == 2.0) { @put(pzt, who, 0.0); @put(pza, who, 0.6 + 5.0 * nv * nv); @put(pzs, who, ns); }
 			else if (legato < 0.5) { // a new bow stroke
-				dir = -dir; tnote = 0.0; acc = nv * 2.0 * attack;
-				if (idle > 0.06) { swa = 0.85 * (1.0 - nv); swt = 0.02 + 0.13 * (1.0 - nv); vibenv = 0.0; wake = 1.0; }
-				else { swa = 0.75 - 0.35 * nv; swt = 0.03; vibenv = vibenv * 0.5; }
-				tauv = 0.009 * pow(0.11, nv - 0.55); nvel = nv; splen = 0.12 + 0.06 * (1.0 - nv);
+				@put(dir, who, 0.0 - dir); @put(tnote, who, 0.0); @put(acc, who, nv * 2.0 * attack);
+				if (idle > 0.06) { @put(swa, who, 0.85 * (1.0 - nv)); @put(swt, who, 0.02 + 0.13 * (1.0 - nv)); vibenv = 0.0; @put(wake, who, 1.0); }
+				else { @put(swa, who, 0.75 - 0.35 * nv); @put(swt, who, 0.03); vibenv = vibenv * 0.5; }
+				@put(tauv, who, 0.009 * pow(0.11, nv - 0.55)); @put(splen, who, 0.12 + 0.06 * (1.0 - nv));
 			}
 			if (legato > 0.5 && again < 0.5) { vibenv = vibenv * 0.45; }
+			@put(vibenv, who, vibenv);
 			// the pad: the strike sets the bow until the finger's pressure takes over
-			seen = 0.0; seed = peek(chpress, nch) + peek(notepress, nnote) < 1.0 ? 1.0 : 0.0;
-			if (legato < 0.5) { seed = 1.0; psm = 0.0; }
-			sref = peek(chslide, nch); rest = 0.0; nvel = nv;
-			tset = 0.0; cs = ns; cur = nnote; chan = nch; bowing = mode != 2.0 ? 1.0 : 0.0;
-			@save who;
+			if (legato < 0.5) { @put(seed, who, 1.0); @put(psm, who, 0.0); }
+			else {
+				touch = peek(chpress, nch) + peek(notepress, nnote);
+				seed = touch < 1.0 ? 1.0 : 0.0; @put(seed, who, seed);
+			}
+			landed = peek(chslide, nch);
+			@put(seen, who, 0.0); @put(sref, who, landed); @put(rest, who, 0.0); @put(nvel, who, nv);
+			@put(tset, who, 0.0); @put(cs, who, ns); @put(cur, who, nnote); @put(chan, who, nch); bowing = mode != 2.0 ? 1.0 : 0.0; @put(bowing, who, bowing);
 		}
 		if (stop > 0.5) {
 			// how fast the finger leaves the pad is how fast the bow stops and leaves the string
 			slowoff = pow(3.0, (1.0 - 2.0 * lifted) * padlift);
 			for (q = 0.0; q < 3.5; q += 1.0) {
-				if (@of(cur, q) >= 0.0 && (q == who || everyone > 0.5)) {
-					@load q;
-					cur = -1.0; bowing = 0.0; tauv = 0.035 * slowoff;
+				kcur = @of(cur, q); cs = @of(cs, q);
+				if (kcur >= 0.0 && (q == who || everyone > 0.5)) {
+					@put(cur, q, -1.0); @put(bowing, q, 0.0); @put(tauv, q, 0.035 * slowoff);
 //#each string
 					if (mono > 0.5 || cs == $i.0) { ct$i = 0.0; cr$i = 1.0 / (0.09 * slowoff); }
 					if (cs == $i.0) { fg$i = 0.0; lf$i = 0.0; }
 //#end
-					@save q;
 				}
 			}
 		}
@@ -292,14 +308,16 @@ if (ctl == 0.0) {
 
 	busy = 0.0; tones = 0.0; toned = 0.0; active = 0.0; hum = 2.0 * human;
 	for (q = 0.0; q < 3.5; q += 1.0) {
-	if (q < 0.5 || @of(cur, q) >= 0.0 || @of(idle, q) < 1.0) { // the others rest
+	kcur = @of(cur, q); kidle = @of(idle, q);
+	if (q < 0.5 || kcur >= 0.0 || kidle < 1.0) { // the others rest
 	@load q;
 	fresh = wake; wake = 0.0;
 
 	// --- the finger on the pad: pressure, slide, bend
-	if (tset < 0.015) { sref = peek(chslide, chan); } // a slide sent just after the note: where the finger landed
+	slid = peek(chslide, chan); touch = peek(notepress, max(cur, 0.0));
+	if (tset < 0.015) { sref = slid; } // a slide sent just after the note: where the finger landed
 	pn = peek(chpress, chan);
-	if (cur >= 0.0) { pn = max(pn, peek(notepress, cur)); }
+	if (cur >= 0.0) { pn = max(pn, touch); }
 	pn = pn / 127.0;
 	if (pn > 0.02) { seen = 1.0; }
 	if (seen > 0.5) { seed = seed - seed * dt / 0.15; }
@@ -312,7 +330,7 @@ if (ctl == 0.0) {
 	contact = 1.0 - padpress * (1.0 - seed) * (1.0 - thin);
 	if (bowing > 0.5 && contact < 0.08) { rest = 1.0; }
 	if (rest > 0.5 && contact > 0.2) { rest = 0.0; dir = -dir; tset = 0.0; tnote = 0.0; swa = 0.0; vibenv = 0.0; }
-	sl = clamp((peek(chslide, chan) - sref) / 48.0, -1.0, 1.0) * padslide * 0.5;
+	sl = clamp((slid - sref) / 48.0, -1.0, 1.0) * padslide * 0.5;
 	texpr = clamp(expression + padpress * (dyn - 0.5), 0.0, 1.0);
 	tpos = position; tforce = force; tvib = vibrato;
 	if (slideto < 0.5) { tpos = clamp(position + sl, 0.0, 1.0); }
@@ -320,8 +338,10 @@ if (ctl == 0.0) {
 	else { tvib = clamp(vibrato + 2.0 * sl, 0.0, 1.0); }
 	tvib = tvib + (1.0 - tvib) * modw;
 	if (cur < 0.0 && padpress > 0.0) { texpr = ce; } // the bow leaves as it was
-	bendto = peek(chbend, chan) * (chan > 1.5 ? 48.0 : 2.0) * padbend;
-	if (chan > 1.5) { bendto = bendto + peek(chbend, 1.0) * 2.0; }
+	bendall = peek(chbend, 1.0);
+	bendto = peek(chbend, chan);
+	bendto = bendto * (chan > 1.5 ? 48.0 : 2.0) * padbend;
+	if (chan > 1.5) { bendto = bendto + bendall * 2.0; }
 	bsm = bsm + (bendto - bsm) * min(1.0, dt / 0.005);
 	// the finger rocks on the pad: that is the vibrato, the automatic one gives way
 	blow = blow + (bsm - blow) * dt / 0.15;
@@ -405,7 +425,7 @@ if (ctl == 0.0) {
 	if (bowing > 0.5 || pzt < 0.1) { busy = 1.0; }
 	drift = 0.035 * hum * np;
 	if (cur >= 0.0) { active = active + 1.0; tones = tones + dbs * vforce; toned = toned + vforce; }
-	if (q == lead) { mpress = pn; mslide = peek(chslide, chan) / 127.0; mbend = clamp(0.5 + bsm / 24.0, 0.0, 1.0); }
+	if (q == lead) { mpress = pn; mslide = slid / 127.0; mbend = clamp(0.5 + bsm / 24.0, 0.0, 1.0); }
 	@save q;
 	}
 	}
@@ -416,6 +436,8 @@ if (ctl == 0.0) {
 	losso = 0.004 * pow(2.0, (0.5 - resonance) * 4.0);
 //#each string
 	cs = @of(cs, ow$i); bowing = @of(bowing, ow$i); bsm = @of(bsm, ow$i); cf = @of(cf, ow$i); pzs = @of(pzs, ow$i); pzt = @of(pzt, ow$i);
+	stiff = @type(INH, kd$i); weight = @of(pr, ow$i); speed = @of(vforce, ow$i); strength = @of(pza, ow$i);
+	wobble = @of(vib, ow$i) + @of(drift, ow$i);
 	bpos = @of(bpos, ow$i); shape = @of(shape, ow$i); op = @type(OPEN, kd$i); fop = @type(FOPEN, kd$i); ten = @type(TEN, kd$i); ei = @type(EI, kd$i);
 	kf = @type(LF, kd$i); kb = @type(LB, kd$i); ka = @type(LA, kd$i);
 	if (gd$i > 0.0) {
@@ -431,7 +453,7 @@ if (ctl == 0.0) {
 	stopped = abs(base - op) > 0.01 ? 1.0 : 0.0;
 	pp = base;
 	if (bowing > 0.5 && mine > 0.5) { pp = pp + 0.05 + 0.3 * max(0.0, cf - 0.5); } // undo the flattening by the bow
-	if (stopped > 0.5 && mine > 0.5) { pp = pp + @of(vib, ow$i) + @of(drift, ow$i); }
+	if (stopped > 0.5 && mine > 0.5) { pp = pp + wobble; }
 	fb$i = max(lowest, 440.0 * exp2((pp - 69.0) / 12.0));
 	if (ctlodd == 0.0) {
 		// measured losses at the fundamental and at 3 kHz, stiffness, for this sounding length
@@ -448,7 +470,7 @@ if (ctl == 0.0) {
 		gh = clamp(exp(-pi * 3000.0 / f0 * (qh + extra)) / gg, 0.02, 0.9995);
 		cw = cos(twopi * 3000.0 / fs); qq = gh * gh; bw = (1.0 - qq * cw) / (1.0 - qq);
 		sa$i = bw - sqrt(bw * bw - 1.0);
-		per = fs / f0; inh = @type(INH, kd$i) * pow(f0 / fop, 2.0);
+		per = fs / f0; inh = stiff * pow(f0 / fop, 2.0);
 		qq = 1.5 * per * per * per * inh / (4.0 * 9.8696);
 		dd = pow(qq, 1.0 / 3.0);
 		for (k = 0.0; k < 3.5; k += 1.0) { dd = max(dd, 1.0); dd = dd - (dd * dd * dd - dd - qq) / (3.0 * dd * dd - 1.0); }
@@ -461,14 +483,14 @@ if (ctl == 0.0) {
 	if (mode == 1.0) { cc = mine * shape; }
 	else if (mode == 4.0) { cc = cc * shape; }
 	bb$i = bpos;
-	nb$i = cc * @of(pr, ow$i) * 2.0 * zz$i * @of(vforce, ow$i) / (bpos * 0.5);
+	nb$i = cc * weight * 2.0 * zz$i * speed / (bpos * 0.5);
 	xb$i = 0.0;
 	if (pzs == $i.0 && pzt < 0.02) { // the finger pulls the string for 12 ms, then lets go
 		bb$i = 0.19;
 		pull = 0.0;
 		if (pzt < 0.012) { pull = sin(halfpi * pzt / 0.012); pull = pull * pull; }
 		else if (pzt < 0.0125) { pull = 0.5 + 0.5 * cos(pi * (pzt - 0.012) / 0.0005); }
-		xb$i = @of(pza, ow$i) * pull;
+		xb$i = strength * pull;
 	}
 	else if (pzs == $i.0 && pzt < 9.0 && mode == 2.0) { bb$i = 0.19; }
 	if (cn$i > 0.0) { busy = 1.0; }

@@ -2,7 +2,8 @@
 
 Only the subset engine.genexpr uses. Everything is a double, as gen~'s signals. Refuses what would
 behave differently in gen~: whole-number constants in arithmetic, reading a History after writing
-it in the same sample, using a variable outside the block that made it, names gen~ keeps.
+it in the same sample, using a variable outside the block that made it, names gen~ keeps, and the
+ways of writing peek() that Max 9.1.4 was not seen to compile (see check_peeks).
 """
 import re
 
@@ -21,6 +22,29 @@ SETUP = re.compile(r"gsum|(g[cab]|m[cab])\d+")
 CONSTS = set("pi twopi halfpi samplerate".split())
 
 
+def check_peeks(code):
+    """Cello 1.0 as first built had peek() in 'else if' conditions, and the same peek in a block then
+    again after it. Max refused it ("codebox: variable peek_8370 is not defined"), and 0.9, which
+    compiles, had neither. So: no peek in any condition, and none repeated after the block that made
+    it first."""
+    errors, stack, closed = [], [set()], [set()]
+    for s in re.findall(r"[^;{}]*[;{}]", re.sub(r"for \(([^;]*);([^;]*);", r"for (\1,\2,", code)):
+        s = s.strip()
+        found = re.findall(r"peek\((?:[^()]|\([^()]*\))*\)", s)
+        if found and (s.endswith("{") or "?" in s):
+            errors.append("peek in a condition: " + s[:100])
+        for f in found:
+            if f in closed[-1]:
+                errors.append("peek made in a block, then again after it: " + s[:100])
+            stack[-1].add(f)
+        if s.endswith("{"):
+            stack.append(set()); closed.append(set())
+        elif s.endswith("}"):
+            inner = stack.pop() | closed.pop()
+            closed[-1] |= inner
+    return errors
+
+
 def translate(code, ring):
     params, hist, data, body = {}, {}, {}, []
     for stmt in re.finditer(r"\b(Param|History|Data) (\w+)\(([^)]*)\);", code):
@@ -28,7 +52,7 @@ def translate(code, ring):
         first = float(args.split(",")[0])
         (params if kind == "Param" else hist if kind == "History" else data)[name] = first
     code = re.sub(r"\b(Param|History|Data) (\w+)\(([^)]*)\);", "", code)
-    errors = []
+    errors = check_peeks(code)
     names = set(params) | set(hist) | set(data)
     for n in names & RESERVED:
         errors.append("reserved name " + n)

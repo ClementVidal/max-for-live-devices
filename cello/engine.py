@@ -67,6 +67,7 @@ PLAYER = dict(
     ce=.5, cf=.5, cp=.5, cv=.5, seed=1, seen=0, psm=0, bsm=0, blow=0, fv=0, sref=64, rest=0, born=0, wake=0,
     bpos=.1, shape=0, pr=0, vforce=0, vib=0, drift=0)
 STATE, TYPE = list(PLAYER), list(STRINGS)
+RESULTS = "bpos shape pr vforce vib drift".split()    # made anew by the player, read by its string
 
 TL = .654           # torsional losses
 CONST = dict(
@@ -123,11 +124,17 @@ def codebox():
     n, m_ = len(STATE), len(TYPE)
     text = text.replace("@initplayers", "\n".join("poke(pl, %s, k * %d.0 + %d.0);" % (number(v), n, i)
                                                   for i, v in enumerate(PLAYER.values())))
-    text = re.sub(r"@load (\w+);", lambda m: "\n".join(
-        "%s = peek(pl, %s * %d.0 + %d.0);" % (v, m[1], n, i) for i, v in enumerate(STATE)), text)
-    text = re.sub(r"@save (\w+);", lambda m: "\n".join(
-        "poke(pl, %s, %s * %d.0 + %d.0);" % (v, m[1], n, i) for i, v in enumerate(STATE)), text)
-    text = re.sub(r"@of\((\w+), (max\(free, 0\.0\)|[\w.]+)\)",
+    # a player's turn: read what its lines use, write back what they change
+    a, b = text.index("@load q;"), text.index("@save q;")
+    turn = text[a + 8:b]
+    row = lambda v: "q * %d.0 + %d.0" % (n, STATE.index(v))
+    uses = [v for v in STATE if v not in RESULTS and re.search(r"\b%s\b" % v, turn)]
+    sets = [v for v in STATE if re.search(r"\b%s = " % v, turn)]
+    text = (text[:a] + "\n".join("%s = peek(pl, %s);" % (v, row(v)) for v in uses) + turn
+            + "\n".join("poke(pl, %s, %s);" % (v, row(v)) for v in sets) + text[b + 8:])
+    text = re.sub(r"@put\((\w+), (\w+), ([^;]*)\);",
+                  lambda m: "poke(pl, %s, %s * %d.0 + %d.0);" % (m[3], m[2], n, STATE.index(m[1])), text)
+    text = re.sub(r"@of\((\w+), ([\w.]+)\)",
                   lambda m: "peek(pl, %s * %d.0 + %d.0)" % (m[2], n, STATE.index(m[1])), text)
     text = re.sub(r"@type\((\w+), (\w+)\)",
                   lambda m: "peek(strt, %s * %d.0 + %d.0)" % (m[2], m_, TYPE.index(m[1])), text)
