@@ -43,7 +43,7 @@ check("nothing Push standalone can't run", not [text(b) for b in boxes.values() 
 check("an MPE device", top.get("is_mpe") == 1)
 
 # every Live parameter reaches a param of the engine, within its range
-ranges = {m[1]: (float(m[2]), float(m[3])) for m in re.finditer(r"Param (\w+)\([\d.]+, min=([\d.]+), max=([\d.]+)\)", code[0])}
+ranges = {m[1]: (float(m[2]), float(m[3])) for m in re.finditer(r"Param (\w+)\([-\d.]+, min=([-\d.]+), max=([-\d.]+)\)", code[0])}
 params, seen = {i: param(b) for i, b in boxes.items() if param(b).get("parameter_longname")}, set()
 for i, p in params.items():
     low, high = p.get("parameter_mmin", 0), p.get("parameter_mmax", 127)
@@ -66,9 +66,9 @@ for i, p in params.items():
         check("parameter " + p["parameter_longname"], False, "%s %s" % (name, ranges.get(name)))
 check("each control drives one param of the engine", seen == set(ranges), str(set(ranges) ^ seen or ""))
 check("each control explains itself", all(boxes[i].get("annotation") for i in params), "%d controls" % len(params))
-UNITS = {5: "%", 3: "Hz", 2: "ms"}
+UNITS = {5: "%", 3: "Hz", 2: "ms", 4: "dB"}
 silent = [p["parameter_longname"] for i, p in params.items() if boxes[i]["maxclass"] == "live.dial" and not all(
-    re.search(r"(?<![\d.])%g %s" % (p.get(k, d), UNITS[p["parameter_unitstyle"]]), boxes[i]["annotation"]) for k, d in (("parameter_mmin", 0), ("parameter_mmax", 127)))]
+    re.search(r"(?<![-\d.])%g %s" % (p.get(k, d), UNITS[p["parameter_unitstyle"]]), boxes[i]["annotation"]) for k, d in (("parameter_mmin", 0), ("parameter_mmax", 127)))]
 check("each dial says what its lowest and highest values do", not silent, str(silent or ""))
 check("no two controls share a name", len({p["parameter_longname"] for p in params.values()}) == len(params))
 
@@ -82,6 +82,12 @@ check("Push banks hold every control once", all(len(b) == 8 for b in banks) and 
 chain = ["midiin", "midiparse", "route midievent", "expr", "t b i", "counter", "pack", "t l l"]
 links = {(s[0], d[0]) for s, d in cords}
 check("MIDI reaches the engine", all(any((a, b) in links for a in by(p) for b in by(q)) for p, q in zip(chain, chain[1:])) and (by("sprintf")[0], gen) in links and (by("prepend evwrite")[0], gen) in links)
+
+# every name under a control at the same height in its row, 9 pt, centered on its control
+names = [b["presentation_rect"] for b in boxes.values() if b["maxclass"] == "live.comment" and b.get("textjustification") == 1]
+heads = [b["presentation_rect"] for b in boxes.values() if b["maxclass"] in ("live.dial", "live.menu") and b["presentation_rect"][0] > 100]
+check("the names line up, right under their controls", len({n[1] for n in names}) == 2 and all(
+    any(h[1] + h[3] == n[1] and h[0] + h[2] / 2 == n[0] + n[2] / 2 for h in heads) for n in names), "%d names" % len(names))
 
 # layout: nothing overlaps, everything inside
 rects = [(text(b)[:20], b["presentation_rect"]) for b in boxes.values() if b.get("presentation") and b["maxclass"] != "panel"]

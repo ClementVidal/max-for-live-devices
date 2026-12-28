@@ -87,7 +87,7 @@ All numbers are presentation pixels. Live's device height is fixed: keep everyth
   space before the next label.
 - **Main area** starts at x 108 (sidebar + 8).
 - **Control grid** (knobs): cell 60 × 78; dial 44 × 46 at (8, 0) in the cell, colour bar 14 × 3 at (23, 45),
-  name 56 × 16 at (2, 55). Always **2 rows**; columns = count / 2.
+  name 56 × 16 at (2, 55). Without colour bars: "Static dial label" and "Text alignment". Always **2 rows**; columns = count / 2.
 - **Card**: 6 px after the grid, width 270, y 6..162, `CARD`, rounded 6. Card title at (10, 12),
   then a full-width field at (10, 28, 250 × 20), column headers at y 54, rows from y 70, one row
   every 22 px (controls h 18).
@@ -237,13 +237,21 @@ active, no border, `focusbordercolor ACCENT`; open menu `SURF` with the hovered 
 of a tab when the choices don't fit side by side or are more than 4 (Arpeggiation Mode,
 MPE Source, Ratchet Time).
 
-**Value meter (`multislider`)**: a 3 px horizontal bar showing a live input (an MPE
+**Value meter (`multislider`)**: a 2 px high horizontal bar showing a live input (an MPE
 expression), `setstyle 1`, `orientation 0`, `ignoreclick 1`, `setminmax 0 1`, `bgcolor SURF`,
-`slidercolor ACCENT`. Set from JS with `set`, throttled (~40 ms). Under a dial: 36 × 3 at
-(12, 47) in its cell, name moved to (2, 53). Hidden when nothing drives it.
+`slidercolor ACCENT`. Set from JS with `set`, throttled (~40 ms). Under a dial: 36 × 2 at
+(12, 53) in its cell, under the name, which does not move. Hidden when nothing drives it. Every
+device that shows MPE signals uses this bar.
 
 **Static dial label**: a dial whose name never changes or gets clicked takes a centered
-`live.comment` in `DIM`, 9 pt, at the name's place (Arpeggiation Rate, Swing).
+`live.comment` in `DIM`, 9 pt, 56 × 14 at (2, 38) in its cell, right under a dial 44 × 38 at (8, 0):
+close to the control it names, far from the next row.
+
+**Text alignment**: all the names of a row are at the same height, whatever the control above them
+(dial, menu) and whatever else the cell holds (a value meter goes under the name). A name is centered
+on its control. In the sidebar, the text of a label or title starts at the left edge of the control
+under it: a `live.comment` has a 2 px margin, so it is placed at x 8 above a control at x 10. Where it
+fits, a row's names line up with the text of a sidebar control. Test it (`cello/test/test_device.py`).
 
 **Group separator**: a 1 px `SURF` panel, y 12..152, between two groups of dials.
 
@@ -488,9 +496,14 @@ This is the single source of truth for how devices look. When you build or chang
   the 100 px sidebar (Articulation menu, Quality tab), then three groups of dials in 60 × 78 cells
   (4, 3 and 3 columns) with a "Group separator" in the 11 px between them. Names are "Static dial
   label". "Value meter" under Press, Slide and Bend, fed by `snapshot~ 50` from the engine instead
-  of JS. **Menu in a dial cell**: its label at (2, 16), the `live.menu` 60 × 18 at (0, 32). When the
+  of JS. **Menu in a dial cell**: the `live.menu` 60 × 17 at (0, 21), its label at (2, 38) like the
+  other names (since 1.7). When the
   dial's label is shorter than the parameter's name (`Press` for `Pad Press`), the manual gives
   both. The user tried it in Live: it works.
 - 2026-12-28, **Cello 1.0**: a third sidebar section, Voices (a 1-4 `live.menu`, at the user's
   request: a number of voices is a drop-down, not a tab), label at y 124 and menu at
   y 138, ends at 155.
+- 2026-12-28, **Cello 1.7**: at the user's request, names closer to their controls and all aligned, and
+  value meters 2 px high. Cells 60 × 86 from y 15: the names (y 53 and 139) line up with the
+  Articulation and Voices menus. Volume: a dial in dB (-60 to 12, unit `decibel`), last cell of the last
+  group, since it is the end of the chain. Not yet checked in Live.

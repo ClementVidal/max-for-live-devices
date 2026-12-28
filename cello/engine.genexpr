@@ -33,6 +33,7 @@ Param vibdelay(120, min=0, max=2000);
 Param resonance(0.5, min=0, max=1);
 Param bodymix(1, min=0, max=1);
 Param width(1, min=0, max=1);
+Param volume(0, min=-60, max=12);
 Param eco(0, min=0, max=1);
 
 // MIDI, as a ring of messages: slot k holds status * 65536 + data1 * 256 + data2, and evwrite is
@@ -67,7 +68,7 @@ History ml$i(0); History mr$i(0); History ma$i(0); History mb$i(0); History m1$i
 History gsum(0); History hbl1(0); History hbl2(0); History hbr1(0); History hbr2(0); History hk(0); History tonek(0); History hlevto(1); History srinit(0); History osinit(0);
 History ctl(0); History ctlodd(0); History wpos(0); History evread(0);
 History hnheld(0); History hmod(0); History hvoices(0); History hage(0); History hlead(0);
-History hquiet(1); History hdip(1); History holdl(0); History holdr(0); History hredo(0); History hdc(0); History htone(0); History htonel(0); History hlev(1);
+History hquiet(1); History hdip(1); History holdl(0); History holdr(0); History hredo(0); History hdc(0); History htone(0); History htonel(0); History hlev(1); History hvol(1); History hgoalvol(1); History hvolume(0);
 History mpress(0); History mslide(0.5); History mbend(0.5);
 
 // ---------------------------------------------------------------- setup, at a new sample rate or quality
@@ -641,9 +642,14 @@ if (quiet < 0.5 && setup < 0.5) {
 }
 hquiet = quiet; holdl = outl; holdr = outr;
 ctl = ctl > 14.5 ? 0.0 : ctl + 1.0;
-// peaks are rounded off above 0.6 and never reach 1
+// peaks are rounded off above 0.6 and never reach 1. Volume: a boost comes before the rounding, so it
+// can't clip; a cut comes after it, so it changes the level alone
+goalvol = hgoalvol;
+if (volume != hvolume) { goalvol = volume < -59.5 ? 0.0 : exp(volume * 0.11512925464970229); hgoalvol = goalvol; hvolume = volume; }
+vol = hvol + (goalvol - hvol) * 0.002; hvol = vol;
 lev = hlev + (levto - hlev) * 0.001; hlev = lev;
-outl = outl * lev * @LEVEL@; outr = outr * lev * @LEVEL@;
+boost = lev * @LEVEL@ * max(vol, 1.0); cut = min(vol, 1.0);
+outl = outl * boost; outr = outr * boost;
 over = abs(outl) - @KNEE@; if (over > 0.0) { over = @KNEE@ + 0.38 * (1.0 - exp(-over / 0.38)); outl = outl > 0.0 ? over : -over; }
 over = abs(outr) - @KNEE@; if (over > 0.0) { over = @KNEE@ + 0.38 * (1.0 - exp(-over / 0.38)); outr = outr > 0.0 ? over : -over; }
-out1 = outl; out2 = outr;
+out1 = outl * cut; out2 = outr * cut;

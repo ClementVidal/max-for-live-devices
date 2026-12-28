@@ -172,6 +172,16 @@ def main():
         p = Pads(*STEADY); p.on(.1, 57); p.move("press", .13, 1, lambda u: .6); p.off(1, 57, lift=lift); x = p.play(2); r.append(db(x, 1.03, 1.08) - db(x, .6, 1))
     check("lifting the finger fast stops the bow fast", r[0] > r[1] > r[2], "level just after: " + " ".join("%.1f dB" % q for q in r))
 
+    # Volume: a cut is exact and changes nothing else, a boost never clips, the lowest value is silence
+    def loud(*sets):
+        p = Pads(*STEADY, *sets); p.on(.1, 52, 100); p.press(.13, 1); return p.play(2)
+    flat, low, high, none = loud(), loud("0 set volume -6"), loud("0 set volume 12"), loud("0 set volume -60")
+    late = slice(SR // 2, None); d = low[late] - flat[late] * 10 ** (-6 / 20)
+    check("Volume", abs(d).max() < 1e-5 and .9 < abs(high).max() < 1 and db(high, .5, 2) > db(flat, .5, 2) + 3 and abs(none[late]).max() < 1e-5,
+          "-6 dB: %.1f, 12 dB: %+.1f with peaks at %.2f, -60 dB: %.0f dB" % (db(low, .5, 2) - db(flat, .5, 2), db(high, .5, 2) - db(flat, .5, 2), abs(high).max(), db(none, .5, 2)))
+    x = loud("1 set volume -60", "1.2 set volume 12"); jump = lambda a, b: abs(np.diff(x[int(a * SR):int(b * SR), 0])).max()
+    check("turning Volume does not click", jump(.99, 1.19) < 1.2 * jump(.7, .99) and jump(1.19, 1.5) < 1.2 * jump(1.5, 2), "largest jump %.2f before, %.2f down, %.2f up, %.2f after" % (jump(.7, .99), jump(.99, 1.19), jump(1.19, 1.5), jump(1.5, 2)))
+
     # hard strikes and full pressure are loud in every articulation (up to 1.4, spiccato went silent there)
     for mode, name in enumerate(("arco", "spiccato", "pizzicato", "tremolo", "martele")):
         r = []

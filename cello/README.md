@@ -24,7 +24,7 @@ the stiffness, losses and bridge measured on real cellos.
 ### Pads
 
 Each finger's pressure, slide and bend shape its own note. Letting the pressure go without leaving
-the pad lifts the bow; pressing again is a new stroke. Bars under the dials show what the pads send.
+the pad lifts the bow; pressing again is a new stroke. Thin bars under the dials show what the pads send.
 
 ### Voices
 
@@ -44,7 +44,7 @@ on players' bows.
 
 ### Push
 
-The 20 controls come in three banks: Bow, Pads and Tone. All of them can be automated and
+The 21 controls come in three banks: Bow, Pads and Tone. All of them can be automated and
 MIDI-mapped.
 
 ## Requirements

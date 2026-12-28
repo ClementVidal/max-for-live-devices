@@ -18,7 +18,7 @@ import engine  # noqa: E402
 
 os.chdir(HERE)
 DEVICE = "Cello.amxd"
-VERSION = "1.6"
+VERSION = "1.7"
 DESCRIPTION = (f"Cello {VERSION}, by MAIIRE. A bowed cello computed in real time, without samples, up to "
                "four notes at once, made for MPE pads (Push 3): pressure draws the bow, slide moves it between fingerboard and "
                "bridge, bending and rocking the finger make glides and vibrato.")
@@ -115,6 +115,9 @@ DIALS = {
          "a mix."),
         ("width", "Width", "Width", 0, 100, 100, "percent", 1, P,
          "Width: stereo width of the body. 0 %: mono. 100 %: full width."),
+        ("volume", "Volume", "Volume", -60, 12, 0, "decibel", 1, 1,
+         "Volume: the level of the whole device, at the very end. -60 dB: silent. 0 dB: unchanged. 12 dB: four "
+         "times higher, with the loudest peaks rounded off. The way the cello plays does not change."),
     ],
 }
 SLIDE_TO = ["Position", "Vibrato"]
@@ -122,12 +125,13 @@ ARTICULATIONS = ["Arco", "Spiccato", "Pizzicato", "Tremolo", "Martelé"]      # 
 BANKS = [
     ("Bow", ["Dynamics", "Bow Position", "Bite", "Vibrato", "Vib Rate", "Vib Delay", "Glide", "Articulation"]),
     ("Pads", ["Pad Press", "Press Curve", "Pad Slide", "Slide To", "Pad Bend"]),
-    ("Tone", ["Bow Noise", "Human", "Resonance", "Body", "Width", "Voices", "Quality"]),
+    ("Tone", ["Bow Noise", "Human", "Resonance", "Body", "Width", "Voices", "Quality", "Volume"]),
 ]
 METERS = {"padpress": 2, "padslide": 3, "padbend": 4}      # engine outlets
 
 # ---------------------------------------------------------------- layout
-GRID_Y, CELL_W, CELL_H, GAP = 8, 60, 78, 11
+GRID_Y, CELL_W, CELL_H, GAP = 15, 60, 86, 11     # the names of both rows line up with the sidebar's menus
+NAME_Y = 38         # every name, whatever the control above it
 GROUPS = {}
 _x = 108
 for _name, _cols in (("bow", 4), ("pads", 3), ("tone", 3)):
@@ -242,9 +246,9 @@ connections += [
 # ---------------------------------------------------------------- the panel, back to front
 panel([0, 0, 1200, 172], BG)
 panel([0, 0, 100, 172], SIDE)
-label([10, 8, 84, 18], "CELLO", style=None, textcolor=ACCENT, fontname=FONT_BOLD, fontsize=12.0, annotation=DESCRIPTION)
+label([8, 8, 86, 18], "CELLO", style=None, textcolor=ACCENT, fontname=FONT_BOLD, fontsize=12.0, annotation=DESCRIPTION)
 
-label([10, 38, 84, 12], "ARTICULATION")
+label([8, 38, 86, 12], "ARTICULATION")
 articulation = ui("live.menu", [10, 52, 84, 17], "articulation", "menu", raw=dict(annotation=(
     "Articulation: Arco, the bow on the string, legato when notes overlap. Spiccato, short bounced strokes. "
     "Pizzicato, plucked. Tremolo, fast strokes for as long as the note is held. Martelé, a hard accent, then "
@@ -252,14 +256,14 @@ articulation = ui("live.menu", [10, 52, 84, 17], "articulation", "menu", raw=dic
 articulation.parameter("Articulation", options=ARTICULATIONS, initial=0)
 to_engine(articulation, "articulation", 1100, 400)
 
-label([10, 81, 84, 12], "QUALITY")
+label([8, 81, 86, 12], "QUALITY")
 quality = ui("live.tab", [10, 95, 84, 17], "quality", "tab", raw=dict(annotation=(
     "Quality: Full computes the strings at twice the sample rate. Eco does not: about a quarter less CPU, a "
     "slightly rougher attack. Above 70 kHz both are the same.")))
 quality.parameter("Quality", options=["Full", "Eco"], initial=0)
 to_engine(quality, "eco", 1220, 400)
 
-label([10, 124, 84, 12], "VOICES")
+label([8, 124, 86, 12], "VOICES")
 voices = ui("live.menu", [10, 138, 84, 17], "voices", "menu", raw=dict(annotation=(
     "Voices: how many notes can sound together, each with its own bow and its own finger. 1: one at a time, "
     "notes that overlap are joined in one bow stroke, with slides: for melodies. 4: chords of up to four notes.")))
@@ -269,27 +273,27 @@ to_engine(voices, "voices", 1340, 400, add=1)       # a menu counts from 0
 for g, (name, dials) in enumerate(DIALS.items()):
     gx, cols = GROUPS[name]
     if g:
-        panel([gx - GAP / 2 - .5, 12, 1, 140], SURF)
+        panel([gx - GAP / 2 - .5, GRID_Y, 1, 141], SURF)
     for i, d in enumerate(dials):
         x, y = gx + i % cols * CELL_W, GRID_Y + i // cols * CELL_H
         px, py = 1100 + i * 100, 480 + g * 120
         if d is None:
-            label([x + 2, y + 16, 56, 14], "Slide To", style="name")
-            menu = ui("live.menu", [x, y + 32, 60, 18], "slideto", "menu", raw=dict(annotation=(
+            label([x + 2, y + NAME_Y, 56, 14], "Slide To", style="name")
+            menu = ui("live.menu", [x, y + 21, 60, 17], "slideto", "menu", raw=dict(annotation=(
                 "Slide To: what sliding the finger up the pad raises, and down the pad lowers. Position: from soft "
                 "to brilliant. Vibrato: from none to very wide.")))
             menu.parameter("Slide To", options=SLIDE_TO, initial=0)
             to_engine(menu, "slideto", px, py)
             continue
         param, live_name, text, lo, hi, initial, unit, exponent, factor, help_ = d
-        dial = ui("live.dial", [x + 8, y, 44, 46], param, "dial", raw=dict(annotation=help_))
+        dial = ui("live.dial", [x + 8, y, 44, 38], param, "dial", raw=dict(annotation=help_))
         dial.parameter(live_name, lo, hi, initial=initial, unit=unit, exponent=exponent)
         to_engine(dial, param, px, py, factor)
-        label([x + 2, y + (53 if param in METERS else 49), 56, 16], text, style="name")
+        label([x + 2, y + NAME_Y, 56, 14], text, style="name")
         if param in METERS:     # what the pad sends, live
             out = METERS[param]
             reading = place("snapshot~ 50", 20 + out * 110, 560)
-            meter = ui("multislider", [x + 12, y + 47, 36, 3], param + "_meter", raw=dict(
+            meter = ui("multislider", [x + 12, y + 53, 36, 2], param + "_meter", raw=dict(
                 setstyle=1, orientation=0, ignoreclick=1, setminmax=[0.0, 1.0], bgcolor=SURF, slidercolor=ACCENT,
                 parameter_enable=0))
             connections += [(synth.outs[out], reading.ins[0]), (reading.outs[0], meter.ins[0])]

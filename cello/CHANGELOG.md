@@ -5,6 +5,11 @@ One entry per version (`VERSION` in `build.py`), newest first. The workflow
 release: keep the format `- **<VERSION>** (date): ...`, with details in a sub-list indented by
 two spaces.
 
+- **1.7** (2026-12-28): a Volume control, and a tidier panel.
+  - Volume, at the end of the Tone group and of the Tone bank on Push, sets the level of the whole device, from -60 dB (silent) to 12 dB. At 0 dB, where it starts, the sound is the same as before.
+  - Turning it down changes the level alone. Turning it up never clips: the loudest peaks are rounded off.
+  - The names are closer to their controls, and all at the same height.
+  - The bars that show what the pads send are thinner, and sit under the names.
 - **1.6** (2026-12-28): one control less.
   - Lift (Pad Lift on Push) is removed: it needs to know how fast the finger leaves the pad (release velocity), which most controllers do not send.
   - A controller that does send it still shapes the end of the notes, as Lift did at 100 %, its default. The sound does not change.

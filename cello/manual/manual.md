@@ -109,6 +109,7 @@ With pads, your pressure moves around the level that Dynamics sets: 50 % leaves 
 | Resonance | How long the open strings ring | 0 %: short, damped | 100 %: long |
 | Body | The wooden body. Starts at 100 % | 0 %: the bare strings, like an electric cello | 100 %: a cello |
 | Width | Stereo width. Starts at 100 % | 0 %: mono | 100 %: full width |
+| Volume | The level of the whole device, at the very end. It does not change the way the cello plays: for that, use Dynamics. Starts at 0 dB, unchanged | -60 dB: silent | 12 dB: four times higher, with the loudest peaks rounded off |
 
 ## On Push
 
@@ -155,6 +156,7 @@ not theirs.
 
 ## Version history
 
+- **1.7**: new Volume control, at the end of the Tone group; the names are closer to their controls and line up.
 - **1.6**: the Lift control is removed; most controllers do not send what it needs.
 - **1.5**: Spiccato notes played hard are no longer almost silent, and all of them start more cleanly.
 - **1.4**: changing Quality while a note sounds no longer clicks; the research behind Cello is named.
