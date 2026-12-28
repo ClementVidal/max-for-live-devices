@@ -320,14 +320,17 @@ if (ctl == 0.0) {
 	if (cur >= 0.0) { pn = max(pn, touch); }
 	pn = pn / 127.0;
 	if (pn > 0.02) { seen = 1.0; }
-	if (seen > 0.5) { seed = seed - seed * dt / 0.15; }
+	if (seen > 0.5) { seed = seed - seed * dt / (chan > 1.5 ? 0.08 : 0.15); }
 	pc = pow(pn, pow(4.0, presscurve - 0.5));
 	psm = psm + (pc - psm) * min(1.0, dt / 0.006);
-	strike = 0.15 + 0.7 * nvel;
+	// a finger on its own channel sends its pressure: the strike only fills in until it arrives, and a
+	// light touch starts from almost nothing. A plain keyboard has only the velocity.
+	strike = chan > 1.5 ? 0.9 * nvel * nvel : 0.15 + 0.7 * nvel;
 	dyn = max(psm, psm + (strike - psm) * seed);
 	// no pressure left: the bow leaves the string, the pad still held; pressing again is a new stroke
-	thin = clamp(psm / 0.05, 0.0, 1.0); thin = thin * thin * (3.0 - 2.0 * thin);
-	contact = 1.0 - padpress * (1.0 - seed) * (1.0 - thin);
+	// Under a light finger the bow slows down below its softest speed, down to nothing.
+	thin = clamp((chan > 1.5 ? dyn : max(psm, seed)) / @SOFT@, 0.0, 1.0); thin = thin * (2.0 - thin);
+	contact = 1.0 - padpress * (1.0 - thin);
 	if (bowing > 0.5 && contact < 0.08) { rest = 1.0; }
 	if (rest > 0.5 && contact > 0.2) { rest = 0.0; dir = -dir; tset = 0.0; tnote = 0.0; swa = 0.0; vibenv = 0.0; }
 	sl = clamp((slid - sref) / 48.0, -1.0, 1.0) * padslide * 0.5;

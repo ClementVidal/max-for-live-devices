@@ -9,6 +9,8 @@ two spaces.
   - New control Voices, 1 to 4 (default 4). Each note has its own string, bow and finger: its own
     pressure, slide, bend and release. On Push, it is in the Tone bank.
   - Voices 1 plays as version 0.9: overlapping notes are joined (legato), with slides.
+  - With pads, a light touch now starts a note from almost nothing (about 20 dB softer than before),
+    and the quietest pressure plays softer.
   - Attack is now called Bite: it sets how hard the bow bites the string, not a time.
   - Polyphonic aftertouch now acts on its own key.
 - **0.9** (2026-12-28): first version, not yet tried in Live or on Push.

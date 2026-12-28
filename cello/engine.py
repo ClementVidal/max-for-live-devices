@@ -70,7 +70,7 @@ STATE, TYPE = list(PLAYER), list(STRINGS)
 RESULTS = "bpos shape pr vforce vib drift".split()    # made anew by the player, read by its string
 
 TL = .654           # torsional losses
-CONST = dict(
+CONST = dict(SOFT=.4, 
     LASTSLOT=SLOTS - 1, DL=DL, DL2=2 * DL, DLMAX=DL - 4, VC=.742, HMAX=.345, HC=3e-5,
     HSCALE=1024 / .345, TL=TL, TD=(1 - TL) / TL, TR=.867, PLSIZE=4 * len(STATE), STSIZE=4 * len(TYPE),
     TONE=1., HIGH=.5, SHORT=.7, LEVEL=.25, KNEE=.6, DIRECT=1.)
@@ -142,7 +142,7 @@ def codebox():
     text = re.sub(r"@read (\w+) (\w+) (\w+);",
                   lambda m: READ.format(r=m[1], b=m[2], d=m[3]), text)
     text = re.sub(r"@([A-Z0-9]+)@", lambda m: (str(CONST[m[1]]) if isinstance(CONST[m[1]], int)
-                                             and m[1] not in ("LEVEL", "DIRECT", "KNEE", "TONE", "HIGH", "SHORT") else number(CONST[m[1]])), text)
+                                             and m[1] not in ("LEVEL", "DIRECT", "KNEE", "TONE", "HIGH", "SHORT", "SOFT") else number(CONST[m[1]])), text)
     # comments and indentation stay in engine.genexpr: the codebox only needs the code
     lines = [x.strip() for x in text.split("\n")]
     return "\n".join(x for x in lines if x) + "\n"

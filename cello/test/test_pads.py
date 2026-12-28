@@ -111,6 +111,16 @@ def main():
         x = p.play(3.5); r.append(pitch(x, 2, 2.9, 52 + s) - 52 - s)
     check("bend: the pitch follows the finger", max(map(abs, r)) < .15, "error in cents: " + " ".join("%.0f" % (100 * q) for q in r))
 
+    # a light touch: the note starts from almost nothing and follows the finger up, with no bump
+    soft, bump, tune = [], [], []
+    for n in (38, 50, 62, 74):
+        p = Pads(*STEADY); p.on(.1, n, 30); p.move("press", .11, 2.1, lambda u: .8 * u); p.press(2.1, .8); x = p.play(3.)
+        l = [db(x, t, t + .1) for t in np.arange(.2, 2.9, .1)]
+        soft.append(np.mean(l[-5:]) - l[1]); bump.append(max(max(l[:i]) - l[i] for i in range(1, 19)))
+        q = Pads(*STEADY); q.on(.1, n, 30); q.press(.12, .1); y = q.play(3.); tune.append(100 * (pitch(y, 1.5, 3., n) - n))
+    check("a light touch starts from almost nothing", min(soft) > 28 and max(bump) < 5, "%s dB under the end, bumps %s dB" % ([round(v) for v in soft], [round(v) for v in bump]))
+    check("a whisper is in tune", max(map(abs, tune)) < 20, "cents: %s" % [round(v) for v in tune])
+
     # from one pad to the next, one voice, legato: two fingers, two channels, each with its own bend
     p = Pads("0 set voices 1", *STEADY); p.on(.1, 52, bend=.2); p.move("press", .13, 1, lambda u: .5); p.on(1, 55, ch=3, bend=-.3); p.move("press", 1, 2.5, lambda u: .5, 3)
     p.press(1.1, 0); p.off(1.12, 52); p.off(2.5, 55, 3); x = p.play(3.2)

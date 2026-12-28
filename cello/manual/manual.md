@@ -20,7 +20,7 @@ bend. On Push 3, turn MPE on for the pads in Push's settings.
 
 | Gesture | What the cello does |
 |---|---|
-| Strike | Starts the note. A hard strike bites the string; a soft one lets the sound grow |
+| Strike | Starts the note. A hard strike bites the string; a light touch starts from almost nothing |
 | Press more or less | Draws the bow faster or slower: louder and brighter, or softer |
 | Let the pressure go, finger on the pad | Lifts the bow: the string rings out |
 | Press again | A new bow stroke, in the other direction |
@@ -111,6 +111,7 @@ The controls come in three banks: **Bow**, **Pads** and **Tone**.
 
 - For a slow melody, turn Vibrato down to about 15 % and make your own by rocking the finger.
 - For a melody with joined notes and slides, set Voices to 1.
+- To bring a note in from silence, touch the pad lightly, then press little by little.
 - If soft notes are hard to hold, raise Curve.
 - A note that starts too slowly was struck softly: strike harder, or raise Bite.
 - The device has no reverb. A cello is heard in a room: add Live's Hybrid Reverb after it.
