@@ -13,6 +13,8 @@ How the device is built and how its pieces work together. For what it does, see
 - `engine.py`: the measured tables, and the template expanded into the text of the codebox.
 - `prototype/`: the engine in C, where the model was found and tuned. See its README for the
   physics and the sources.
+- `measurements/`: published measurements of the violin, viola, cello and double bass, for the next
+  instruments. See its README.
 - `test/`:
   - `test_device.py`: the built `.amxd` (wiring, ranges, banks, layout). Repo's `.venv`.
   - `test_port.py`: the codebox plays like the C prototype.
