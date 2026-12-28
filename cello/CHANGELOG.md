@@ -5,6 +5,9 @@ One entry per version (`VERSION` in `build.py`), newest first. The workflow
 release: keep the format `- **<VERSION>** (date): ...`, with details in a sub-list indented by
 two spaces.
 
+- **1.6** (2026-12-28): one control less.
+  - Lift (Pad Lift on Push) is removed: it needs to know how fast the finger leaves the pad (release velocity), which most controllers do not send.
+  - A controller that does send it still shapes the end of the notes, as Lift did at 100 %, its default. The sound does not change.
 - **1.5** (2026-12-28): Spiccato sounds when played hard.
   - Spiccato notes struck very hard, or pressed hard on the pads, were almost silent. They are now as loud as they should be.
   - Spiccato notes start more cleanly at every loudness: the bow now moves at the speeds measured on players, and lands as it starts to move.

@@ -44,7 +44,7 @@ on players' bows.
 
 ### Push
 
-The 21 controls come in three banks: Bow, Pads and Tone. All of them can be automated and
+The 20 controls come in three banks: Bow, Pads and Tone. All of them can be automated and
 MIDI-mapped.
 
 ## Requirements

@@ -18,7 +18,7 @@ import engine  # noqa: E402
 
 os.chdir(HERE)
 DEVICE = "Cello.amxd"
-VERSION = "1.5"
+VERSION = "1.6"
 DESCRIPTION = (f"Cello {VERSION}, by MAIIRE. A bowed cello computed in real time, without samples, up to "
                "four notes at once, made for MPE pads (Push 3): pressure draws the bow, slide moves it between fingerboard and "
                "bridge, bending and rocking the finger make glides and vibrato.")
@@ -99,10 +99,6 @@ DIALS = {
          "Press Curve: how the pad answers to pressure. 0 %: easy, half a press already plays at 70 %. 50 %: "
          "as the pad is. 100 %: firm, half a press plays at 25 %, for fine control of soft notes."),
         None,   # Slide To: a menu, below
-        ("padlift", "Pad Lift", "Lift", 0, 100, 100, "percent", 1, P,
-         "Pad Lift: how much the speed at which the finger leaves the pad shapes the end of the note. 0 %: "
-         "not at all, every note ends the same. 100 %: a fast lift stops the bow three times sooner, a slow "
-         "one three times later."),
     ],
     "tone": [
         ("bownoise", "Bow Noise", "Noise", 0, 100, 50, "percent", 1, P,
@@ -125,7 +121,7 @@ SLIDE_TO = ["Position", "Vibrato"]
 ARTICULATIONS = ["Arco", "Spiccato", "Pizzicato", "Tremolo", "Martelé"]      # as in engine.genexpr
 BANKS = [
     ("Bow", ["Dynamics", "Bow Position", "Bite", "Vibrato", "Vib Rate", "Vib Delay", "Glide", "Articulation"]),
-    ("Pads", ["Pad Press", "Press Curve", "Pad Slide", "Slide To", "Pad Bend", "Pad Lift"]),
+    ("Pads", ["Pad Press", "Press Curve", "Pad Slide", "Slide To", "Pad Bend"]),
     ("Tone", ["Bow Noise", "Human", "Resonance", "Body", "Width", "Voices", "Quality"]),
 ]
 METERS = {"padpress": 2, "padslide": 3, "padbend": 4}      # engine outlets

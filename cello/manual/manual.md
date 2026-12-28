@@ -27,7 +27,7 @@ bend. On Push 3, turn MPE on for the pads in Push's settings.
 | Slide up or down the pad | Moves the bow to the bridge (brilliant) or over the fingerboard (soft) |
 | Move sideways | Bends the note, and glides to the next pads |
 | Rock the finger sideways | Vibrato, as on the string. The automatic one gives way |
-| Lift the finger | Fast: the bow stops short. Slow: it leaves the string gently |
+| Lift the finger | Ends the note. On the few controllers that send how fast the finger leaves (release velocity), a fast lift stops the bow short and a slow one lets it leave gently |
 
 The slide counts from where the finger landed, so a note starts the same wherever you touch the pad.
 
@@ -94,7 +94,6 @@ With pads, your pressure moves around the level that Dynamics sets: 50 % leaves 
 | Slide | How far the slide moves what Slide To names. Starts at 60 %. (Pad Slide on Push) | 0 %: not at all | 100 %: over its whole range |
 | Bend | How much moving sideways bends the note. Starts at 100 %. (Pad Bend on Push) | 0 %: not at all | 100 %: exactly as far as the finger goes, in tune from pad to pad |
 | Curve | How the pad answers to pressure; 50 % is the pad as it is. (Press Curve on Push) | 0 %: easy, half a press already plays at 70 % | 100 %: firm, half a press plays at 25 % |
-| Lift | How much the speed of the release shapes the end of the note. Starts at 100 %. (Pad Lift on Push) | 0 %: every note ends the same | 100 %: a fast lift stops the bow three times sooner, a slow one three times later |
 
 **Slide To** chooses what the slide moves. Sliding up raises it, sliding down lowers it:
 
@@ -156,6 +155,7 @@ not theirs.
 
 ## Version history
 
+- **1.6**: the Lift control is removed; most controllers do not send what it needs.
 - **1.5**: Spiccato notes played hard are no longer almost silent, and all of them start more cleanly.
 - **1.4**: changing Quality while a note sounds no longer clicks; the research behind Cello is named.
 - **1.3**: slightly lighter on the processor; the sound and the controls do not change.

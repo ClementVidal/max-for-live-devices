@@ -27,7 +27,6 @@ Param presscurve(0.5, min=0, max=1);
 Param padslide(0.6, min=0, max=1);
 Param slideto(0, min=0, max=1);
 Param padbend(1, min=0, max=1);
-Param padlift(1, min=0, max=1);
 Param bownoise(0.5, min=0, max=1);
 Param human(0.5, min=0, max=1);
 Param vibdelay(120, min=0, max=2000);
@@ -298,8 +297,8 @@ if (ctl == 0.0) {
 			@put(tset, who, 0.0); @put(cs, who, ns); @put(cur, who, nnote); @put(chan, who, nch); bowing = mode != 2.0 ? 1.0 : 0.0; @put(bowing, who, bowing);
 		}
 		if (stop > 0.5) {
-			// how fast the finger leaves the pad is how fast the bow stops and leaves the string
-			slowoff = pow(3.0, (1.0 - 2.0 * lifted) * padlift);
+			// how fast the finger leaves the pad, where the controller sends it, is how fast the bow stops and leaves the string
+			slowoff = pow(3.0, 1.0 - 2.0 * lifted);
 			for (q = 0.0; q < 3.5; q += 1.0) {
 				kcur = @of(cur, q); cs = @of(cs, q);
 				if (kcur >= 0.0 && (q == who || everyone > 0.5)) {
