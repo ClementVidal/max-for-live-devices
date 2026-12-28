@@ -18,7 +18,7 @@ import engine  # noqa: E402
 
 os.chdir(HERE)
 DEVICE = "Cello.amxd"
-VERSION = "1.0"
+VERSION = "1.1"
 DESCRIPTION = (f"Cello {VERSION}, by MAIIRE. A bowed cello computed in real time, without samples, up to "
                "four notes at once, made for MPE pads (Push 3): pressure draws the bow, slide moves it between fingerboard and "
                "bridge, bending and rocking the finger make glides and vibrato.")
@@ -57,52 +57,70 @@ P = 0.01
 DIALS = {
     "bow": [
         ("expression", "Expression", "Expression", 0, 100, 50, "percent", 1, P,
-         "Expression: how loud the bow plays (its speed). With pads, their pressure does it and this knob "
-         "shifts the whole range up or down: 50 % is neutral."),
+         "Expression: how loud the bow plays. 0 %: a whisper. 50 %: medium. 100 %: full bow, loud and "
+         "bright. With pads, their pressure plays the loudness and this shifts its range: 50 % leaves it "
+         "whole, 0 % keeps only the soft half, 100 % only the loud half."),
         ("force", "Bow Force", "Force", 0, 100, 50, "percent", 1, P,
-         "Bow Force: from a light, airy bow to one pressed hard into the string."),
+         "Bow Force: how hard the bow is pressed into the string. 0 %: light, airy. 50 %: normal. 100 %: "
+         "heavy, dense and louder."),
         ("position", "Bow Position", "Position", 0, 100, 50, "percent", 1, P,
-         "Bow Position: from over the fingerboard (0 %: soft, round) to near the bridge (100 %: louder, brilliant)."),
+         "Bow Position: where the bow meets the string. 0 %: over the fingerboard, soft and round. 50 %: the "
+         "usual place. 100 %: near the bridge, louder and brilliant."),
         ("attack", "Bite", "Bite", 0, 100, 50, "percent", 1, P,
-         "Bite: how hard the bow bites the string at the start of a note, more so after a hard strike. For Arco "
-         "and Tremolo."),
+         "Bite: the accent of the bow at the start of a note, stronger after a hard strike. 0 %: no accent, "
+         "the bow is laid on the string. 100 %: a sharp bite. For Arco and Tremolo."),
         ("vibrato", "Vibrato", "Vibrato", 0, 100, 40, "percent", 1, P,
-         "Vibrato: depth of the automatic vibrato. It gives way while you rock your finger on the pad. The "
-         "mod wheel adds to it."),
-        ("vibrate", "Vib Rate", "Vib Rate", 3, 9, 5.5, "hertz", 1, 1, "Vib Rate: speed of the automatic vibrato."),
+         "Vibrato: depth of the automatic vibrato. 0 %: none. 50 %: about a sixth of a semitone each way. "
+         "100 %: about a third, very wide. It gives way while you rock your finger on the pad; the mod wheel "
+         "adds to it."),
+        ("vibrate", "Vib Rate", "Vib Rate", 3, 9, 5.5, "hertz", 1, 1,
+         "Vib Rate: speed of the automatic vibrato. 3 Hz: three slow waves a second. 5.5 Hz: usual for a "
+         "cello. 9 Hz: fast and nervous."),
         ("vibdelay", "Vib Delay", "Vib Delay", 0, 1000, 150, "time", 1, 1,
-         "Vib Delay: how long a note is held before the automatic vibrato starts to grow."),
+         "Vib Delay: how long a note is held before the automatic vibrato starts to grow. 0 ms: at once. "
+         "1000 ms: after one second, so short notes stay plain."),
         ("glide", "Glide", "Glide", 12, 1000, 200, "time", 2, 1,
-         "Glide: longest slide between two notes played legato on one string. A soft strike slides slowly, a "
-         "hard one goes straight to the note."),
+         "Glide: longest slide between two notes joined on one string, with Voices at 1. 12 ms: no slide to "
+         "be heard. 1000 ms: up to one second. A soft strike slides the longest, a hard one goes straight to "
+         "the note."),
     ],
     "pads": [
         ("padpress", "Pad Press", "Press", 0, 100, 100, "percent", 1, P,
-         "Pad Press: how much the pad's pressure draws the bow. Press more to play louder, let go without "
-         "leaving the pad to lift the bow, press again for a new stroke. The bar shows the pressure received."),
+         "Pad Press: how much the pad's pressure draws the bow. 0 %: pressure is ignored, Expression alone "
+         "sets the loudness. 100 %: from silence to full bow under your finger; letting go lifts the bow. "
+         "The bar shows the pressure received."),
         ("padslide", "Pad Slide", "Slide", 0, 100, 60, "percent", 1, P,
-         "Pad Slide: how much sliding the finger up or down the pad moves what Slide To names. It counts from "
-         "where the finger landed. The bar shows the slide received."),
+         "Pad Slide: how far sliding the finger up or down the pad moves what Slide To names. 0 %: not at "
+         "all. 100 %: over its whole range. It counts from where the finger landed. The bar shows the slide "
+         "received."),
         ("padbend", "Pad Bend", "Bend", 0, 100, 100, "percent", 1, P,
-         "Pad Bend: how much moving the finger sideways bends the note. At 100 % it follows the finger exactly: "
-         "glides from pad to pad, and vibrato when it rocks. The bar shows the bend received."),
+         "Pad Bend: how much moving the finger sideways bends the note. 0 %: not at all. 100 %: exactly as "
+         "far as the finger goes, in tune from pad to pad; in between, less than the finger. The bar shows "
+         "the bend received."),
         ("presscurve", "Press Curve", "Curve", 0, 100, 50, "percent", 1, P,
-         "Press Curve: 50 % follows the pad as it is. Lower, a light touch already plays loud; higher, loud "
-         "notes need a firm press and soft ones are easier to control."),
+         "Press Curve: how the pad answers to pressure. 0 %: easy, half a press already plays at 70 %. 50 %: "
+         "as the pad is. 100 %: firm, half a press plays at 25 %, for fine control of soft notes."),
         None,   # Slide To: a menu, below
         ("padlift", "Pad Lift", "Lift", 0, 100, 100, "percent", 1, P,
-         "Pad Lift: how much the speed at which the finger leaves the pad shapes the end of the note: fast "
-         "stops the bow short, slow lets it leave the string gently."),
+         "Pad Lift: how much the speed at which the finger leaves the pad shapes the end of the note. 0 %: "
+         "not at all, every note ends the same. 100 %: a fast lift stops the bow three times sooner, a slow "
+         "one three times later."),
     ],
     "tone": [
-        ("bownoise", "Bow Noise", "Noise", 0, 100, 50, "percent", 1, P, "Bow Noise: the grain of the rosin on the string."),
+        ("bownoise", "Bow Noise", "Noise", 0, 100, 50, "percent", 1, P,
+         "Bow Noise: the grain of the rosin on the string. 0 %: none, perfectly clean. 50 %: natural. 100 %: "
+         "twice as rough."),
         ("human", "Human", "Human", 0, 100, 50, "percent", 1, P,
-         "Human: small irregularities of pitch, bow and vibrato, never twice the same."),
+         "Human: small irregularities of pitch, bow and vibrato, never twice the same. 0 %: none, as steady "
+         "as a machine. 50 %: a good player. 100 %: twice as unsteady."),
         ("resonance", "Resonance", "Resonance", 0, 100, 50, "percent", 1, P,
-         "Resonance: how long the open strings ring, plucked, left ringing or moved by the other strings."),
+         "Resonance: how long the open strings ring, plucked, left ringing or moved by the other strings. 0 "
+         "%: short, damped. 50 %: natural. 100 %: long."),
         ("bodymix", "Body", "Body", 0, 100, 100, "percent", 1, P,
-         "Body: the wooden body. 100 % is a cello, 0 % the bare strings, like an electric one."),
-        ("width", "Width", "Width", 0, 100, 100, "percent", 1, P, "Width: stereo width of the body, down to mono."),
+         "Body: the wooden body. 0 %: the bare strings, like an electric cello. 100 %: a cello; in between, "
+         "a mix."),
+        ("width", "Width", "Width", 0, 100, 100, "percent", 1, P,
+         "Width: stereo width of the body. 0 %: mono. 100 %: full width."),
     ],
 }
 SLIDE_TO = ["Position", "Force", "Vibrato"]
@@ -249,8 +267,8 @@ to_engine(quality, "eco", 1220, 400)
 
 label([10, 124, 84, 12], "VOICES")
 voices = ui("live.menu", [10, 138, 84, 17], "voices", "menu", raw=dict(annotation=(
-    "Voices: how many notes can sound together, each with its own bow and its own finger. With 1, notes that "
-    "overlap are joined in one bow stroke, with slides: choose it for melodies.")))
+    "Voices: how many notes can sound together, each with its own bow and its own finger. 1: one at a time, "
+    "notes that overlap are joined in one bow stroke, with slides: for melodies. 4: chords of up to four notes.")))
 voices.parameter("Voices", options=["1", "2", "3", "4"], initial=3)
 to_engine(voices, "voices", 1340, 400, add=1)       # a menu counts from 0
 
@@ -264,8 +282,8 @@ for g, (name, dials) in enumerate(DIALS.items()):
         if d is None:
             label([x + 2, y + 16, 56, 14], "Slide To", style="name")
             menu = ui("live.menu", [x, y + 32, 60, 18], "slideto", "menu", raw=dict(annotation=(
-                "Slide To: what sliding the finger on the pad moves: the bow's position (soft to brilliant), its "
-                "force, or the depth of the vibrato.")))
+                "Slide To: what sliding the finger up the pad raises, and down the pad lowers. Position: from soft "
+                "to brilliant. Force: from airy to heavy. Vibrato: from none to very wide.")))
             menu.parameter("Slide To", options=SLIDE_TO, initial=0)
             to_engine(menu, "slideto", px, py)
             continue

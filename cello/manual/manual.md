@@ -71,37 +71,47 @@ Notes that do not overlap each get their own stroke.
 
 ### Bow
 
-| Control | What it does |
-|---|---|
-| Expression | How loud the bow plays. With pads, it shifts the range of the pressure: 50 % is neutral |
-| Force | From a light, airy bow to one pressed hard. (Bow Force on Push) |
-| Position | From over the fingerboard (soft) to near the bridge (louder, brilliant). (Bow Position on Push) |
-| Bite | How hard the bow bites the string at the start of a note, more so after a hard strike. For Arco and Tremolo |
-| Vibrato | Depth of the automatic vibrato |
-| Vib Rate | Its speed |
-| Vib Delay | How long a note is held before the vibrato grows |
-| Glide | Longest slide between two joined notes on one string. Only with Voices at 1 |
+Percentages start at 50 % unless noted, which is a natural cello.
+
+| Control | What it does | Lowest value | Highest value |
+|---|---|---|---|
+| Expression | How loud the bow plays | 0 %: a whisper | 100 %: full bow, loud and bright |
+| Force | How hard the bow is pressed into the string. (Bow Force on Push) | 0 %: light, airy | 100 %: heavy, dense and louder |
+| Position | Where the bow meets the string. (Bow Position on Push) | 0 %: over the fingerboard, soft and round | 100 %: near the bridge, louder and brilliant |
+| Bite | The accent of the bow at the start of a note, stronger after a hard strike. For Arco and Tremolo | 0 %: no accent, the bow is laid on the string | 100 %: a sharp bite |
+| Vibrato | Depth of the automatic vibrato. Starts at 40 % | 0 %: none | 100 %: very wide, about a third of a semitone each way |
+| Vib Rate | Speed of the automatic vibrato. Starts at 5.5 Hz, usual for a cello | 3 Hz: three slow waves a second | 9 Hz: fast and nervous |
+| Vib Delay | How long a note is held before the vibrato grows. Starts at 150 ms | 0 ms: at once | 1000 ms: after one second; short notes stay plain |
+| Glide | Longest slide between two joined notes on one string, after a soft strike. Only with Voices at 1. Starts at 200 ms | 12 ms: no slide to be heard | 1000 ms: up to one second |
+
+With pads, their pressure plays the loudness and Expression shifts its range: 50 % leaves it whole,
+0 % keeps only the soft half, 100 % only the loud half.
 
 ### Pads
 
-| Control | What it does |
-|---|---|
-| Press | How much the pressure draws the bow. At 0 %, only Expression sets how loud it plays. (Pad Press on Push) |
-| Slide | How much the slide moves what Slide To names. (Pad Slide on Push) |
-| Bend | How much moving sideways bends the note. Leave it at 100 % for glides from pad to pad to land in tune. (Pad Bend on Push) |
-| Curve | Below 50 %, a light touch already plays loud; above, loud notes need a firm press. (Press Curve on Push) |
-| Slide To | What the slide moves: the bow's position, its force, or the depth of the vibrato |
-| Lift | How much the speed of the release shapes the end of the note. (Pad Lift on Push) |
+| Control | What it does | Lowest value | Highest value |
+|---|---|---|---|
+| Press | How much the pressure draws the bow. Starts at 100 %. (Pad Press on Push) | 0 %: pressure is ignored, Expression alone sets the loudness | 100 %: from silence to full bow under your finger |
+| Slide | How far the slide moves what Slide To names. Starts at 60 %. (Pad Slide on Push) | 0 %: not at all | 100 %: over its whole range |
+| Bend | How much moving sideways bends the note. Starts at 100 %. (Pad Bend on Push) | 0 %: not at all | 100 %: exactly as far as the finger goes, in tune from pad to pad |
+| Curve | How the pad answers to pressure; 50 % is the pad as it is. (Press Curve on Push) | 0 %: easy, half a press already plays at 70 % | 100 %: firm, half a press plays at 25 % |
+| Lift | How much the speed of the release shapes the end of the note. Starts at 100 %. (Pad Lift on Push) | 0 %: every note ends the same | 100 %: a fast lift stops the bow three times sooner, a slow one three times later |
+
+**Slide To** chooses what the slide moves. Sliding up raises it, sliding down lowers it:
+
+- Position: from soft to brilliant.
+- Force: from airy to heavy.
+- Vibrato: from none to very wide.
 
 ### Tone
 
-| Control | What it does |
-|---|---|
-| Noise | The grain of the rosin on the string. (Bow Noise on Push) |
-| Human | Small irregularities of pitch, bow and vibrato |
-| Resonance | How long the open strings ring |
-| Body | 100 %: the wooden body. 0 %: the bare strings, like an electric cello |
-| Width | Stereo width, down to mono |
+| Control | What it does | Lowest value | Highest value |
+|---|---|---|---|
+| Noise | The grain of the rosin on the string. (Bow Noise on Push) | 0 %: none, perfectly clean | 100 %: twice as rough as natural |
+| Human | Small irregularities of pitch, bow and vibrato | 0 %: none, as steady as a machine | 100 %: twice as unsteady as a good player |
+| Resonance | How long the open strings ring | 0 %: short, damped | 100 %: long |
+| Body | The wooden body. Starts at 100 % | 0 %: the bare strings, like an electric cello | 100 %: a cello |
+| Width | Stereo width. Starts at 100 % | 0 %: mono | 100 %: full width |
 
 ## On Push
 
@@ -119,5 +129,6 @@ The controls come in three banks: **Bow**, **Pads** and **Tone**.
 
 ## Version history
 
+- **1.1**: the help of each control says what its lowest and highest values do.
 - **1.0**: up to four notes at once, with the control Voices.
 - **0.9**: first version.

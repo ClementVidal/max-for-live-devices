@@ -66,6 +66,10 @@ for i, p in params.items():
         check("parameter " + p["parameter_longname"], False, "%s %s" % (name, ranges.get(name)))
 check("each control drives one param of the engine", seen == set(ranges), str(set(ranges) ^ seen or ""))
 check("each control explains itself", all(boxes[i].get("annotation") for i in params), "%d controls" % len(params))
+UNITS = {5: "%", 3: "Hz", 2: "ms"}
+silent = [p["parameter_longname"] for i, p in params.items() if boxes[i]["maxclass"] == "live.dial" and not all(
+    re.search(r"(?<![\d.])%g %s" % (p.get(k, d), UNITS[p["parameter_unitstyle"]]), boxes[i]["annotation"]) for k, d in (("parameter_mmin", 0), ("parameter_mmax", 127)))]
+check("each dial says what its lowest and highest values do", not silent, str(silent or ""))
 check("no two controls share a name", len({p["parameter_longname"] for p in params.values()}) == len(params))
 
 # Push banks: 8 at most each, only names that exist

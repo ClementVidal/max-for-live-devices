@@ -81,6 +81,8 @@ def table(rows):
     width = 170 * mm
     first = 0.30 if n == 2 else 0.26
     cols = [width * first] + [width * (1 - first) / (n - 1)] * (n - 1)
+    if n == 4:      # control, what it does, lowest and highest values
+        cols = [width * f for f in (.13, .37, .25, .25)]
     t = Table(data, colWidths=cols, repeatRows=1)
     t.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), HEAD_BG),

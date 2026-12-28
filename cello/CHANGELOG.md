@@ -5,6 +5,9 @@ One entry per version (`VERSION` in `build.py`), newest first. The workflow
 release: keep the format `- **<VERSION>** (date): ...`, with details in a sub-list indented by
 two spaces.
 
+- **1.1** (2026-12-28): clearer help.
+  - The help of each control (Live's Info View) and the manual say what its lowest and highest values do.
+  - The sound and the controls do not change.
 - **1.0** (2026-12-28): first public version, a bowed cello computed in real time, without samples.
   - Up to four notes at once (Voices, 1 to 4), each with its own string, bow and finger. With one
     voice, overlapping notes are joined, with slides.

@@ -26,7 +26,8 @@ then **add it here** (see [Maintaining this file](#maintaining-this-file)).
 4. **Labels are quiet.** Section headers are small bold caps in `DIM`. Values and names are in
    `TEXT`.
 5. **No dead space.** The device width follows its content (`setwidth`, see Layout).
-6. **Every control explains itself** in Live's Info View through `annotation`.
+6. **Every control explains itself** in Live's Info View through `annotation`: what it does, then
+   what its lowest and highest values give (`0 %: … 100 %: …`), in terms of what is heard.
 
 ## Color tokens
 
