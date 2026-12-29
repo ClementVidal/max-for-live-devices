@@ -11,7 +11,7 @@ What recorded notes (445, two basses) do that 2.0 does not, and what the trial a
   QLO QHI), as a shelf: they rise with frequency up to a plateau, as measured.
 - **The string leaves the finger more smoothly.** A second lowpass on the force (PSOFT).
 - **The body knocks.** A short noise goes straight into the body (KN KF KH KD), more so for strong plucks.
-- **No two plucks are alike.** Slip, place, angle, knock and losses vary with Human (VS VP VA VK VL).
+- **No two plucks are alike.** Slip, place, angle, knock and losses vary with Human (VS VT VP VA VK VL).
 
 Measured on loud notes, 28 to 50: distance to the recorded notes in the features of YAMNet (a public sound
 recognition network), with the recordings' hiss added to ours: 5.4 for 2.0, 2.3 for the trial, 0.9 for one of the two

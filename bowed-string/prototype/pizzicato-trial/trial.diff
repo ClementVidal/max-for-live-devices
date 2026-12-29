@@ -1,6 +1,6 @@
 diff -u -r a/engine.genexpr b/engine.genexpr
 --- a/engine.genexpr	2026-12-29 17:42:03.295247418 +0000
-+++ b/engine.genexpr	2026-12-29 17:42:03.296486939 +0000
++++ b/engine.genexpr	2026-12-29 17:49:16.111044456 +0000
 @@ -135,11 +135,11 @@
  History hzin$i(0); History hy0$i(0); History hy1$i(0); History hy2$i(0); History hy3$i(0);
  History hlp$i(0); History htp$i(0); History htq$i(0); History hheat$i(0); History hslip$i(0); History htact$i(0);
@@ -38,7 +38,7 @@ diff -u -r a/engine.genexpr b/engine.genexpr
  				@put(pzt, who, 0.0);
  				@put(pza, who, @ins(PF) * (0.03 + 0.97 * nv * nv) * pow(4.0, dynamics - 0.5) * pow(off, 0.15) * (1.0 + 0.12 * human * noise()));
 -				@put(pzl, who, @ins(PT) * pow(@ins(PTV), nv - 0.6) * off * (1.0 + 0.4 * human * noise()));
-+				@put(pzl, who, @ins(PT) * pow(@ins(PTV), nv - 0.6) * off * exp(@ins(VS) * 2.0 * human * noise()));
++				@put(pzl, who, @ins(PT) * pow(@ins(PTV), nv - 0.6) * off * exp(@ins(VT) * 2.0 * human * noise()));
  			}
  			else if (legato < 0.5) { // a new bow stroke
  				@put(dir, who, 0.0 - dir); @put(tnote, who, 0.0); @put(acc, who, nv * min(1.0, 2.0 * attack) + @BITE@ * bite * pow(nv, 0.35));
@@ -162,19 +162,19 @@ diff -u -r a/engine.genexpr b/engine.genexpr
  //#each bridge
 diff -u -r a/engine.py b/engine.py
 --- a/engine.py	2026-12-29 17:42:03.289157411 +0000
-+++ b/engine.py	2026-12-29 17:42:03.290397628 +0000
++++ b/engine.py	2026-12-29 17:49:16.109307454 +0000
 @@ -49,11 +49,15 @@
  #     when the left hand lets go
  INSTRUMENTS = dict(
      violin=dict(LO=55, HI=100, STEP=7, LEN=.328, HAIR=7.9, HILO=82, LOWF=1, LOWB=0, LOWV=0, SAG=0, TUNEH=.12, TUNEL=0, GAIN=3.4,
 -                PF=1.4, PT=1.2e-4, PTV=.7, PD=.08, CU=.25, TILT=.7, APART=.002, PINH=1.5e-5, PLO=35, PHI=270, PFH=3000, POFF=300),
-+                PF=1.4, PT=1.2e-4, PTV=.7, PD=.08, CU=.25, TILT=.7, APART=.002, PINH=1.5e-5, PLO=35, PHI=270, PFH=3000, POFF=300, QLO=0, QHI=0, KN=0, KD=.012, KF=700, KH=120, PEXP=.3, PFX=0, PSOFT=20000, VS=0, VP=0, VK=0, VA=0, VL=0),
++                PF=1.4, PT=1.2e-4, PTV=.7, PD=.08, CU=.25, TILT=.7, APART=.002, PINH=1.5e-5, PLO=35, PHI=270, PFH=3000, POFF=300, QLO=0, QHI=0, KN=0, KD=.012, KF=700, KH=120, PEXP=.3, PFX=0, PSOFT=20000, VS=0, VT=0, VP=0, VK=0, VA=0, VL=0),
      cello=dict(LO=36, HI=91, STEP=7, LEN=.69, HAIR=10, HILO=72, LOWF=1, LOWB=0, LOWV=0, SAG=0, TUNEH=0, TUNEL=0, GAIN=1.5,
 -               PF=3.5, PT=3.2e-4, PTV=.5, PD=.19, CU=.35, TILT=.7, APART=.002, PINH=1.1e-5, PLO=23, PHI=120, PFH=2000, POFF=300),
-+               PF=3.5, PT=3.2e-4, PTV=.5, PD=.19, CU=.35, TILT=.7, APART=.002, PINH=1.1e-5, PLO=23, PHI=120, PFH=2000, POFF=300, QLO=0, QHI=0, KN=0, KD=.012, KF=700, KH=120, PEXP=.3, PFX=0, PSOFT=20000, VS=0, VP=0, VK=0, VA=0, VL=0),
++               PF=3.5, PT=3.2e-4, PTV=.5, PD=.19, CU=.35, TILT=.7, APART=.002, PINH=1.1e-5, PLO=23, PHI=120, PFH=2000, POFF=300, QLO=0, QHI=0, KN=0, KD=.012, KF=700, KH=120, PEXP=.3, PFX=0, PSOFT=20000, VS=0, VT=0, VP=0, VK=0, VA=0, VL=0),
      bass=dict(LO=28, HI=79, STEP=5, LEN=1.06, HAIR=28, HILO=60, LOWF=.3, LOWB=.06, LOWV=1.2, SAG=1, TUNEH=0, TUNEL=-.12, GAIN=.46,
 -              PF=12, PT=2.4e-3, PTV=.6, PD=.22, CU=.25, TILT=.5, APART=.002, PINH=1.1e-5, PLO=9, PHI=100, PFH=1200, POFF=300))
-+              PF=12, PT=2.4e-3, PTV=.6, PD=.22, CU=.25, TILT=.5, APART=.002, PINH=1.1e-5, PLO=9, PHI=100, PFH=1200, POFF=300, QLO=0, QHI=0, KN=0, KD=.012, KF=700, KH=120, PEXP=.3, PFX=0, PSOFT=20000, VS=0, VP=0, VK=0, VA=0, VL=0))
++              PF=12, PT=2.4e-3, PTV=.6, PD=.22, CU=.25, TILT=.5, APART=.002, PINH=1.1e-5, PLO=9, PHI=100, PFH=1200, POFF=300, QLO=0, QHI=0, KN=0, KD=.012, KF=700, KH=120, PEXP=.3, PFX=0, PSOFT=20000, VS=0, VT=0, VP=0, VK=0, VA=0, VL=0))
 +import json,os
 +INSTRUMENTS['bass'].update({'QLO':INSTRUMENTS['bass']['PLO'],'QHI':INSTRUMENTS['bass']['PHI']})
 +INSTRUMENTS['bass'].update(json.loads(os.environ.get('BASS','{}')))
