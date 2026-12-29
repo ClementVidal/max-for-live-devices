@@ -1,8 +1,8 @@
-# Measurements of the four bowed instruments
+# Measurements of the bowed instruments
 
-What was found, in December 2026, to model a violin, a viola, a cello and a double bass the way Cello is
-modelled. All of it was measured on real instruments by the people named here; the credit is theirs.
-Cello itself does not read these files: its values are in `../engine.py`.
+What was found, in December 2026, to model a violin, a viola, a cello and a double bass. All of it was measured on real
+instruments by the people named here; the credit is theirs. The device does not read these files: the values it uses are in
+`../engine.py`, and "What the device uses", below, says where each comes from. The viola is not in the device.
 
 | | Violin | Viola | Cello | Double bass |
 |---|---|---|---|---|
@@ -11,7 +11,8 @@ Cello itself does not read these files: its values are in `../engine.py`.
 | Losses of the strings | 5 instruments [2] | 2 instruments [2] | 3 instruments [2], [3] | one string fitted [4], one Q [7] |
 | Torsion of the strings | **no** | **no** | one string [3] | Q only, on a bass guitar string [7] |
 | Resonances at the bridge | yes [5] | yes [5] | yes [5, 3] | yes, relative level [6] |
-| Recorded notes, 3 loudnesses, by string [8] | 257 | 261 | 287 | 284 |
+| Recorded bowed notes, 3 loudnesses, by string [8] | 257 | 261 | 287 | 284 |
+| Recorded plucked notes, by string [8] | 222 | **no** | 280 | 288 |
 | Bow gestures | yes [9] | **no** | **no** | **no** |
 
 ## Files
@@ -22,14 +23,16 @@ Cello itself does not read these files: its values are in `../engine.py`.
 - `bridges.json`: 16 resonances each: `BF` (Hz), `BQ`, `BY` (peak, m/s/N). Fitted to the published curves within 2.2 dB rms
   (violin), 1.0 (viola), 1.5 (cello), 1.9 (double bass). `relative`: only the ratios between the peaks are known.
 - `notes.json`: 1089 bowed notes: `string`, `dyn` (pp, mf, ff), `midi`, `f0`, length, level (dB), and `partials`: the share of
-  each of the first 40, in dB. This is what the resonances of a body are fitted to.
-- `extract/`: `fetch.sh` downloads the sources; the three scripts make the three files again. The recordings (675 MB)
-  and the papers are not kept here.
+  each of the first 40, in dB.
+- `pizz.json`: 790 plucked notes: `string`, `dyn`, `midi`, `f0`, `B` (inharmonicity, rough), `level` (dB); then, for each partial, its
+  frequency (`fs`), its level in dB at each of the `times` after the attack (`levels`) and the level between the partials (`noise`).
+- `extract/`: `fetch.sh` downloads the sources; `strings.py`, `bridges.py`, `notes.py` and `pizz.py` make the four files again.
+  `body.py` fits the bodies of `../engine.py`. The recordings (about 1.5 GB) and the papers are not kept here.
 
 ## Other values
 
 - Bow hair, impedance along the bow: violin 7.9, cello 10, double bass 28 kg/s [3].
-- Torsion, cello D string: impedance 1.8 kg/s, Q 34 [3]. Cello takes 2.6 times the impedance across, for its four strings.
+- Torsion, cello D string: impedance 1.8 kg/s, Q 34 [3]. The device takes 2.6 times the impedance across, for every string.
 - Double bass E string on the instrument: Q 57 [7]. Air resonance and first plate resonance of four ordinary basses: 58 to 68 Hz
   and 82 to 114 Hz [6].
 - Friction in published models (static, sliding): violin 0.60-0.90, 0.20-0.40; viola 0.70-1.00, 0.20-0.50; cello 0.80-1.20,
@@ -37,21 +40,47 @@ Cello itself does not read these files: its values are in `../engine.py`.
 
 ## To know before using them
 
-- **The two sources disagree on the stiffness of cello strings**: [2] finds 1.5 to 8 times that of [3], which Cello uses.
-  The strings differ, and so do the methods. For the others only [2] exists: try the values, and a quarter of them.
+- **The two sources disagree on the stiffness of cello strings**: [2] finds 1.5 to 8 times that of [3].
+  The strings differ, and so do the methods. The plucked notes of [8] show less than both: see "The pluck".
 - One instrument and one microphone per set of recordings: they hold that room and that instrument too.
 - The double bass's scan is read within 3 % in frequency. Its absolute level has to be set by how the strings speak.
 
-## A first trial (not in the repo)
+## What the device uses
 
-Cello's engine with these strings and bridges, Cello's body stretched to size, nothing tuned: notes in tune at three
-pressures and three slides.
+| In `../engine.py` | Violin | Cello | Double bass |
+|---|---|---|---|
+| Impedance, tension | [1] | [3] | [1] |
+| Stiffness and losses under the bow | chosen, near [2] and [8]; losses near the cello's | [3] | chosen, near [4] and [8]; losses near the cello's |
+| Bridge | [5] | [3] | up to 200 Hz from plucked notes [8]; above, [6], set to the same level |
+| Body | [8] | [8] | [8] |
+| Pluck | [8] | [8] | [8] |
 
-| | In tune | What fails |
-|---|---|---|
-| Violin | 80 of 90 | above A#6: the string is too short for the time step |
-| Viola | 81 of 81 | nothing |
-| Double bass | 54 of 81 | the E, A and D strings: they start late or on the wrong note, also with a quarter of the stiffness |
+### The body
+
+`extract/body.py` plays every recorded note, bowed and plucked, with the engine without its body. What the recording has more
+or less, partial by partial, is the curve that 62 resonances are fitted to. Median error over the partials:
+
+| | Violin | Cello | Double bass |
+|---|---|---|---|
+| Notes used for the fit | 5.7 dB | 6.0 dB | 4.7 dB |
+| Fitted on every other semitone, tried on the rest | 6.3 dB | 6.6 dB | 5.3 dB |
+| The rest, with no body at all | 6.6 dB | 7.2 dB | 5.6 dB |
+
+So the curve gives the colour of the instrument, not the level of each partial: that changes by several dB from one string, one
+loudness and one note to the next, in the recordings as on any instrument.
+
+### The pluck
+
+Set by hand until the engine's notes and the recorded ones agreed; `../test/test_pizz.py` checks it.
+
+- **The finger**: a string that slips off it slowly has fewer high partials. Plucked against bowed notes of the same instrument, which
+  share its body, give a time of 2.4 ms for the double bass, 0.32 ms for the cello and 0.12 ms for the violin, at a medium strike.
+- **The decay**: partials die fast, then slowly, as the string moves in two directions that the bridge does not feel alike. At the
+  bottom 9 dB a second on the double bass, 23 on the cello and 35 on the violin, from the string alone; then more, the higher the partial.
+- **The stiffness**: partial n is sharp by n^2 B / 2 of its frequency. From the median over the notes of each string, B is 0.7 to 3.3e-5 on the double bass
+  (0.2e-5 on its G string), 1.0 to 1.3e-5 on the cello, 0.7 to 6e-5 on the violin. One value is used for the four strings: 1.1e-5, 1.1e-5 and 1.5e-5. The notes
+  scatter a lot around it, and the shift is under 10 cents at the 24th partial.
+- **No glide, no buzz**: hard plucks do not start sharp (under 5 cents), and die as soft ones do.
 
 ## Do the four differ?
 

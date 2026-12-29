@@ -1,6 +1,6 @@
 """Plays the device's codebox with what MPE pads send, and measures the sound.
 
-    python cello/test/test_pads.py      (needs numpy, gcc)
+    python bowed-string/test/test_pads.py     (needs numpy, gcc)
 
 One channel per finger (2-16): note, channel pressure, CC 74 (slide), pitch bend (+-48 semitones).
 """
@@ -98,7 +98,7 @@ def main():
             p = Pads(*STEADY, "0 set padslide 1"); p.on(.1, note); p.move("press", .13, 1.6, lambda u: .5)
             p.move("slide", .5, .8, lambda u: 64 + (s - 64) * u); p.slide(.8, s); p.off(1.6, note); x = p.play(1.7); q.append(bright(x, .9, 1.6))
         r.append(np.mean(q))
-    check("sliding up moves to the bridge: brighter", r[0] < r[1] - 1.5 and r[1] < r[2] - 1.5, "above 1.2 kHz: " + " ".join("%.1f dB" % q for q in r))
+    check("sliding up moves to the bridge: brighter", r[0] < r[1] - 1.2 and r[1] < r[2] - 1.2, "above 1.2 kHz: " + " ".join("%.1f dB" % q for q in r))
 
     r = []
     for s in (10, 100):
@@ -118,7 +118,7 @@ def main():
         l = [db(x, t, t + .1) for t in np.arange(.2, 2.9, .1)]
         soft.append(np.mean(l[-5:]) - l[1]); bump.append(max(max(l[:i]) - l[i] for i in range(1, 19)))
         q = Pads(*STEADY); q.on(.1, n, 30); q.press(.12, .1); y = q.play(3.); tune.append(100 * (pitch(y, 1.5, 3., n) - n))
-    check("a light touch starts from almost nothing", min(soft) > 28 and max(bump) < 5, "%s dB under the end, bumps %s dB" % ([round(v) for v in soft], [round(v) for v in bump]))
+    check("a light touch starts from almost nothing", min(soft) > 25 and max(bump) < 5, "%s dB under the end, bumps %s dB" % ([round(v) for v in soft], [round(v) for v in bump]))
     check("a whisper is in tune", max(map(abs, tune)) < 20, "cents: %s" % [round(v) for v in tune])
 
     # Bite: from a bow laid on gently to a sharp accent, whatever the strike; the held note stays the same

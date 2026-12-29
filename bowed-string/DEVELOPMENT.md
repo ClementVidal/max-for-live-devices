@@ -1,27 +1,28 @@
-# Cello: development
+# Bowed String: development
 
 How the device is built and how its pieces work together. For what it does, see
 [README.md](README.md); for how to use it, the manual (`manual/manual.md`, built into
-`Cello Manual.pdf`).
+`Bowed String Manual.pdf`). Up to 1.7 the device was called Cello and lived in `cello/`; its releases stay under that name.
 
 ## Files
 
-- `Cello.amxd`: the device, **generated**. Commit it with the sources.
-- `build.py`: builds the device: controls, MIDI input, Push banks. `.venv/bin/python cello/build.py`.
+- `Bowed String.amxd`: the device, **generated**. Commit it with the sources.
+- `build.py`: builds the device: controls, MIDI input, Push banks. `.venv/bin/python bowed-string/build.py`.
 - `engine.genexpr`: the sound and the player, as a template of GenExpr. **Its header is the place to
   start**: a map of the engine, what makes it light, and how to read the names.
-- `engine.py`: the measured tables, and the template expanded into the text of the codebox.
-- `prototype/`: the engine in C, where the model was found and tuned. See its README for the
-  physics and the sources.
-- `measurements/`: published measurements of the violin, viola, cello and double bass, for the next
-  instruments. See its README.
+- `engine.py`: the tables of the three instruments, and the template expanded into the text of the codebox.
+- `prototype/`: the engine in C, where the model of the cello was found and tuned. See its README for the
+  physics and the sources. Its body and its pizzicato are not those of the device any more.
+- `measurements/`: what was measured on real instruments, and the scripts that make it again: strings, bridges,
+  recorded notes, and the bodies and plucks fitted to them. See its README.
 - `test/`:
   - `test_device.py`: the built `.amxd` (wiring, ranges, banks, layout). Repo's `.venv`.
-  - `test_port.py`: the codebox plays like the C prototype.
+  - `test_port.py`: with the prototype's body, the cello bows like the C prototype.
+  - `test_pizz.py`: plucked strings against the recorded ones, and every way of playing them; the change of instrument.
   - `test_pads.py`: what each pad gesture does to the sound.
-  - `test_range.py`: 15 notes x 5 pressures x 3 slides, in tune and on time.
+  - `test_range.py violin|cello|bass`: 15 notes x 5 pressures x 3 slides, in tune and on time.
   - `test_poly.py`: chords, each finger's independence, note stealing, 400 random notes.
-  - The last four need gcc, numpy and scipy.
+  - All but the first need gcc, numpy and scipy. Set `OMP_NUM_THREADS=1`, or numpy fights with the tests for the processor.
 
 ## Running the codebox outside Max
 
@@ -41,14 +42,18 @@ codebox: open the device in Max after a change to `engine.genexpr` and look at t
 
 - **Why a ring**: a param keeps only its last value in a signal vector, and a chord or a moving
   finger sends many messages in one. The device writes `ev<k>` then `evwrite k`; the engine reads up
-  to there. No `buffer~`: nothing to name, nothing to share between two Cellos.
+  to there. No `buffer~`: nothing to name, nothing to share between two devices.
 - **MPE**: `is_mpe 1` in the patcher. Channels 2-16 bend by 48 semitones, channel 1 by 2 (a plain
   keyboard); CC 74 is the slide, channel pressure the pressure, note-off velocity the lift.
 - **Players**: every 16 samples, their outputs are ramped. A player is a bow and a finger; its state
   is a row of the Data `pl` (`PLAYER` in `engine.py`), copied to variables by `@load` and back by
   `@save`. Voices 1: player 0 moves over the four strings, with legato. Voices 2 to 4: each player
-  keeps to one string, whose build (`kind`: C, G, D or A, in the Data `strt`) becomes the one that
-  suits its note, so four low notes can sound together, which no real cello can do.
+  keeps to one string, whose build (`kind`: one of the four of the instrument, in the Data `strt`) becomes the one that
+  suits its note, so four low notes can sound together, which no real instrument can do.
+- **Instrument**: the same code with other numbers. `STRINGS`, `INSTRUMENTS`, `BRIDGE` and `BODY` in `engine.py` hold
+  the three side by side. A change fades the output out in 10 ms, clears everything and starts again; notes that
+  come meanwhile wait. To add one (a viola: its strings, bridge and bowed notes are already in `measurements/`), add a row to each table, fit
+  its body, then tune the bow with `test_range.py`.
 - **Strings**: 2x oversampled (Quality Full).
 - **Loops are unrolled** (`//#each` in the template): values stay in variables, not tables.
 - **Asleep** half a second after the last string has died away.
@@ -60,7 +65,7 @@ The names in brackets mark the places in `engine.genexpr`; its header says what 
 - **16 samples in one go** `[BLOCK]`: with no sound coming in, nothing has to be computed sample by sample. On the
   first of every 16 samples the engine makes all 16 and keeps them in `bufl` and `bufr` (since 1.7). No
   latency is added, as the players only move every 16 samples anyway. The gain is in the state (strings,
-  bridge, the 47 resonances of the body): fetched and stored once instead of 16 times.
+  bridge, the 62 resonances of the body): fetched and stored once instead of 16 times.
 - **Only the newest value is read** `[WINDOW]` from a delay line; the three others of the interpolation were read
   on the turns before and are kept (`WEIGHTS` and `READ` in `engine.py`).
 - **Nothing is computed twice in the players** `[KEPT]` `[GONE]`: the pitch of a string that does not move, the curve of
@@ -93,6 +98,40 @@ What is left, for one note: body about a quarter, players and string control abo
 to 20 %, the rest strings and bow. Going further means changing the sound (fewer resonances, or the low
 ones at half the rate).
 
+### Since 2.0
+
+Three instruments and a better pluck cost about as much as 1.7 did. Share of one core of the same kind of machine, `test/host.c`, gcc -O3
+-march=native, best of four:
+
+| | 1.7 | 2.0 cello | 2.0 double bass | 2.0 violin |
+|---|---|---|---|---|
+| One note, bowed | 1.20 % | 1.24 % | 1.26 % | 1.24 % |
+| Four notes, bowed | 1.93 % | 1.77 % | 1.79 % | 1.78 % |
+| One note, plucked twice a second | 1.11 % | 1.13 % | 1.18 % | 1.13 % |
+| Four notes, plucked twice a second | 1.12 % | 1.64 % | 1.64 % | 1.64 % |
+
+A chord of plucked notes costs more than it did, as each string now vibrates in two directions, but less than a bowed one. The body has 62
+resonances, as in 1.7. Not measured in Live or on Push.
+
+## The pluck
+
+A string held aside and let go moves as one at rest that gets the opposite force all at once: that is what the engine
+does, so no time is lost pulling. What makes the sound:
+
+- **The slip** off the finger: not a sudden release but a lowpass, 2.4 ms on the double bass, 0.32 ms on the cello, 0.12 ms on the violin,
+  found by comparing plucked and bowed recordings of the same instrument, which share its body. A stronger strike is faster.
+- **Two directions**: across, which the bridge feels fully, and up and down, which it feels less, with a slightly different length. The
+  first gives the attack, the second the long end: this is what makes the double decay of real plucked notes.
+- **The losses** follow the recorded notes: `test_pizz.py` finds a median gap of 0.6 dB on the double bass, 0.9 on the cello, 1.7 on
+  the violin, over the first 0.8 s.
+- **The stiffness** (`PINH`) too: the recorded strings are up to 9 times less stiff than those the bow plays (`INH`: published values
+  for the cello, a choice for the two others, which the bow was tuned with).
+- **The next pluck**: the finger that comes back silences the string over 4.8 ms. Cutting it at once clicked by 18 dB.
+
+Looked for in the recordings and not found: a pitch that starts high (under 5 cents), and a decay that depends on the
+loudness. So there is no buzz against the fingerboard in the model: the instruments recorded do not have it. A jazz
+bass with a low bridge would; it is the first thing to add if a player misses it.
+
 ## Push standalone rules
 
 One `gen~`, one codebox, no JavaScript, no externals, no files, banks of 8. `test_device.py` checks
@@ -101,18 +140,24 @@ them.
 ## What is modelled and what is shaped
 
 The strings, bow, bridge and body are a physical model. Three things are added on top, because the
-model alone lacks them: a shelf above 1.2 kHz that brightens the sound with dynamics and
-position (`TONE`; one shelf for all the voices, following their average), a lighter bow on the
-highest notes, which otherwise go flat (`HIGH`), and the 0.05 semitone that undoes the flattening by the bow. `test_port.py` turns the first two off.
+model alone lacks them: a shelf above 1.2 kHz that brightens the sound with dynamics (`TONE`) and
+position (`TONEP`; one shelf for all the voices, following their average), a lighter bow on the
+highest notes, which otherwise go flat (`HIGH`), and a few hundredths of a semitone that undo the flattening by the bow (0.05, `TUNEH`, `TUNEL`, `SAG`). On the
+lowest string of the double bass the bow is also lighter, faster and further from the bridge (`LOWF`, `LOWV`, `LOWB`): otherwise it falls
+into the octave. `test_port.py` turns the shelf off.
 
 ## Research it is built on
 
-All the credit goes to these researchers. Full references and links are in the manual, "The research behind Cello". What each one gives:
+All the credit goes to these researchers. Full references and links are in the manual, "The research behind Bowed String". What each one gives:
 
 | Source | In the engine |
 |---|---|
-| Mansour, Woodhouse, Scavone 2016, part 1 | `STRINGS` in `engine.py`: impedance, tension, stiffness, losses (table I). `BRIDGE`: 16 modes read off the measured admittance (figure 4a) |
+| Mansour, Woodhouse, Scavone 2016, part 1 | `STRINGS` of the cello in `engine.py`: impedance, tension, stiffness, losses (table I). `BRIDGE`: 16 modes read off the measured admittance (figure 4a) |
 | Same authors, part 2 | The bowed string: friction at the bow, with waves across the string and in torsion |
+| Guettler | Impedance and tension of the violin's and the double bass's strings |
+| Maestre, Scavone, Smith 2013 | `BRIDGE` of the violin |
+| Askenfelt 1982 | `BRIDGE` of the double bass above 200 Hz |
+| Fritts, University of Iowa recordings | `BODY` of the three; the pluck; `BRIDGE` of the double bass below 200 Hz |
 | Smith, Woodhouse 2000 | The friction curve `0.4 exp(-v/0.01) + 0.45 exp(-v/0.1) + 0.35` and the rosin's temperature, simplified to one state (`yieldt`) |
 | Schelleng 1973 | Bow force `pr`, set relative to the largest one that keeps the string in regular motion |
 | Beigi, Conneely 2026 (preprint) | More force at the start of a note than after it (`tset`) |
@@ -120,21 +165,19 @@ All the credit goes to these researchers. Full references and links are in the m
 
 Read again for 1.5: Mansour in full, Demoucron in full, Beigi and Conneely's parts on the string and the
 bow (not on their controller). Smith and Woodhouse, and Schelleng, are known only through the others. What
-the papers have and Cello leaves out: the second direction of vibration of the strings, and the
+the papers have and the bow here leaves out: the second direction of vibration of the strings (used since 2.0 for plucked ones), and the
 bow hair as a resonator (part 2: they mostly move the range of bow forces that work; here every note of `test_range.py`
 already speaks, and a second direction would mean many more waves to compute; not tried).
-Measured against the papers: plucked open D has a Q of 150 to 610 over its partials, a real one 330 to
-600 (part 1, figure 8); only its fundamental dies away faster (210 against 600; Resonance lengthens it).
 Tried and dropped: a bow force that grows with loudness in Arco (loud low notes go flat), and torsion
 damped as little as measured (in `test_range.py` nothing gets better, and one note starts late or goes off).
 
-Not from a paper: the gains of the body (`BODY_MODES`), fitted to the harmonic levels of 28 recorded
-cello notes (npm `tonejs-instrument-cello-wav`; no recording is in the device), and all that
-"What is modelled and what is shaped" lists as added.
+Not from a paper: all that "What is modelled and what is shaped" lists as added. No recording is in the device.
 
 ## Known
 
 - The build prints one GraphWarning about the Push bank objects: MaxPyLang does not know that
   `live.banks` acts on Push.
 - CPU: see "Performance". The user runs the device in Live and on Push 3 standalone and finds the CPU
-  fine; the figure there was not noted, and 1.7 was not measured there.
+  fine; the figure there was not noted, and 1.7 and 2.0 were not measured there.
+- Double bass, F0 to B0, pressed fully against the bridge: up to half a semitone flat (4 of the 225 notes of `test_range.py`).
+- The bodies are one violin, one cello and one double bass, each through one microphone.

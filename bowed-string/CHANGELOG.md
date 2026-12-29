@@ -1,10 +1,17 @@
-# Cello: changelog
+# Bowed String: changelog
 
 One entry per version (`VERSION` in `build.py`), newest first. The workflow
 `.github/workflows/device-releases.yml` uses each version's entry as the text of its GitHub
 release: keep the format `- **<VERSION>** (date): ...`, with details in a sub-list indented by
-two spaces.
+two spaces. Up to 1.7 the device was called Cello.
 
+- **2.0** (2026-12-29): Cello becomes Bowed String, with a violin, a cello and a double bass.
+  - A new menu, Instrument, chooses between the three. Each has its own strings, bridge, body, bow and range: G2 to E6 for the violin, C1 to G5 for the cello, E0 to G4 for the double bass.
+  - Pizzicato is new, and made first for the double bass: the way the finger lets go of the string, the ring of the note and its end follow recordings of real instruments. A string that rings can be plucked again without a click, and letting go of the key stops the note as the left hand does.
+  - In Pizzicato, Bite goes from the soft of the finger to the nail, and Position from the fingerboard to the bridge.
+  - The cello has a new body, fitted to notes recorded one by one in a room without echo: less heavy in the low notes, more open in the high ones. It does not sound like Cello 1.7.
+  - On Push, the banks are now Play, Touch and Tone, with Instrument first.
+  - It is another device than Cello for Live: a Live Set made with Cello keeps using Cello.
 - **1.7** (2026-12-28): a Volume control, a tidier panel, and less CPU.
   - Volume, at the end of the Tone group and of the Tone bank on Push, sets the level of the whole device, from -60 dB (silent) to 12 dB. At 0 dB, where it starts, the sound is the same as before.
   - Turning it down changes the level alone. Turning it up never clips: the loudest peaks are rounded off.

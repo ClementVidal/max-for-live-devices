@@ -1,6 +1,6 @@
 """Several fingers at once: does each note of a chord sound as it would alone, and obey its own finger?
 
-    python cello/test/test_poly.py     (needs numpy, gcc)
+    python bowed-string/test/test_poly.py     (needs numpy, gcc)
 """
 import random
 import sys

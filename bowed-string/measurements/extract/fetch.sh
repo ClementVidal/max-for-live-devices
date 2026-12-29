@@ -1,5 +1,5 @@
 #!/bin/bash
-# Downloads the sources into the current folder (about 700 MB). Needs curl and poppler. Then run the three scripts here.
+# Downloads the sources into the current folder (about 1.5 GB). Needs curl and poppler. Then run the scripts here.
 get() { mkdir -p "dl/$1"; [ -s "dl/$1/a.$3" ] || curl -sL --fail --retry 3 -m 300 -o "dl/$1/a.$3" "$2"; }
 get percival https://theses.gla.ac.uk/4253/1/2013percivalphd.pdf pdf
 get askenfelt https://www.speech.kth.se/qpsr/1982/1982_23_4_149-174.pdf pdf
@@ -11,5 +11,12 @@ for p in violin viola cello doublebass; do
 	mkdir -p "aiff/${p#double}"
 	grep -oE 'href="[^"]+arco[^"]+\.aiff?"' "dl/MIS$p/a.html" | cut -d'"' -f2 | sort -u | while read -r f; do
 		o="aiff/${p#double}/${f##*/}"; [ -s "$o" ] || curl -sL --fail --retry 3 -m 300 -o "$o" "$B/${f// /%20}"
+	done
+done
+# plucked notes, for pizz.py
+for p in violin cello doublebass; do
+	mkdir -p "pizz/${p#double}"
+	grep -oE 'href="[^"]+pizz[^"]+\.aiff?"' "dl/MIS$p/a.html" | cut -d'"' -f2 | sort -u | while read -r f; do
+		o="${f##*/}"; o="pizz/${p#double}/${o// /_}"; [ -s "$o" ] || curl -sL --fail --retry 3 -m 300 -o "$o" "$B/${f// /%20}"
 	done
 done

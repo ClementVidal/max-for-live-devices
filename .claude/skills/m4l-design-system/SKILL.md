@@ -68,7 +68,7 @@ showed pink). Fixed LED colours (states, below) are LED levels already: no conve
 
 - Font: `Ableton Sans Medium`; bold: `Ableton Sans Bold`. Nothing else.
 - Sizes (pt): device title **12 bold** `ACCENT`, all caps (10 when it is longer than 6 letters and must
-  fit left of the gear: `LC3 MAPPER`, `ARPEGGIATION`); section label **8 bold** `DIM`, all
+  fit left of the gear: `LC3 MAPPER`, `ARPEGGIATION`; or fit the sidebar: `BOWED STRING`); section label **8 bold** `DIM`, all
   caps (`KNOBS`, `PRESETS`, `TARGET`, `MIN`, `MAX`); card title **9 bold** `ACCENT`, caps
   (`KNOB 1`); controls and names **9**; list text (target names) **9.5**; text field **10**;
   remove `×` **10 bold**.
@@ -85,6 +85,8 @@ All numbers are presentation pixels. Live's device height is fixed: keep everyth
 - **Sidebar**: x 0..100, `SIDE`. Content x 10..94 (width 84). Order, top to bottom: device title
   (y 8, h 18), then sections, each a label (h 12) with its controls 14 px below and 12 px of
   space before the next label.
+- **Two short controls on one sidebar row** (a number menu and a tab, a button and a menu): each keeps its label
+  above it, 30 to 32 px for the first from x 10, 2 to 8 px between them (as much as the first label needs), the second up to x 94. It leaves room for one more section.
 - **Main area** starts at x 108 (sidebar + 8).
 - **Control grid** (knobs): cell 60 × 78; dial 44 × 46 at (8, 0) in the cell, colour bar 14 × 3 at (23, 45),
   name 56 × 16 at (2, 55). Without colour bars: "Static dial label" and "Text alignment". Always **2 rows**; columns = count / 2.
@@ -251,7 +253,7 @@ close to the control it names, far from the next row.
 (dial, menu) and whatever else the cell holds (a value meter goes under the name). A name is centered
 on its control. In the sidebar, the text of a label or title starts at the left edge of the control
 under it: a `live.comment` has a 2 px margin, so it is placed at x 8 above a control at x 10. Where it
-fits, a row's names line up with the text of a sidebar control. Test it (`cello/test/test_device.py`).
+fits, a row's names line up with the text of a sidebar control. Test it (`bowed-string/test/test_device.py`).
 
 **Group separator**: a 1 px `SURF` panel, y 12..152, between two groups of dials.
 
@@ -507,3 +509,7 @@ This is the single source of truth for how devices look. When you build or chang
   value meters 2 px high. Cells 60 × 86 from y 15: the names (y 53 and 139) line up with the
   Articulation and Voices menus. Volume: a dial in dB (-60 to 12, unit `decibel`), last cell of the last
   group, since it is the end of the chain. Not yet checked in Live.
+- 2026-12-29, **Bowed String 2.0** (Cello until 1.7): a choice that changes the whole device (Instrument: Violin, Cello,
+  Double Bass) is a `live.menu` in the first sidebar section, right under the title, and the first control of the first
+  Push bank. To make room, Voices (10, 138, 30 × 17) and Quality (48, 138, 46 × 17) share the last row. Title at 10 pt.
+  Not yet checked in Live.

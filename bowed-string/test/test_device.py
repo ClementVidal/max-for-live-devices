@@ -1,6 +1,6 @@
-"""Checks the built Cello.amxd: is it the current engine, wired as it should be?
+"""Checks the built Bowed String.amxd: is it the current engine, wired as it should be?
 
-    .venv/bin/python cello/test/test_device.py
+    .venv/bin/python bowed-string/test/test_device.py
 """
 import re
 import sys
@@ -11,7 +11,7 @@ sys.path.insert(0, str(HERE.parent))
 import engine  # noqa: E402
 from maxpylang import load_amxd  # noqa: E402
 
-top = load_amxd(str(HERE.parent / "Cello.amxd"))["patcher"]
+top = load_amxd(str(HERE.parent / "Bowed String.amxd"))["patcher"]
 boxes = {b["box"]["id"]: b["box"] for b in top["boxes"]}
 cords = [(c["patchline"]["source"], c["patchline"]["destination"]) for c in top["lines"]]
 failed = 0
@@ -71,6 +71,9 @@ silent = [p["parameter_longname"] for i, p in params.items() if boxes[i]["maxcla
     re.search(r"(?<![-\d.])%g %s" % (p.get(k, d), UNITS[p["parameter_unitstyle"]]), boxes[i]["annotation"]) for k, d in (("parameter_mmin", 0), ("parameter_mmax", 127)))]
 check("each dial says what its lowest and highest values do", not silent, str(silent or ""))
 check("no two controls share a name", len({p["parameter_longname"] for p in params.values()}) == len(params))
+
+menu, = [p for p in params.values() if p["parameter_longname"] == "Instrument"]
+check("the menu lists the engine's instruments", [n.split()[-1].lower() for n in menu["parameter_enum"]] == list(engine.INSTRUMENTS), str(menu["parameter_enum"]))
 
 # Push banks: 8 at most each, only names that exist
 make = [text(b) for b in boxes.values() if "new 0" in text(b)][0]

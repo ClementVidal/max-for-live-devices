@@ -1,6 +1,9 @@
-"""The device's codebox must play like the C prototype it was ported from (prototype/cello.c).
+"""The bow and the strings must play like the C prototype they were ported from (prototype/cello.c).
 
-    python cello/test/test_port.py      (needs numpy, scipy, gcc)
+    python bowed-string/test/test_port.py      (needs numpy, scipy, gcc)
+
+The prototype is a cello, with a body and a pizzicato that the device has replaced since: here the cello gets the
+prototype's body and level back, and no note is plucked (test_pizz.py is about that).
 
 Both get the same notes with the pads and the tone shelf off and the random parts at zero, from the same state.
 Short cases must match sample by sample. A bowed string is chaotic at bow changes: over a long
@@ -15,6 +18,7 @@ import numpy as np
 
 PROTO = host.HERE.parent / "prototype"
 sys.path.insert(0, str(PROTO))
+import body as proto_body  # noqa: E402
 import render  # noqa: E402
 
 NAMES = {"expr": "dynamics", "pos": "position", "vib": "vibrato"}
@@ -27,7 +31,6 @@ CASES = {
     "changing expression": "1.1 on 53 85\n" + "".join("%.4f cc expr %.4f\n" % (1.2 + k * .0207, .5 + k * .01) for k in range(20)) + "2.5 off 53\n3 end",
     "changing vibrato": "1.1 on 53 85\n" + "".join("%.4f cc vib %.4f\n" % (1.2 + k * .0207, .5 + k * .01) for k in range(20)) + "2.5 off 53\n3 end",
     "expression": "1.1 on 52 80\n1.6 cc expr .8\n2.5 off 52\n3 end",
-    "pizzicato": "0 mode 2\n1.1 on 52 80\n1.6 off 52\n2 on 60 80\n2.5 off 60\n3 end",
     "spiccato": "0 mode 1\n1.1 on 52 80\n1.2 off 52\n1.5 on 60 80\n1.7 off 60\n3 end",
     "martele": "0 mode 4\n1.1 on 52 80\n1.4 off 52\n1.5 on 60 80\n1.8 off 60\n3 end",
 }
@@ -59,6 +62,8 @@ def phrase(name):
     lines = [q.split() for q in (x if isinstance(x, str) else x.text()).strip().split("\n")]
     # a string can't be asked for over MIDI, and human / noise are off here
     lines = [q[:4] if q[1] == "on" else q for q in lines if len(q) < 3 or q[2] not in ("human", "noise")]
+    if ["mode", "2"] in [q[1:3] for q in lines]:       # up to the plucked notes
+        lines = lines[:[q[1:3] for q in lines].index(["mode", "2"])] + [["%s" % lines[[q[1:3] for q in lines].index(["mode", "2"])][0], "end"]]
     return "\n".join(" ".join([str(round(float(q[0]) + 1, 4))] + q[1:]) for q in lines)
 
 
@@ -70,7 +75,9 @@ def main():
     subprocess.run([sys.executable, PROTO / "body.py"], check=True)
     proto = host.FOLDER / "proto"
     subprocess.run(["gcc", "-O2", "-w", "-I", PROTO, "-o", proto, host.FOLDER / "proto.c", "-lm"], check=True)
-    host.engine.CONST.update(TONE=0., HIGH=0., SHORT=1., KNEE=1e6)      # the device's own additions, off
+    host.engine.CONST.update(TONE=0., TONEP=0., HIGH=0., SHORT=1., KNEE=1e6)      # the device's own additions, off
+    host.engine.BODY["cello"] = proto_body.MODES
+    host.engine.INSTRUMENTS["cello"].update(GAIN=1)
     exe = host.build()
     failed = 0
     cases = dict(CASES, **{n: phrase(n) for n in PHRASES})

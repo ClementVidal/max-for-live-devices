@@ -1,8 +1,9 @@
-# Cello engine prototype
+# Prototype of the engine, a cello
 
-Where the sound engine of Cello was found and tuned, in C. The device's own engine is
-`../engine.genexpr`, ported from this one (`../test/test_port.py` compares them). No samples: like SWAM, a physical model is played by a "performer" layer that turns notes
-and continuous controls into bow and finger gestures.
+Where the sound engine of Bowed String was found and tuned, in C, when it was a cello only. The device's own
+engine is `../engine.genexpr`, ported from this one (`../test/test_port.py` compares them). It has gone further
+since: other instruments, another body, another pizzicato. No samples: like SWAM, a physical model is played by
+a "performer" layer that turns notes and continuous controls into bow and finger gestures.
 
 - **Strings** (`cello.c`): four strings with the impedance, losses and stiffness measured on real
   cello strings, coupled through a bridge that has the main resonances of a measured cello.

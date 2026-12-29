@@ -1,6 +1,6 @@
 """Every note, at every pressure and slide of the pads: does the string speak, in tune?
 
-    python cello/test/test_range.py [attack=1 ...]     (needs numpy, gcc)
+    python bowed-string/test/test_range.py [violin|cello|bass] [attack=1 ...]     (needs numpy, gcc)
 """
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -8,7 +8,9 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from test_pads import STEADY, Pads, db, pitch
 
-NOTES = (36, 40, 43, 47, 50, 54, 57, 60, 64, 69, 74, 79, 84, 88, 91)
+NOTES = dict(violin=(55, 58, 62, 65, 69, 72, 76, 79, 82, 85, 88, 91, 94, 97, 100),
+             cello=(36, 40, 43, 47, 50, 54, 57, 60, 64, 69, 74, 79, 84, 88, 91),
+             bass=(28, 30, 33, 35, 38, 40, 43, 46, 50, 54, 58, 63, 68, 73, 79))
 PRESS, SLIDE = (.08, .25, .5, .75, 1.), (4, 64, 124)
 
 
@@ -33,15 +35,18 @@ def one(a):
 
 
 def main():
-    EXTRA.extend("0 set " + a.replace("=", " ") for a in sys.argv[1:])
+    args = sys.argv[1:]
+    name = args.pop(0) if args and args[0] in NOTES else "cello"
+    EXTRA.append("0 set instrument %d" % list(NOTES).index(name))
+    EXTRA.extend("0 set " + a.replace("=", " ") for a in args)
     with ThreadPoolExecutor(4) as pool:
-        r = list(pool.map(one, [(n, p, s) for n in NOTES for p in PRESS for s in SLIDE]))
+        r = list(pool.map(one, [(n, p, s) for n in NOTES[name] for p in PRESS for s in SLIDE]))
     bad = [q for q in r if abs(q[3]) > 25 or q[4] > -15 or q[5] < .02]
     late = [q for q in r if q[6] > .15]
     for q in bad:
         print("FAIL note %d pressure %.2f slide %d: %+.0f cents, sub-octave %.0f dB, odd partials %.2f" % q[:6])
     c = [abs(q[3]) for q in r]
-    print("%d of %d notes speak in tune (median error %.0f cents, worst %.0f); %d start later than 150 ms: %s"
+    print(name + ": %d of %d notes speak in tune (median error %.0f cents, worst %.0f); %d start later than 150 ms: %s"
           % (len(r) - len(bad), len(r), np.median(c), max(c), len(late), [q[:3] + (round(q[6], 2),) for q in late][:12]))
     print("mean level at each pressure:", " ".join("%.0f" % np.mean([q[7] for q in r if q[1] == p]) for p in PRESS), "dB")
     return len(bad) > .02 * len(r)

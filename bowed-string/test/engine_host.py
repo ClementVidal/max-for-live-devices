@@ -11,7 +11,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent)]
 import engine  # noqa: E402
 from genexpr_to_c import translate  # noqa: E402
 
-FOLDER = Path(tempfile.mkdtemp(prefix="cello"))
+FOLDER = Path(tempfile.mkdtemp(prefix="bowed"))
 
 
 def build(name="host", flags=()):

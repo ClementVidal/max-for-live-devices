@@ -1,6 +1,6 @@
-"""Build "Cello.amxd": a bowed cello played with MPE pads, physical model in one gen~ codebox.
+"""Build "Bowed String.amxd": violin, cello and double bass played with MPE pads, physical model in one gen~ codebox.
 
-Run from anywhere:  .venv/bin/python cello/build.py
+Run from anywhere:  .venv/bin/python bowed-string/build.py
 The sound and the player are in engine.genexpr (expanded by engine.py). This file makes the
 device around it: controls, MIDI input, Push banks. No JavaScript, no external, no file: that is
 what runs on Push standalone.
@@ -17,10 +17,10 @@ sys.path.insert(0, str(HERE))
 import engine  # noqa: E402
 
 os.chdir(HERE)
-DEVICE = "Cello.amxd"
-VERSION = "1.7"
-DESCRIPTION = (f"Cello {VERSION}, by MAIIRE. A bowed cello computed in real time, without samples, up to "
-               "four notes at once, made for MPE pads (Push 3): pressure draws the bow, slide moves it between fingerboard and "
+DEVICE = "Bowed String.amxd"
+VERSION = "2.0"
+DESCRIPTION = (f"Bowed String {VERSION}, by MAIIRE. A violin, a cello and a double bass, bowed or plucked, computed in real "
+               "time, without samples, up to four notes at once, made for MPE pads (Push 3): pressure draws the bow, slide moves it between fingerboard and "
                "bridge, bending and rocking the finger make glides and vibrato.")
 
 # ---------------------------------------------------------------- theme (design system tokens)
@@ -57,16 +57,16 @@ P = 0.01
 DIALS = {
     "bow": [
         ("dynamics", "Dynamics", "Dynamics", 0, 100, 50, "percent", 1, P,
-         "Dynamics: how loud the cello plays. 0 %: a whisper. 50 %: medium. 100 %: full bow, loud and bright. "
+         "Dynamics: how loud the instrument plays. 0 %: a whisper. 50 %: medium. 100 %: full bow, loud and bright. "
          "With pads, your pressure moves around this level: 50 % leaves its range whole, 0 % keeps only the "
          "soft half, 100 % only the loud half."),
         ("position", "Bow Position", "Position", 0, 100, 50, "percent", 1, P,
-         "Bow Position: where the bow meets the string. 0 %: over the fingerboard, soft and round. 50 %: the "
-         "usual place. 100 %: near the bridge, louder and brilliant."),
+         "Bow Position: where the bow meets the string, or the finger that plucks it. 0 %: over the fingerboard, soft "
+         "and round. 50 %: the usual place. 100 %: near the bridge, louder and brilliant."),
         ("attack", "Bite", "Bite", 0, 100, 50, "percent", 1, P,
-         "Bite: how the bow starts a note, for Arco and Tremolo. 0 %: laid on gently, the sound fades in over "
-         "a tenth of a second or two. 50 %: a natural start, sharper after a hard strike. 100 %: a hard, loud, "
-         "gritty attack. The held note stays the same."),
+         "Bite: how a note starts, for Arco, Tremolo and Pizzicato. 0 %: the bow is laid on gently, the sound fades "
+         "in over a tenth of a second or two; plucked with the soft of the finger, round and dark. 50 %: a natural "
+         "start. 100 %: a hard, gritty attack; plucked with the nail, bright."),
         ("glide", "Glide", "Glide", 12, 1000, 200, "time", 2, 1,
          "Glide: longest slide between two notes joined on one string, with Voices at 1. 12 ms: no slide to "
          "be heard. 1000 ms: up to one second. A soft strike slides the longest, a hard one goes straight to "
@@ -76,8 +76,8 @@ DIALS = {
          "100 %: about a third, very wide. It gives way while you rock your finger on the pad; the mod wheel "
          "adds to it."),
         ("vibrate", "Vib Rate", "Vib Rate", 3, 9, 5.5, "hertz", 1, 1,
-         "Vib Rate: speed of the automatic vibrato. 3 Hz: three slow waves a second. 5.5 Hz: usual for a "
-         "cello. 9 Hz: fast and nervous."),
+         "Vib Rate: speed of the automatic vibrato. 3 Hz: three slow waves a second. 5.5 Hz: the "
+         "usual one. 9 Hz: fast and nervous."),
         ("vibdelay", "Vib Delay", "Vib Delay", 0, 1000, 150, "time", 1, 1,
          "Vib Delay: how long a note is held before the automatic vibrato starts to grow. 0 ms: at once. "
          "1000 ms: after one second, so short notes stay plain."),
@@ -111,21 +111,22 @@ DIALS = {
          "Resonance: how long the open strings ring, plucked, left ringing or moved by the other strings. 0 "
          "%: short, damped. 50 %: natural. 100 %: long."),
         ("bodymix", "Body", "Body", 0, 100, 100, "percent", 1, P,
-         "Body: the wooden body. 0 %: the bare strings, like an electric cello. 100 %: a cello; in between, "
-         "a mix."),
+         "Body: the wooden body. 0 %: the bare strings, like an electric instrument. 100 %: the whole "
+         "instrument; in between, a mix."),
         ("width", "Width", "Width", 0, 100, 100, "percent", 1, P,
          "Width: stereo width of the body. 0 %: mono. 100 %: full width."),
         ("volume", "Volume", "Volume", -60, 12, 0, "decibel", 1, 1,
          "Volume: the level of the whole device, at the very end. -60 dB: silent. 0 dB: unchanged. 12 dB: four "
-         "times higher, with the loudest peaks rounded off. The way the cello plays does not change."),
+         "times higher, with the loudest peaks rounded off. The way the instrument plays does not change."),
     ],
 }
 SLIDE_TO = ["Position", "Vibrato"]
+INSTRUMENTS = ["Violin", "Cello", "Double Bass"]      # as engine.INSTRUMENTS
 ARTICULATIONS = ["Arco", "Spiccato", "Pizzicato", "Tremolo", "Martelé"]      # as in engine.genexpr
 BANKS = [
-    ("Bow", ["Dynamics", "Bow Position", "Bite", "Vibrato", "Vib Rate", "Vib Delay", "Glide", "Articulation"]),
-    ("Pads", ["Pad Press", "Press Curve", "Pad Slide", "Slide To", "Pad Bend"]),
-    ("Tone", ["Bow Noise", "Human", "Resonance", "Body", "Width", "Voices", "Quality", "Volume"]),
+    ("Play", ["Instrument", "Articulation", "Dynamics", "Bow Position", "Bite", "Vibrato", "Glide", "Volume"]),
+    ("Touch", ["Pad Press", "Press Curve", "Pad Slide", "Slide To", "Pad Bend", "Vib Rate", "Vib Delay"]),
+    ("Tone", ["Bow Noise", "Human", "Resonance", "Body", "Width", "Voices", "Quality"]),
 ]
 METERS = {"padpress": 2, "padslide": 3, "padbend": 4}      # engine outlets
 
@@ -170,7 +171,7 @@ def label(rect, text, style: str | None = "label", **raw):
 
 # ---------------------------------------------------------------- the engine
 # A stand-in with the right inlets and outlets, turned into the gen~ below
-synth = patch.place(mp.MaxObject("cello_engine", abstraction=True, inlets=1, outlets=5), starting_pos=[20, 500])[0]
+synth = patch.place(mp.MaxObject("string_engine", abstraction=True, inlets=1, outlets=5), starting_pos=[20, 500])[0]
 limit = [place("clip~ -1. 1.", 20 + 110 * k, 560) for k in (0, 1)]
 plug_out = place("plugout~", 20, 600)
 connections += [(synth.outs[k], limit[k].ins[0]) for k in (0, 1)]
@@ -210,7 +211,7 @@ connections += [
 # live.banks keeps them with the device: at load, delete what is there, then make them again. Live
 # can hold one more empty bank than it said: asked again half a second later (seen with LC3 Mapper).
 quote = lambda n: '"%s"' % n if " " in n else n
-names = {d[1] for g in DIALS.values() for d in g if d} | {"Articulation", "Slide To", "Quality", "Voices"}
+names = {d[1] for g in DIALS.values() for d in g if d} | {"Instrument", "Articulation", "Slide To", "Quality", "Voices"}
 assert {n for _, b in BANKS for n in b} == names
 new_banks = ", ".join("new %d %s %s" % (i, name, " ".join(quote(p) for p in params + ["-"] * (8 - len(params))))
                       for i, (name, params) in enumerate(BANKS))
@@ -246,25 +247,33 @@ connections += [
 # ---------------------------------------------------------------- the panel, back to front
 panel([0, 0, 1200, 172], BG)
 panel([0, 0, 100, 172], SIDE)
-label([8, 8, 86, 18], "CELLO", style=None, textcolor=ACCENT, fontname=FONT_BOLD, fontsize=12.0, annotation=DESCRIPTION)
+# 10 pt, not 12: the name is long
+label([8, 8, 91, 18], "BOWED STRING", style=None, textcolor=ACCENT, fontname=FONT_BOLD, fontsize=10.0, annotation=DESCRIPTION)
 
-label([8, 38, 86, 12], "ARTICULATION")
-articulation = ui("live.menu", [10, 52, 84, 17], "articulation", "menu", raw=dict(annotation=(
+label([8, 38, 86, 12], "INSTRUMENT")
+instrument = ui("live.menu", [10, 52, 84, 17], "instrument", "menu", raw=dict(annotation=(
+    "Instrument: Violin, from G2 to E6. Cello, from C1 to G5. Double Bass, from E0 to G4, at the pitch it sounds. "
+    "Notes outside its range are silent. Changing it stops the notes that sound.")))
+instrument.parameter("Instrument", options=INSTRUMENTS, initial=1)
+to_engine(instrument, "instrument", 980, 400)
+
+label([8, 81, 86, 12], "ARTICULATION")
+articulation = ui("live.menu", [10, 95, 84, 17], "articulation", "menu", raw=dict(annotation=(
     "Articulation: Arco, the bow on the string, legato when notes overlap. Spiccato, short bounced strokes. "
     "Pizzicato, plucked. Tremolo, fast strokes for as long as the note is held. Martelé, a hard accent, then "
     "the bow lets go.")))
 articulation.parameter("Articulation", options=ARTICULATIONS, initial=0)
 to_engine(articulation, "articulation", 1100, 400)
 
-label([8, 81, 86, 12], "QUALITY")
-quality = ui("live.tab", [10, 95, 84, 17], "quality", "tab", raw=dict(annotation=(
+label([46, 124, 52, 12], "QUALITY")
+quality = ui("live.tab", [48, 138, 46, 17], "quality", "tab", raw=dict(annotation=(
     "Quality: Full computes the strings at twice the sample rate. Eco does not: about a fifth less CPU, a "
     "slightly rougher attack. Above 70 kHz both are the same.")))
 quality.parameter("Quality", options=["Full", "Eco"], initial=0)
 to_engine(quality, "eco", 1220, 400)
 
-label([8, 124, 86, 12], "VOICES")
-voices = ui("live.menu", [10, 138, 84, 17], "voices", "menu", raw=dict(annotation=(
+label([8, 124, 38, 12], "VOICES")
+voices = ui("live.menu", [10, 138, 30, 17], "voices", "menu", raw=dict(annotation=(
     "Voices: how many notes can sound together, each with its own bow and its own finger. 1: one at a time, "
     "notes that overlap are joined in one bow stroke, with slides: for melodies. 4: chords of up to four notes.")))
 voices.parameter("Voices", options=["1", "2", "3", "4"], initial=3)
@@ -323,7 +332,7 @@ def gen_patcher(code):
 
 for entry in top["boxes"]:
     box = entry["box"]
-    if box.get("text") == "cello_engine":
+    if box.get("text") == "string_engine":
         box.update(maxclass="newobj", text="gen~", numinlets=1, numoutlets=5, outlettype=["signal"] * 5,
                    patcher=gen_patcher(engine.codebox()))
         break

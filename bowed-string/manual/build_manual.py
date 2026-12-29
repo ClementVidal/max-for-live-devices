@@ -1,6 +1,6 @@
-"""Builds the reference manual, cello/Cello Manual.pdf, from manual/manual.md.
+"""Builds the reference manual, bowed-string/Bowed String Manual.pdf, from manual/manual.md.
 
-    .venv/bin/python cello/manual/build_manual.py
+    .venv/bin/python bowed-string/manual/build_manual.py
 
 The version comes from build.py (VERSION). The manual is in English and keeps its own version
 history (## Version history in manual.md). Run it at every version, with build.py, and commit
@@ -27,7 +27,7 @@ from reportlab.platypus import (ListFlowable, ListItem, Paragraph,
 HERE = Path(__file__).resolve().parent
 DEVICE = HERE.parent
 SOURCE = HERE / "manual.md"
-OUT = DEVICE / "Cello Manual.pdf"
+OUT = DEVICE / "Bowed String Manual.pdf"
 
 # design system: one orange accent; print: dark text on white
 ACCENT = colors.HexColor("#E8892B")       # the device's #FFA842, darker to read on white
@@ -175,7 +175,7 @@ def footer(canvas, doc):
     canvas.saveState()
     canvas.setFont("Helvetica", 7.5)
     canvas.setFillColor(DIM)
-    canvas.drawString(20 * mm, 10 * mm, clean(f"Cello {version()} - Reference manual - MAIIRE"))
+    canvas.drawString(20 * mm, 10 * mm, clean(f"Bowed String {version()} - Reference manual - MAIIRE"))
     canvas.drawRightString(190 * mm, 10 * mm, str(doc.page))
     canvas.setStrokeColor(ACCENT)
     canvas.setLineWidth(1.2)
@@ -187,8 +187,8 @@ def main():
     md = SOURCE.read_text().replace("{{VERSION}}", version())
     doc = SimpleDocTemplate(str(OUT), pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm,
                             topMargin=16 * mm, bottomMargin=18 * mm,
-                            title=f"Cello {version()} - Reference manual",
-                            author="MAIIRE", subject="Cello, a Max for Live device")
+                            title=f"Bowed String {version()} - Reference manual",
+                            author="MAIIRE", subject="Bowed String, a Max for Live device")
     doc.build(parse(md), onFirstPage=footer, onLaterPages=footer)
     print(f"built {OUT}")
 
