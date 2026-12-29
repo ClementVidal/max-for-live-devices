@@ -61,6 +61,8 @@ Set Articulation to **Pizzicato**: the finger pulls the string aside and lets it
 - **How long you hold** the pad or key is how long the note rings. Let go, and the left hand leaves the
   string, which stops the note at once.
 - **Bite** goes from the soft of the finger, round and dark, to the nail, bright and clicking.
+- **Human** makes each pluck a little different from the last: where the finger is, how it slips off the string,
+  how the note dies. At 0 %, the same key struck the same way gives the same note.
 - **Position** moves the finger from the fingerboard (round, more bottom) to the bridge (thin, nasal).
 - **The same string again**: a string that still rings is silenced by the finger that comes to pluck it, in
   5 thousandths of a second, then plucked.
@@ -95,7 +97,7 @@ Notes that do not overlap each get their own stroke.
 |---|---|
 | Instrument | Violin, Cello or Double Bass. Changing it stops the notes that sound; the other controls stay as they are |
 | Articulation | Arco: the bow stays on the string. Spiccato: short bounced strokes. Pizzicato: plucked. Tremolo: fast repeated strokes. Martelé: a hard accent, then the bow lets go |
-| Quality | Full: the strings are computed at twice the sample rate. Eco: they are not, for about a fifth less CPU. Changed while a note sounds, the note dips for a moment and starts again |
+| Quality | Full: the strings are computed at twice the sample rate. Eco: they are not, for about a quarter less CPU. Changed while a note sounds, the note dips for a moment and starts again |
 | Voices | How many notes can sound together, 1 to 4. With 1, overlapping notes are joined |
 
 ### Bow
@@ -134,7 +136,7 @@ With pads, your pressure moves around the level that Dynamics sets: 50 % leaves 
 | Control | What it does | Lowest value | Highest value |
 |---|---|---|---|
 | Noise | The grain of the rosin on the string. (Bow Noise on Push) | 0 %: none, perfectly clean | 100 %: twice as rough as natural |
-| Human | Small irregularities of pitch, bow and vibrato | 0 %: none, as steady as a machine | 100 %: twice as unsteady as a good player |
+| Human | Small irregularities of pitch, bow and vibrato; plucked, of the finger, so that no two notes are alike | 0 %: none, as steady as a machine | 100 %: twice as unsteady as a good player |
 | Resonance | How long the open strings ring | 0 %: short, damped | 100 %: long |
 | Body | The wooden body. Starts at 100 % | 0 %: the bare strings, like an electric instrument | 100 %: the whole instrument |
 | Width | Stereo width. Starts at 100 % | 0 %: mono | 100 %: full width |
@@ -191,9 +193,13 @@ not theirs.
   bass*, STL-QPSR 23(4), KTH, Stockholm, 1982, pages 149-174.
   [speech.kth.se](https://www.speech.kth.se/qpsr/1982/1982_23_4_149-174.pdf)
 - **The bodies and the plucked notes**: 1600 notes recorded one by one in a room without echo, from which the
-  bodies, the release of the finger and the way a plucked note dies were measured. L. Fritts, *University of
+  bodies, the release of the finger, the knock of the body and the way a plucked note dies were measured. L. Fritts, *University of
   Iowa Musical Instrument Samples*. No recording is in the device.
   [theremin.music.uiowa.edu](https://theremin.music.uiowa.edu/MIS.html)
+- **What makes a pluck sound real**: how the string leaves the finger, and why its harmonics die fast, then slowly.
+  J. Woodhouse, *Euphonics: the science of musical instruments*, web textbook. [euphonics.org](https://euphonics.org).
+  D. Chadefaux, J.-L. Le Carrou, B. Fabre, L. Daudet, *Experimentally based description of harp plucking*, Journal of
+  the Acoustical Society of America 131, 2012, pages 844-855. [doi.org/10.1121/1.3651246](https://doi.org/10.1121/1.3651246)
 - **Spiccato and Martelé**: the movements of the bow measured on violinists. M. Demoucron, *The
   Violinist's Bestiary: Characterizing Bowing Parameters of Technical Bow Strokes*, Proceedings of the
   Second Vienna Talk, 2010.
@@ -203,6 +209,7 @@ not theirs.
 
 Up to 1.7, the device was called Cello and was a cello only.
 
+- **2.1**: a more natural Pizzicato, on the double bass above all; no two plucks are alike, as Human sets. Lighter on the processor.
 - **2.0**: the violin and the double bass, with the menu Instrument; a new Pizzicato, where Bite and Position now count; a new body for the cello, which sounds more open; the banks on Push are arranged differently.
 - **1.7**: new Volume control, at the end of the Tone group; the names are closer to their controls and line up. Lighter on the processor.
 - **1.6**: the Lift control is removed; most controllers do not send what it needs.

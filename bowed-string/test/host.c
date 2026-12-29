@@ -1,4 +1,5 @@
 /* Runs the translated codebox: events on stdin, stereo float32 (+ 3 pad meters with -DMETERS) on stdout.
+ *   Its first argument: the sample rate; its second: another draw of the noise.
  *   <sec> midi <status> <d1> <d2>     <sec> set <param> <value>     <sec> end
  */
 #include <math.h>
@@ -20,6 +21,7 @@ static inline double clamp(double x, double a, double b) { return x < a ? a : x 
 int main(int argc, char **argv) {
   char line[256], ev[32], a[32]; double et = -1, x, y; int more = 1, slot = NRING - 1;
   if (argc > 1) samplerate = atof(argv[1]);
+  if (argc > 2) { rs = 7919u * (unsigned)atoi(argv[2]) + 12345u; for (int k = 0; k < 9; k++) noise(); }
   for (long n = 0;; n++) {
     if (n % VEC == 0) while (more) {
       if (et < 0) {

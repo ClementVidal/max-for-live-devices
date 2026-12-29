@@ -28,8 +28,8 @@ Attacks, bow changes and the ring of open strings come out of the simulation.
 ### Pizzicato
 
 The finger holds the string aside and lets it slip off its flesh, in the time measured on recorded
-notes. The string then rings in two directions at once, and dies away as the recorded ones do: long
-on the double bass, short on the violin.
+notes, and the body gives a short knock. The string then rings in two directions at once, and dies
+away as the recorded ones do: long on the double bass, short on the violin. No two plucks are alike.
 
 ### Pads
 

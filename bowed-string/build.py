@@ -18,7 +18,7 @@ import engine  # noqa: E402
 
 os.chdir(HERE)
 DEVICE = "Bowed String.amxd"
-VERSION = "2.0"
+VERSION = "2.1"
 DESCRIPTION = (f"Bowed String {VERSION}, by MAIIRE. A violin, a cello and a double bass, bowed or plucked, computed in real "
                "time, without samples, up to four notes at once, made for MPE pads (Push 3): pressure draws the bow, slide moves it between fingerboard and "
                "bridge, bending and rocking the finger make glides and vibrato.")
@@ -105,7 +105,7 @@ DIALS = {
          "Bow Noise: the grain of the rosin on the string. 0 %: none, perfectly clean. 50 %: natural. 100 %: "
          "twice as rough."),
         ("human", "Human", "Human", 0, 100, 50, "percent", 1, P,
-         "Human: small irregularities of pitch, bow and vibrato, never twice the same. 0 %: none, as steady "
+         "Human: small irregularities of pitch, bow, vibrato and plucking finger, never twice the same. 0 %: none, as steady "
          "as a machine. 50 %: a good player. 100 %: twice as unsteady."),
         ("resonance", "Resonance", "Resonance", 0, 100, 50, "percent", 1, P,
          "Resonance: how long the open strings ring, plucked, left ringing or moved by the other strings. 0 "
@@ -267,7 +267,7 @@ to_engine(articulation, "articulation", 1100, 400)
 
 label([46, 124, 52, 12], "QUALITY")
 quality = ui("live.tab", [48, 138, 46, 17], "quality", "tab", raw=dict(annotation=(
-    "Quality: Full computes the strings at twice the sample rate. Eco does not: about a fifth less CPU, a "
+    "Quality: Full computes the strings at twice the sample rate. Eco does not: about a quarter less CPU, a "
     "slightly rougher attack. Above 70 kHz both are the same.")))
 quality.parameter("Quality", options=["Full", "Eco"], initial=0)
 to_engine(quality, "eco", 1220, 400)

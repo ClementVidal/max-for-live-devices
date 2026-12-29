@@ -71,14 +71,17 @@ loudness and one note to the next, in the recordings as on any instrument.
 
 ### The pluck
 
-Set by hand until the engine's notes and the recorded ones agreed; `../test/test_pizz.py` checks it.
+Since 2.1, set by a search on the spectra of 349 recorded notes, then by hand: see "The pluck" in `../DEVELOPMENT.md`; `../test/test_pizz.py`
+checks it. What the recordings show:
 
 - **The finger**: a string that slips off it slowly has fewer high partials. Plucked against bowed notes of the same instrument, which
-  share its body, give a time of 2.4 ms for the double bass, 0.32 ms for the cello and 0.12 ms for the violin, at a medium strike.
+  share its body, give a time of 2.4 ms for the double bass, 0.32 ms for the cello and 0.12 ms for the violin, at a medium strike, with one
+  lowpass; with the two of 2.1, the settings are 3.6, 0.41 and 0.12 ms.
+- **The knock**: in the first 50 ms there is more between the partials than any string gives: a short, dull noise, the body struck.
 - **The decay**: partials die fast, then slowly, as the string moves in two directions that the bridge does not feel alike. At the
   bottom 9 dB a second on the double bass, 23 on the cello and 35 on the violin, from the string alone; then more, the higher the partial.
 - **The stiffness**: partial n is sharp by n^2 B / 2 of its frequency. From the median over the notes of each string, B is 0.7 to 3.3e-5 on the double bass
-  (0.2e-5 on its G string), 1.0 to 1.3e-5 on the cello, 0.7 to 6e-5 on the violin. One value is used for the four strings: 1.1e-5, 1.1e-5 and 1.5e-5. The notes
+  (0.2e-5 on its G string), 1.0 to 1.3e-5 on the cello, 0.7 to 6e-5 on the violin. One value is used for the four strings: 0.9e-5, 1.0e-5 and 1.7e-5. The notes
   scatter a lot around it, and the shift is under 10 cents at the 24th partial.
 - **No glide, no buzz**: hard plucks do not start sharp (under 5 cents), and die as soft ones do.
 

@@ -14,15 +14,15 @@ from genexpr_to_c import translate  # noqa: E402
 FOLDER = Path(tempfile.mkdtemp(prefix="bowed"))
 
 
-def build(name="host", flags=()):
-    (FOLDER / "codebox.h").write_text(translate(engine.codebox(), engine.SLOTS))
+def build(name="host", changes=()):
+    (FOLDER / "codebox.h").write_text(translate(engine.codebox(changes), engine.SLOTS))
     exe = FOLDER / name
-    subprocess.run(["gcc", "-O2", "-w", *flags, "-I", FOLDER, "-o", exe, HERE / "host.c", "-lm"], check=True)
+    subprocess.run(["gcc", "-O2", "-w", "-I", FOLDER, "-o", exe, HERE / "host.c", "-lm"], check=True)
     return exe
 
 
-def run(exe, events, rate=48000, channels=2):
-    out = subprocess.run([exe, str(rate)], input=events, text=False if isinstance(events, bytes) else None,
-                         stdout=subprocess.PIPE, check=True).stdout if isinstance(events, bytes) else \
-        subprocess.run([exe, str(rate)], input=events.encode(), stdout=subprocess.PIPE, check=True).stdout
+def run(exe, events, rate=48000, channels=2, seed=None):
+    """seed: another draw of the noise, as if the device had been running for a while."""
+    args = [exe, str(rate)] + ([] if seed is None else [str(seed)])
+    out = subprocess.run(args, input=events if isinstance(events, bytes) else events.encode(), stdout=subprocess.PIPE, check=True).stdout
     return np.frombuffer(out, np.float32).reshape(-1, channels)

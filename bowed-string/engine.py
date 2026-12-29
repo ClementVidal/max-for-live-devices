@@ -45,15 +45,21 @@ STRINGS = dict(
 #     strike; PD: how far from the bridge it is (m)
 #   TILT: share of the pull that is up and down; CU: how much the bridge feels that direction, 1 being as much as the
 #     other; APART: how much longer the string is in that direction
-#   PINH: inharmonicity of a plucked string; PLO PHI: its losses, in dB a second, at the bottom and at PFH Hz; POFF: more
-#     when the left hand lets go
+#   PINH: inharmonicity of a plucked string; POFF: more losses when the left hand lets go, in dB a second
+#   PLO PHI: losses across, in dB a second, at the bottom and, added to it, above PFH Hz; QLO QHI: the same up and down;
+#     times (pitch / pitch of the open string) to the power PEXP
+#   PSOFT: a second lowpass on the finger's force (Hz). Both lowpasses are 2^PUP faster an octave higher
+#   KN: strength of the knock on the body; KF KH: its lowpass and highpass (Hz); KD: time it takes to fall (s)
 INSTRUMENTS = dict(
     violin=dict(LO=55, HI=100, STEP=7, LEN=.328, HAIR=7.9, HILO=82, LOWF=1, LOWB=0, LOWV=0, SAG=0, TUNEH=.12, TUNEL=0, GAIN=3.4,
-                PF=1.4, PT=1.2e-4, PTV=.7, PD=.08, CU=.25, TILT=.7, APART=.002, PINH=1.5e-5, PLO=35, PHI=270, PFH=3000, POFF=300),
+                PF=1.4, PT=1.2e-4, PTV=.58, PD=.075, CU=.25, TILT=.39, APART=.002, PINH=1.7e-5, POFF=300, PUP=1, PEXP=.32,
+                PLO=48, PHI=710, PFH=2800, QLO=7.2, QHI=360, PSOFT=1300, KN=.11, KF=630, KH=130, KD=.013),
     cello=dict(LO=36, HI=91, STEP=7, LEN=.69, HAIR=10, HILO=72, LOWF=1, LOWB=0, LOWV=0, SAG=0, TUNEH=0, TUNEL=0, GAIN=1.5,
-               PF=3.5, PT=3.2e-4, PTV=.5, PD=.19, CU=.35, TILT=.7, APART=.002, PINH=1.1e-5, PLO=23, PHI=120, PFH=2000, POFF=300),
+               PF=3.5, PT=4.1e-4, PTV=.27, PD=.18, CU=.35, TILT=.52, APART=.002, PINH=1e-5, POFF=300, PUP=.15, PEXP=.83,
+               PLO=38, PHI=177, PFH=3000, QLO=6.3, QHI=100, PSOFT=700, KN=1, KF=1900, KH=120, KD=.04),
     bass=dict(LO=28, HI=79, STEP=5, LEN=1.06, HAIR=28, HILO=60, LOWF=.3, LOWB=.06, LOWV=1.2, SAG=1, TUNEH=0, TUNEL=-.12, GAIN=.46,
-              PF=12, PT=2.4e-3, PTV=.6, PD=.22, CU=.25, TILT=.5, APART=.002, PINH=1.1e-5, PLO=9, PHI=100, PFH=1200, POFF=300))
+              PF=12, PT=3.6e-3, PTV=.68, PD=.22, CU=.25, TILT=1.9, APART=.002, PINH=9e-6, POFF=300, PUP=.4, PEXP=.45,
+              PLO=30, PHI=200, PFH=1600, QLO=13, QHI=60, PSOFT=360, KN=2.6, KF=440, KH=200, KD=.036))
 for _k, _s in STRINGS.items():
     _i = INSTRUMENTS[_k]
     _s["FOPEN"] = [440 * 2 ** ((n - 69) / 12) for n in _s["OPEN"]]
@@ -144,7 +150,8 @@ BODY = dict(violin=[
 #                of Bite, swa swt: how much and how long the start is held back, rest: 1 when the finger's
 #                pressure is gone but the pad is held, tremt: time to the next tremolo stroke, splen: length
 #                of a spiccato stroke
-#   the pluck    pzt: time since, pza: strength (N), pzl: time the string takes to slip off the finger
+#   the pluck    pzt: time since, pza: strength (N), pzl: time the string takes to slip off the finger,
+#                pzs: how sharp the finger is (Bite; 1: as recorded)
 #   the pad      seed: share of the strike that still stands for the pressure, seen: 1 when a pressure has
 #                come, psm: pressure, smoothed, sref: slide where the finger landed (0-127), bsm: bend,
 #                smoothed, blow: its slow average, fv: how much the finger rocks around it
@@ -155,7 +162,7 @@ BODY = dict(violin=[
 #                playable range, vforce: speed that the force goes with, vib and drift: added to the pitch
 PLAYER = dict(
     v1=0, v2=0, tauv=.02, cur=-1, chan=0, cs=3, dir=-1, bowing=0, tnote=9, nvel=.6, acc=0, tremt=0, splen=.15,
-    pzt=9, pza=0, pzl=.001, tset=9, swa=0, swt=.05, idle=9, vibenv=0, vph=0, np=0, nvw=0, nfw=0, nrw=0,
+    pzt=9, pza=0, pzl=.001, pzs=1, tset=9, swa=0, swt=.05, idle=9, vibenv=0, vph=0, np=0, nvw=0, nfw=0, nrw=0,
     ce=.5, cp=.5, cv=.5, seed=1, seen=0, psm=0, bsm=0, blow=0, fv=0, sref=64, rest=0, born=0, wake=0,
     bpos=.1, shape=0, pr=0, vforce=0, vib=0, drift=0)
 STATE, TYPE, INST = list(PLAYER), list(TYPES), [k for k in INSTRUMENTS["cello"] if k != "HAIR"]
@@ -165,7 +172,10 @@ TL = .654           # torsional losses
 CONST = dict(
     SOFT=.4, BITE=6., BSPEED=.5, BSHELF=3., LASTSLOT=SLOTS - 1, DL=DL, DLMAX=DL - 4, VC=.742, HMAX=.345, HC=3e-5,
     HSCALE=1024 / .345, TL=TL, TD=(1 - TL) / TL, TR=.867, PLSIZE=4 * len(STATE), STSIZE=12 * len(TYPE), INSIZE=3 * len(INST),
+    VT=.2, VS=.7, VP=.25, VA=.5, VL=.25, VK=.6,    # how much two plucks differ, Human at its middle: see the pluck in engine.genexpr
     TONE=9.6, TONEP=14., HIGH=.5, SHORT=.7, LEVEL=.25, KNEE=.6, DIRECT=1.)
+
+DEEP = 40           # resonances of the body that run at half the rate: up to 1.5 kHz (double bass) or 2.5 kHz (violin)
 
 
 def body(modes):
@@ -214,26 +224,34 @@ READ = """	dix = wp - {i}_k + 1.0; dix = dix < 0.0 ? dix + @DL@.0 : dix;
 	{i}_r = {i}_q; {i}_q = {i}_p; {i}_p = newest;"""
 
 
-def codebox():
-    """engine.genexpr with its blocks repeated, its @words replaced and its comments taken out."""
+def codebox(changes=()):
+    """engine.genexpr with its blocks repeated, its @words replaced and its comments taken out. changes: pairs of texts, the
+    second put in place of the first (test/test_port.py)."""
     # a table of each instrument side by side: BF of the violin is BF0, of the cello BF1, of the double bass BF2
     beside = lambda t: {"%s%d" % (k, i): v for i, n in enumerate(INSTRUMENTS) for k, v in t[n].items()}
     tables = dict(string=dict(X=[0] * 4), type=TYPES, instrument=dict(X=[0] * 3), bridge=beside(BRIDGE),
                   body=beside({k: body(v) for k, v in BODY.items()}), slot=dict(X=[0] * SLOTS), four=dict(IN=["xa", "xb", "xc", "xd"]))
+    tables["deep"] = {k: v[:DEEP] for k, v in tables["body"].items()}
+    tables["high"] = {k: v[DEEP:] for k, v in tables["body"].items()}
+    start = dict(high=DEEP)                               # $i goes on where "deep" stops
     out: list[str] = []
     block: list[str] = []
+    first = 0
     table: dict = {}
     source = (HERE / "engine.genexpr").read_text()
+    for old, new in changes:
+        assert source.count(old) == 1, old
+        source = source.replace(old, new)
     source = re.sub(r"@pick\((\w+)\)", r"(ins < 0.5 ? $\g<1>0 : (ins < 1.5 ? $\g<1>1 : $\g<1>2))", source)
     source = re.sub(r"@ins\((\w+)\)", lambda m: "peek(inst, ins * %d.0 + %d.0)" % (len(INST), INST.index(m[1])), source)
     for line in source.split("\n"):
         s = line.strip()
         if s.startswith("//#each"):
-            table, block = tables[s.split()[1]], []
+            table, block, first = tables[s.split()[1]], [], start.get(s.split()[1], 0)
         elif s == "//#end":
             for i in range(len(next(iter(table.values())))):
                 row = re.sub(r"\$([A-Z]+[0-9]?)", lambda m: table[m[1]][i] if isinstance(table[m[1]][i], str) else number(table[m[1]][i]), "\n".join(block))
-                out.append(row.replace("$i", str(i)))
+                out.append(row.replace("$i", str(first + i)))
             table = {}
         else:
             (block if table else out).append(line)
@@ -262,7 +280,7 @@ def codebox():
                   lambda m: READ.format(r=m[1], b=m[2], i=m[3]), text)
     text = re.sub(r"@weights (\w+) (\w+) (\w+);", lambda m: WEIGHTS.format(b=m[1], i=m[2], d=m[3]), text)
     text = re.sub(r"@([A-Z0-9]+)@", lambda m: (str(CONST[m[1]]) if isinstance(CONST[m[1]], int)
-                                             and m[1] not in ("LEVEL", "DIRECT", "KNEE", "TONE", "TONEP", "HIGH", "SHORT", "SOFT", "BITE", "BSPEED", "BSHELF") else number(CONST[m[1]])), text)
+                                             and m[1] not in ("LEVEL", "DIRECT", "KNEE", "TONE", "TONEP", "VT", "VS", "VP", "VA", "VL", "VK", "HIGH", "SHORT", "SOFT", "BITE", "BSPEED", "BSHELF") else number(CONST[m[1]])), text)
     # comments and indentation stay in engine.genexpr: the codebox only needs the code
     lines = [x.strip() for x in text.split("\n")]
     return "\n".join(x for x in lines if x) + "\n"

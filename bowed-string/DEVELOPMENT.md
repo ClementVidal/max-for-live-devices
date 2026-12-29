@@ -17,8 +17,8 @@ How the device is built and how its pieces work together. For what it does, see
   recorded notes, and the bodies and plucks fitted to them. See its README.
 - `test/`:
   - `test_device.py`: the built `.amxd` (wiring, ranges, banks, layout). Repo's `.venv`.
-  - `test_port.py`: with the prototype's body, the cello bows like the C prototype.
-  - `test_pizz.py`: plucked strings against the recorded ones, and every way of playing them; the change of instrument.
+  - `test_port.py`: with the prototype's body and without its shortcuts, the cello bows like the C prototype, sample by sample.
+  - `test_pizz.py [violin|cello|bass]`: plucked strings against the recorded ones, and every way of playing them; the change of instrument.
   - `test_pads.py`: what each pad gesture does to the sound.
   - `test_range.py violin|cello|bass`: 15 notes x 5 pressures x 3 slides, in tune and on time.
   - `test_poly.py`: chords, each finger's independence, note stealing, 400 random notes.
@@ -64,7 +64,7 @@ The names in brackets mark the places in `engine.genexpr`; its header says what 
 
 - **16 samples in one go** `[BLOCK]`: with no sound coming in, nothing has to be computed sample by sample. On the
   first of every 16 samples the engine makes all 16 and keeps them in `bufl` and `bufr` (since 1.7). No
-  latency is added, as the players only move every 16 samples anyway. The gain is in the state (strings,
+  latency comes from it, as the players only move every 16 samples anyway. The gain is in the state (strings,
   bridge, the 62 resonances of the body): fetched and stored once instead of 16 times.
 - **Only the newest value is read** `[WINDOW]` from a delay line; the three others of the interpolation were read
   on the turns before and are kept (`WEIGHTS` and `READ` in `engine.py`).
@@ -92,7 +92,7 @@ Tried and dropped, because slower or no faster:
   than the few multiplications they replace;
 - the two past values of a body resonance taking turns, to write one instead of two: up to 40 % slower;
 - keeping the weights of strings that do not move, fewer divisions, the bridge's sum in pairs: 0 to 5 %,
-  within the noise, and no longer the same samples.
+  within the noise, and no longer the same samples (the first two pay since 2.1: see below).
 
 What is left, for one note: body about a quarter, players and string control about a quarter, bridge 10
 to 20 %, the rest strings and bow. Going further means changing the sound (fewer resonances, or the low
@@ -113,20 +113,68 @@ Three instruments and a better pluck cost about as much as 1.7 did. Share of one
 A chord of plucked notes costs more than it did, as each string now vibrates in two directions, but less than a bowed one. The body has 62
 resonances, as in 1.7. Not measured in Live or on Push.
 
+### Since 2.1
+
+Cycles of a 2.1 GHz Xeon for 16 samples at 48 kHz (1 % of a core is 7000), best of nine runs, against 2.0. The pluck has
+grown meanwhile, which costs 2 to 4 %.
+
+| | Plain C, gcc -O2 -march=native | As gen~, AVX2 | As gen~, without |
+|---|---|---|---|
+| One note, bowed | 8250 -> 6960, -16 % | -11 % | -16 % |
+| Four notes, bowed | 12370 -> 11390, -8 % | -10 % | -13 % |
+| One note, plucked twice a second | 7470 -> 6250, -16 % | -12 % | -13 % |
+| Four notes, plucked twice a second | 10970 -> 10070, -8 % | -8 % | -9 % |
+
+What it comes from. Unlike the changes of 1.7, these three alter the sound, by less than one draw of the noise does to the next
+(1.7 dB between two takes of the same note, by third of octave; 0.1 dB in most thirds of octave between 2.0 and 2.1, 0.8 at most, just after the bow leaves):
+
+- **A string that stays put is not measured again** `[STILL]`: its interpolation weights are made once a pass, or every other sample
+  when its pitch or its bow moves; its torsion once a pass. Strings without a bow used to follow the bow's place, so none ever stayed put:
+  they now follow it from afar, by whole turns, and are read without weights. A bow that lands must be at its right place
+  at once: letting it glide there from the old one doubled the failures on the hardest high notes.
+- **The 40 lowest resonances of the body run at half the rate** `[HALF]`, up to 1.5 to 2.5 kHz. Their response stays within 0.4 dB up to 13 kHz.
+  All the sound is two samples late (0.04 ms).
+- **Constants and divisions out of the loops** `[KEPT]`.
+
+`test_port.py` takes these shortcuts out (`EXACT`) and finds the C prototype again to 2e-7, sample by sample.
+
+Tried and dropped: body or bridge sums in pairs (28 % faster alone, nothing in the engine), a separate branch for the strings that
+are not played (nothing), torsion read between two samples by a line instead of a curve (2 %, but the double bass loses its highest notes).
+Measure in the whole engine, never a piece alone.
+
+Eco takes 20 to 30 % less than Full. What is left: body 25 %, bridge 10 to 15 %, stiffness 4 to 8 %, friction 4 to 11 %.
+
 ## The pluck
 
 A string held aside and let go moves as one at rest that gets the opposite force all at once: that is what the engine
 does, so no time is lost pulling. What makes the sound:
 
-- **The slip** off the finger: not a sudden release but a lowpass, 2.4 ms on the double bass, 0.32 ms on the cello, 0.12 ms on the violin,
-  found by comparing plucked and bowed recordings of the same instrument, which share its body. A stronger strike is faster.
+- **The slip** off the finger: not a sudden release but two lowpasses in a row, one set by a time (`PT`: 3.6 ms on the double bass, 0.41 ms on
+  the cello, 0.12 ms on the violin), one by a frequency (`PSOFT`). A stronger strike is faster, and so is a higher note.
 - **Two directions**: across, which the bridge feels fully, and up and down, which it feels less, with a slightly different length. The
-  first gives the attack, the second the long end: this is what makes the double decay of real plucked notes.
-- **The losses** follow the recorded notes: `test_pizz.py` finds a median gap of 0.6 dB on the double bass, 0.9 on the cello, 1.7 on
-  the violin, over the first 0.8 s.
-- **The stiffness** (`PINH`) too: the recorded strings are up to 9 times less stiff than those the bow plays (`INH`: published values
+  first gives the attack, the second the long end. Each has its own losses, which rise with frequency up to a plateau (`PLO PHI`, `QLO QHI`):
+  this is what makes each partial fall fast, then slowly, as on real strings.
+- **The knock**: a short noise straight into the body, below 440 Hz on the double bass, 630 Hz on the violin, 1.9 kHz on the cello, stronger for strong plucks. The hand, the string and the
+  wood make it, no string model does. Without it the note sounds plucked by nobody.
+- **No two alike**: slip, place, angle, knock and losses vary from one pluck to the next, by Human (`VT VS VP VA VK VL`). Eight takes of one note
+  differ by 1 to 4 dB above 1 kHz and 1 dB in level.
+- **Bite** makes the slip and the knock sharper or softer (`pzs`).
+- **The stiffness** (`PINH`): the recorded strings are up to 9 times less stiff than those the bow plays (`INH`: published values
   for the cello, a choice for the two others, which the bow was tuned with).
 - **The next pluck**: the finger that comes back silences the string over 4.8 ms. Cutting it at once clicked by 18 dB.
+
+How it was set: 349 recorded notes (loud and medium, each on the string the engine takes for it), by third of octave, in five windows from the first 20 ms to 450 ms after the pluck. A search
+(CMA-ES, 500 tries for each instrument) brought the settings close; they were then rounded, and corrected where other measures got worse:
+the way partials die (`test_pizz.py`), and for the double bass the distance to the recordings in the features of YAMNet, a public
+network that recognizes sounds. Set by the search alone, the double bass was closer in spectrum (3.9 dB) and further for the network (3.1).
+
+| Mean gap to the recordings, by band and window | 2.0 | 2.1 | Half of the recordings against the other half |
+|---|---|---|---|
+| Violin | 6.3 dB | 5.5 dB | 4.4 dB |
+| Cello | 5.5 dB | 4.3 dB | 3.6 dB |
+| Double bass | 4.7 dB | 4.4 dB | 3.5 dB |
+
+For the network, on loud notes of the double bass: 5.4 for 2.0, 2.7 for 2.1, 0.9 for one of the two recorded sets against both.
 
 Looked for in the recordings and not found: a pitch that starts high (under 5 cents), and a decay that depends on the
 loudness. So there is no buzz against the fingerboard in the model: the instruments recorded do not have it. A jazz
@@ -161,6 +209,7 @@ All the credit goes to these researchers. Full references and links are in the m
 | Smith, Woodhouse 2000 | The friction curve `0.4 exp(-v/0.01) + 0.45 exp(-v/0.1) + 0.35` and the rosin's temperature, simplified to one state (`yieldt`) |
 | Schelleng 1973 | Bow force `pr`, set relative to the largest one that keeps the string in regular motion |
 | Beigi, Conneely 2026 (preprint) | More force at the start of a note than after it (`tset`) |
+| Woodhouse, *Euphonics* (5-4, 7-3, 7-4, 12-3); Chadefaux, Le Carrou, Fabre, Daudet 2012 | What a plucked string gets from the finger, why its partials die in two stages, what the body adds |
 | Demoucron 2010 | Bow speed and force curves of the short strokes (sautillé for Spiccato, and martelé). Spiccato's speed stays under 0.76 m/s, their mean at forte (figure 4): faster, the bow only slides and the note is silent |
 
 Read again for 1.5: Mansour in full, Demoucron in full, Beigi and Conneely's parts on the string and the
@@ -178,6 +227,7 @@ Not from a paper: all that "What is modelled and what is shaped" lists as added.
 - The build prints one GraphWarning about the Push bank objects: MaxPyLang does not know that
   `live.banks` acts on Push.
 - CPU: see "Performance". The user runs the device in Live and on Push 3 standalone and finds the CPU
-  fine; the figure there was not noted, and 1.7 and 2.0 were not measured there.
+  fine; the figure there was not noted, and 1.7, 2.0 and 2.1 were not measured there.
 - Double bass, F0 to B0, pressed fully against the bridge: up to half a semitone flat (4 of the 225 notes of `test_range.py`).
+- Violin, the highest notes (91 to 100), pressed hard: about 1 in 15 sounds an octave wrong or off, as in 2.0 (180 tries).
 - The bodies are one violin, one cello and one double bass, each through one microphone.

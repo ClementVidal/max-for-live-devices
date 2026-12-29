@@ -37,11 +37,11 @@ def recorded(ins, every=1):
             and STRINGS[ins].index(q["string"]) == string_of(ins, q["midi"])][::every]
 
 
-def play(exe, ins, note, velocity, seconds=1.7, body=0, sets=()):
+def play(exe, ins, note, velocity, seconds=1.7, body=0, sets=(), seed=None):
     ev = ["0 set " + s for s in ("human 0", "bownoise 0", "vibrato 0", "width 0", "instrument %d" % INSTRUMENTS.index(ins),
                                  "articulation 2", "bodymix %g" % body, *sets)]
     ev += [".1 midi 145 %d %d" % (note, velocity), "%f end" % (.1 + seconds)]
-    return host.run(exe, "\n".join(ev) + "\n", SR)[:, 0].astype(float)
+    return host.run(exe, "\n".join(ev) + "\n", SR, seed=seed)[:, 0].astype(float)
 
 
 def partials(y, f0):
@@ -127,7 +127,15 @@ def above(x, a, b, cut=2000):
     return 20 * np.log10(np.sqrt((np.fft.irfft(s, len(y)) ** 2).mean()) + 1e-9)
 
 
-def ways(ins):
+def own(x, a, b, n):
+    """dB of the first three partials of note n: an open string that rings along, a fifth or an octave away, does not count."""
+    y = x[int(a * SR):int(b * SR), 0]
+    s = np.abs(np.fft.rfft(y * np.hanning(len(y)), 1 << 17)) * 4 / len(y)
+    f = np.arange(1, 4) * 440 * 2 ** ((n - 69) / 12) * (1 << 17) / SR
+    return 10 * np.log10(sum(s[int(k * .985):int(k * 1.015) + 1].max() ** 2 for k in f) + 1e-12)
+
+
+def ways(exe, ins):
     row = host.engine.INSTRUMENTS[ins]
     lo, hi = row["LO"], row["HI"]
     notes = np.linspace(lo, hi - 12, 12).round().astype(int)
@@ -143,8 +151,8 @@ def ways(ins):
     # not an octave or a fifth of an open string: those ring on by themselves, as on the real thing
     n = lo + 13
     p = pads(ins); p.on(.1, n, 100); a = p.play(1.); p = pads(ins); p.on(.1, n, 100); p.off(.4, n); b = p.play(1.)
-    check(ins + ": the finger stops the note", db(b, .6, .7) < db(a, .6, .7) - 6 and db(b, .6, .7) < db(b, .1, .2) - 30,
-          "200 ms after the release: %.0f dB, held: %.0f dB" % (db(b, .6, .7), db(a, .6, .7)))
+    check(ins + ": the finger stops the note", own(b, .6, .7, n) < own(a, .6, .7, n) - 6 and db(b, .6, .7) < db(b, .1, .2) - 30,
+          "200 ms after the release: %.0f dB, held: %.0f dB" % (own(b, .6, .7, n), own(a, .6, .7, n)))
 
     r = []
     for v in (20, 70, 120):
@@ -161,6 +169,22 @@ def ways(ins):
     before, during, after = above(x, .45, .5), above(x, .5, .505), db(x, .6, .7) - db(x, .4, .5)
     check(ins + ": plucking a string that rings does not click", during < before + 12 and after < -10,
           "above 2 kHz: %.0f dB, then %.0f; the old note %.0f dB lower" % (before, during, after))
+
+    # with Human, eight plucks of the same note differ, but not in loudness or in pitch to be noticed; without it they are the same
+    def eight(human):
+        with ThreadPoolExecutor(4) as pool:
+            return list(pool.map(lambda k: play(exe, ins, n, 90, .4, 1, ["human %g" % human], seed=k), range(8)))
+    r = []
+    for human in (0, .5):
+        x = [y[:, None] for y in eight(human)]
+        r.append((np.std([above(y, .1, .2, 1000) for y in x]), np.std([db(y, .1, .25) for y in x])))
+    check(ins + ": with Human no two plucks are alike", r[1][0] > r[0][0] + .4 and r[1][1] < 2.5 and r[0][1] < .5,
+          "spread above 1 kHz: %.1f dB, %.1f without; of the level: %.1f dB, %.1f without" % (r[1][0], r[0][0], r[1][1], r[0][1]))
+
+    # the first note out of silence starts like those that follow it, knock included
+    p = pads(ins); p.on(.1, n, 100); p.off(.4, n); p.on(1., n, 100); p.off(1.3, n); p.on(4.5, n, 100); x = p.play(5.)
+    r = [above(x, t, t + .06, 1000) - db(x, t, t + .06) for t in (.1, 1., 4.5)]
+    check(ins + ": the first note starts like the next ones", np.ptp(r) < 4, "share above 1 kHz: " + " ".join("%.1f dB" % q for q in r))
 
     # as fast as fingers go, on every string at once
     p = pads(ins, "0 set voices 4")
@@ -193,7 +217,7 @@ def main():
     exe = host.build("pizz")
     for ins in names:
         ring(exe, ins)
-        ways(ins)
+        ways(exe, ins)
     change()
     return test_pads.failed
 

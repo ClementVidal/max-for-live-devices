@@ -5,6 +5,11 @@ One entry per version (`VERSION` in `build.py`), newest first. The workflow
 release: keep the format `- **<VERSION>** (date): ...`, with details in a sub-list indented by
 two spaces. Up to 1.7 the device was called Cello.
 
+- **2.1** (2026-12-29): a more natural Pizzicato, and less CPU.
+  - Pizzicato sounds less synthetic, on the double bass above all. The string leaves the finger more smoothly, each harmonic dies fast then slowly, and the wooden body gives a short, dull knock, all set on some 350 recorded notes.
+  - No two plucks are alike any more: where the finger is, how it slips, how the note dies. Human sets how much; at 0 % they are the same.
+  - In Pizzicato, Bite also changes how sharp the finger and the knock are, so it is as strong on the new sound.
+  - Lighter on the processor, measured outside Live: about a seventh less for one note, a tenth less for four. Bowed notes sound the same as in 2.0. With Quality on Eco, a quarter less than on Full.
 - **2.0** (2026-12-29): Cello becomes Bowed String, with a violin, a cello and a double bass.
   - A new menu, Instrument, chooses between the three. Each has its own strings, bridge, body, bow and range: G2 to E6 for the violin, C1 to G5 for the cello, E0 to G4 for the double bass.
   - Pizzicato is new, and made first for the double bass: the way the finger lets go of the string, the ring of the note and its end follow recordings of real instruments. A string that rings can be plucked again without a click, and letting go of the key stops the note as the left hand does.

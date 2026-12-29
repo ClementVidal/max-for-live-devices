@@ -18,7 +18,7 @@ sinh slide smoothstep splat sqrt step sub switch t60 t60time tan tanh train tria
 wave wrap xor""".split())
 FUNCS = set("abs clamp cos exp exp2 floor max min noise peek poke pow sin sqrt".split())
 # coefficients, written in the setup sample only, which makes no sound
-SETUP = re.compile(r"gsum|(g[cab]|m[lrab])\d+|hk|tonek")
+SETUP = re.compile(r"gsum|(g[cab]|m[lrab])\d+|hk|tonek|kfall|khigh")
 CONSTS = set("pi twopi halfpi samplerate".split())
 
 
