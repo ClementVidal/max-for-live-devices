@@ -157,6 +157,7 @@ If the lowest notes of the double bass are not on the pads, go down an octave or
 - To bring a note in from silence, touch the pad lightly, then press little by little.
 - If soft notes are hard to hold, raise Curve.
 - A note that starts too slowly was struck softly: strike harder, or raise Bite.
+- For a brighter sound, raise Position or slide towards the bridge; for a rounder one, play softer or lower Position.
 - The device has no reverb. These instruments are heard in a room: add Live's Hybrid Reverb after it.
 - If the CPU is short, set Quality to Eco first.
 
@@ -196,6 +197,11 @@ not theirs.
   bodies, the release of the finger, the knock of the body and the way a plucked note dies were measured. L. Fritts, *University of
   Iowa Musical Instrument Samples*. No recording is in the device.
   [theremin.music.uiowa.edu](https://theremin.music.uiowa.edu/MIS.html)
+- **A check on other instruments**: an old and a modern violin, cello and double bass, recorded with 32 microphones all
+  around in a room without echo. They served to check the bodies, and to see how much the sound differs from one side to the other.
+  No recording and no number of theirs is in the device. D. Ackermann, F. Brinkmann, S. Weinzierl, *A Database with
+  Directivities of Musical Instruments*, Journal of the Audio Engineering Society, 2024.
+  [doi.org/10.17743/jaes.2022.0128](https://doi.org/10.17743/jaes.2022.0128)
 - **What makes a pluck sound real**: how the string leaves the finger, and why its harmonics die fast, then slowly.
   J. Woodhouse, *Euphonics: the science of musical instruments*, web textbook. [euphonics.org](https://euphonics.org).
   D. Chadefaux, J.-L. Le Carrou, B. Fabre, L. Daudet, *Experimentally based description of harp plucking*, Journal of
@@ -209,6 +215,7 @@ not theirs.
 
 Up to 1.7, the device was called Cello and was a cello only.
 
+- **2.2**: bodies closer to the real instruments: a softer treble, which opens when you play louder, and a wider stereo. Everything sounds darker than in 2.1: raise Position for more brightness.
 - **2.1**: a more natural Pizzicato, on the double bass above all; no two plucks are alike, as Human sets. Lighter on the processor.
 - **2.0**: the violin and the double bass, with the menu Instrument; a new Pizzicato, where Bite and Position now count; a new body for the cello, which sounds more open; the banks on Push are arranged differently.
 - **1.7**: new Volume control, at the end of the Tone group; the names are closer to their controls and line up. Lighter on the processor.

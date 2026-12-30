@@ -23,7 +23,8 @@ instruments by the people named here; the credit is theirs. The device does not 
 - `bridges.json`: 16 resonances each: `BF` (Hz), `BQ`, `BY` (peak, m/s/N). Fitted to the published curves within 2.2 dB rms
   (violin), 1.0 (viola), 1.5 (cello), 1.9 (double bass). `relative`: only the ratios between the peaks are known.
 - `notes.json`: 1089 bowed notes: `string`, `dyn` (pp, mf, ff), `midi`, `f0`, length, level (dB), and `partials`: the share of
-  each of the first 40, in dB.
+  each of the first 100, in dB (all of the first 40 together: 0 dB). null: lost in the noise, as are those after the last one given.
+  `treble`: all that sounds in each third of octave from 2 to 16 kHz, partials and hiss, against the whole note, in dB.
 - `pizz.json`: 790 plucked notes: `string`, `dyn`, `midi`, `f0`, `B` (inharmonicity, rough), `level` (dB); then, for each partial, its
   frequency (`fs`), its level in dB at each of the `times` after the attack (`levels`) and the level between the partials (`noise`).
 - `extract/`: `fetch.sh` downloads the sources; `strings.py`, `bridges.py`, `notes.py` and `pizz.py` make the four files again.
@@ -58,16 +59,38 @@ instruments by the people named here; the credit is theirs. The device does not 
 ### The body
 
 `extract/body.py` plays every recorded note, bowed and plucked, with the engine without its body. What the recording has more
-or less, partial by partial, is the curve that 62 resonances are fitted to. Median error over the partials:
+or less, partial by partial, is the curve of the body. In the treble more and more partials are lost in the noise. Up to 2.1 they
+were left out, which kept the strongest ones and made the bodies too bright up there: 7 to 15 dB on all that is heard. Since 2.2 a lost partial counts as "at most the
+noise", the resonances above 3.8 kHz (violin), 2.25 kHz (cello) and 1.75 kHz (double bass) are new, and they are set on all that sounds in each
+band: during a loud note the recordings are 19 dB or more over their own silence, up to 15 kHz, so what is there is the instrument. The resonances
+below are those of 2.0. Another run of the script gives the same curve within 2 to 4 dB in most bands: the draw is another one.
 
-| | Violin | Cello | Double bass |
-|---|---|---|---|
-| Notes used for the fit | 5.7 dB | 6.0 dB | 4.7 dB |
-| Fitted on every other semitone, tried on the rest | 6.3 dB | 6.6 dB | 5.3 dB |
-| The rest, with no body at all | 6.6 dB | 7.2 dB | 5.6 dB |
+Difference of colour between the device and the recordings (root mean square over the thirds of octave where fewer than 15 % of the
+partials are lost; bowed notes):
 
-So the curve gives the colour of the instrument, not the level of each partial: that changes by several dB from one string, one
+| | Violin 2.1 | Violin 2.2 | Cello 2.1 | Cello 2.2 | Double bass 2.1 | Double bass 2.2 |
+|---|---|---|---|---|---|---|
+| Soft [8] | 3.3 dB | 3.6 dB | 3.1 dB | 2.2 dB | 3.5 dB | 3.3 dB |
+| Medium [8] | 4.8 dB | 2.6 dB | 5.1 dB | 2.2 dB | 3.8 dB | 3.2 dB |
+| Loud [8] | 5.6 dB | 2.8 dB | 7.5 dB | 3.7 dB | 5.0 dB | 4.2 dB |
+| Never used: a modern instrument [10] | 6.5 dB | 4.0 dB | 6.4 dB | 4.2 dB | 8.5 dB | 5.2 dB |
+| Never used: an old instrument [10] | 4.7 dB | 3.4 dB | 6.5 dB | 4.0 dB | 7.8 dB | 4.7 dB |
+| Distance for YAMNet, a network that recognizes sounds [8] | 4.3 | 3.7 | 5.8 | 4.4 | 6.6 | 4.9 |
+
+For YAMNet, half of the recordings are at 1.1, 0.7 and 1.6 from the other half: a bowed note of the device is still easily told from a real one.
+
+The curve gives the colour of the instrument, not the level of each partial: that changes by some 5 dB from one string, one
 loudness and one note to the next, in the recordings as on any instrument.
+
+### Left and right
+
+Two microphones 72 degrees apart around the instruments of [10] hear the same partials within 1 dB under 300 Hz, 1.5 to 4 dB around 500 Hz, and
+4.5 to 7 dB above 1 kHz. The device follows this order of size (2 to 3, then 5 to 8 dB; 2.1 had 1 to 5) with gains of its own.
+
+### What is not used
+
+The recordings of [10] are under a licence that forbids commercial use (CC BY-NC-SA 4.0). So nothing of them is in the device or in these
+files, and no setting was fitted to them: they only judge, in the table above. The scripts that did it are not kept here.
 
 ### The pluck
 
@@ -117,3 +140,6 @@ The viola is the closest to the cello, hardly further than one cello string from
    restrictions". <https://theremin.music.uiowa.edu/MIS.html>
 9. M. Demoucron, *The Violinist's Bestiary*, 2010; E. Maestre et al., *Statistical modeling of bowing control applied to
    violin sound synthesis*, 2010.
+10. D. Ackermann, F. Brinkmann, S. Weinzierl, *A Database with Directivities of Musical Instruments*, Journal of the Audio Engineering
+    Society, 2024. <https://doi.org/10.17743/jaes.2022.0128>. The recordings: S. Weinzierl et al., *A Database of Anechoic Microphone Array
+    Measurements of Musical Instruments*, TU Berlin. <https://doi.org/10.14279/depositonce-5861.3>

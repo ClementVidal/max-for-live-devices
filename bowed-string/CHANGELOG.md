@@ -5,6 +5,13 @@ One entry per version (`VERSION` in `build.py`), newest first. The workflow
 release: keep the format `- **<VERSION>** (date): ...`, with details in a sub-list indented by
 two spaces. Up to 1.7 the device was called Cello.
 
+- **2.2** (2026-12-30): bodies closer to the real instruments: a softer treble, a wider stereo.
+  - The treble was too loud, by about 10 dB: from 2 kHz on the double bass, 4 kHz on the cello and 5 kHz on the violin, because of a flaw in the way it was measured. It is now within 4 dB in nearly every band, set on what is really heard in 730 recorded notes. Bowed notes sound less harsh and less electric.
+  - The treble now opens when you play louder, as on real instruments: soft notes are rounder, loud ones brighter.
+  - Left and right differ more above 1 kHz, as they do around a real instrument. In mono nothing is lost. Width still sets how much.
+  - A strong pluck is slightly sharper. Otherwise Pizzicato keeps its character, with the new bodies.
+  - Your sets will sound darker than with 2.1. For more brightness, slide towards the bridge or raise Position.
+  - The controls, the tuning, the bow and the CPU do not change.
 - **2.1** (2026-12-29): a more natural Pizzicato, and less CPU.
   - Pizzicato sounds less synthetic, on the double bass above all. The string leaves the finger more smoothly, each harmonic dies fast then slowly, and the wooden body gives a short, dull knock, all set on some 350 recorded notes.
   - No two plucks are alike any more: where the finger is, how it slips, how the note dies. Human sets how much; at 0 % they are the same.

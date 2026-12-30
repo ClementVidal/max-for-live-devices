@@ -18,7 +18,7 @@ import engine  # noqa: E402
 
 os.chdir(HERE)
 DEVICE = "Bowed String.amxd"
-VERSION = "2.1"
+VERSION = "2.2"
 DESCRIPTION = (f"Bowed String {VERSION}, by MAIIRE. A violin, a cello and a double bass, bowed or plucked, computed in real "
                "time, without samples, up to four notes at once, made for MPE pads (Push 3): pressure draws the bow, slide moves it between fingerboard and "
                "bridge, bending and rocking the finger make glides and vibrato.")

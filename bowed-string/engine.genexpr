@@ -17,6 +17,9 @@
 //       v
 //   BRIDGE         16 resonances, moved by all the strings, moves all the strings: this is how the
 //       |          ones that are not played ring along. Its force goes to the Data "force".
+//       v
+//   AIR            one lowpass (@AIR), which opens when the notes are louder (tone): the treble of a body falls faster than
+//       |          62 resonances can.
 //       v          four samples at a time
 //   BODY           62 resonances, each with a left and a right gain, the 40 lowest at half the rate; then Body,
 //       |          Width, the level, the rounded peaks and Volume. The 16 samples wait in bufl and bufr.
@@ -31,7 +34,7 @@
 // losses are those of the recorded plucked notes, and its two torsion lines hold something else: its second direction of
 // vibration, up and down, which the bridge feels less (cu) and which rings longer: the first is loud and short, the second
 // soft and long, and the two beat together. The body also gets a knock, a short dull noise (knock). With Human, no two
-// plucks are alike: how the finger slips (pz$i, ps$i), where (bb$i), in which direction (ti$i), how fast the note dies
+// plucks are alike (a stronger one is also sharper: PLOUD): how the finger slips (pz$i, ps$i), where (bb$i), in which direction (ti$i), how fast the note dies
 // (vl$i), the knock. A string that still rings is silenced over 5 ms before it is plucked again, or bowed (mu$i, ua$i,
 // ub$i; see "the strings, each with its player").
 //
@@ -184,9 +187,9 @@ History gsum(0); History hbl1(0); History hbl2(0); History hbr1(0); History hbr2
 History ctl(0); History ctlodd(0); History wpos(0); History evread(0);
 History hnheld(0); History hmod(0); History hvoices(0); History hage(0); History hlead(0);
 // the rest: [KEPT] pairs; quiet: seconds of silence; dip: fade around a change of Quality; cover: before a change of Instrument; blank: just after it; dc: slow average of the
-// force, taken away; tone, tonel: the shelf that follows loudness; lev: level by number of bows; vol: Volume
+// force, taken away; tone, tonel: the shelf that follows loudness; air: the lowpass that does too; lev: level by number of bows; vol: Volume
 History hrnp(0); History hrnv(0); History hrnf(0); History hrnr(0); History hletgo(0); History hmutes(1); History hlosso(0); History hresonance(-1);
-History hcurve(-1); History hbent(1); History hactive(-1); History hless(1); History hquiet(1); History hdip(1); History hcover(1); History hblank(0); History hredo(0); History hdc(0); History htone(0); History htonel(0); History hlev(1); History hvol(1); History hgoalvol(1); History hvolume(0);
+History hcurve(-1); History hbent(1); History hactive(-1); History hless(1); History hquiet(1); History hdip(1); History hcover(1); History hblank(0); History hredo(0); History hdc(0); History htone(0); History htonel(0); History hair(0); History hlev(1); History hvol(1); History hgoalvol(1); History hvolume(0);
 History mpress(0); History mslide(0.5); History mbend(0.5);
 
 // ---------------------------------------------------------------- 16 samples at a time
@@ -429,7 +432,7 @@ dt = 16.0 / samplerate; // the length of a pass
 				off = exp(1.4 * lay - 2.5 * bite);
 				@put(pzt, who, 0.0);
 				@put(pza, who, @ins(PF) * (0.03 + 0.97 * nv * nv) * pow(4.0, dynamics - 0.5) * pow(off, 0.15) * (1.0 + 0.12 * human * noise()));
-				@put(pzs, who, pow(off, -0.5));
+				@put(pzs, who, pow(off, -0.5) * exp(@PLOUD@ * (nv - 0.6)));
 				@put(pzl, who, @ins(PT) * pow(@ins(PTV), nv - 0.6) * off * exp(@VT@ * 2.0 * human * noise()));
 			}
 			else if (legato < 0.5) { // a new bow stroke
@@ -612,6 +615,7 @@ dt = 16.0 / samplerate; // the length of a pass
 	}
 	}
 	if (toned > 0.0) { tone = tone + (exp(tones / toned) - 1.0 - tone) * min(1.0, dt / 0.01); htone = tone; }
+	airk = 1.0 - exp(-twopi * @ins(AIR) * pow(max(1.0 + tone, 0.56), @ins(AIRG)) / samplerate); // the treble opens with the loudness
 
 	// --- the strings, each with its player
 	//
@@ -786,9 +790,9 @@ else if (quiet >= 0.5) { // [ASLEEP] half a second after the last string has die
 }
 else {
 	// [BLOCK] the state, copied to local variables: stored again after the loop, under the same names
-	wp = wpos; dcn = hdc; low = htonel;
+	wp = wpos; dcn = hdc; low = htonel; air = hair;
 	kna = hkna; knb = hknb; knc = hknc; knd = hknd;
-	if (blank > 0.5) { dcn = 0.0; low = 0.0; kna = 0.0; knb = 0.0; knc = 0.0; knd = 0.0; }
+	if (blank > 0.5) { dcn = 0.0; low = 0.0; air = 0.0; kna = 0.0; knb = 0.0; knc = 0.0; knd = 0.0; }
 //#each string
 	zin$i = hzin$i; y0$i = hy0$i; y1$i = hy1$i; y2$i = hy2$i; y3$i = hy3$i;
 	lp$i = hlp$i; tp$i = htp$i; tq$i = htq$i; heat$i = hheat$i; slip$i = hslip$i; tact$i = htact$i;
@@ -944,7 +948,7 @@ else {
 			fsum = fsum + ff;
 		}
 		force_b = fsum * share;
-		// no slow push (below 20 Hz), the fade of a change of Quality, the shelf above 1.2 kHz
+		// no slow push (below 20 Hz), the fade of a change of Quality, the shelf above 1.2 kHz, the lowpass of the treble
 		dcn = dcn + (force_b - dcn) * slow;
 		dip = clamp(dip + dipstep, 0.0, 1.0);
 		xx = (force_b - dcn) * dip * dip * (3.0 - 2.0 * dip);
@@ -953,10 +957,10 @@ else {
 			knc = knc + khigh * (knd - knc); xx = xx + knd - knc; knock = knock * kfall;
 		}
 		low = low + (xx - low) * tonek;
-		poke(force, xx + tone * (xx - low), n + 2.0);
+		air = air + (xx + tone * (xx - low) - air) * airk; poke(force, air, n + 2.0);
 		quiet = abs(force_b) < 0.00002 ? quiet + tick : 0.0;
 	}
-	wpos = wp; hdc = dcn; htonel = low; hdip = dip; hknock = knock; hkna = kna; hknb = knb; hknc = knc; hknd = knd;
+	wpos = wp; hdc = dcn; htonel = low; hair = air; hdip = dip; hknock = knock; hkna = kna; hknb = knb; hknc = knc; hknd = knd;
 //#each string
 	hzin$i = zin$i; hy0$i = y0$i; hy1$i = y1$i; hy2$i = y2$i; hy3$i = y3$i;
 	hxg$i = xg$i; hxh$i = xh$i; hw0$i = w0$i; hw1$i = w1$i; hw2$i = w2$i; hw3$i = w3$i;

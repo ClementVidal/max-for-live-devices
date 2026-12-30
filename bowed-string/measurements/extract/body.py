@@ -1,16 +1,26 @@
 """The bodies of engine.py (BODY): what the recorded notes have that the strings of the engine, alone, do not.
 
-    python bowed-string/measurements/extract/body.py violin|cello|bass      (numpy, scipy, gcc)
+    python bowed-string/measurements/extract/body.py violin|cello|bass      (numpy, scipy, gcc; under two minutes)
 
 Every recorded note, bowed (notes.json) and plucked (pizz.json), is played by the engine without its body. For each
-partial, recorded minus played, in dB, is a point on the curve of the body. Its median in each 24th of an octave is what
-62 resonances are fitted to. Prints them as engine.py wants them, about 0 dB on average between 200 Hz and 2.5 kHz.
+partial, recorded minus played, in dB, is a point on the curve of the body.
+
+In the treble many partials are lost in the noise of the recording. Leaving them out, as this script did up to 2.1, keeps
+only the strongest and makes the median partial 10 to 20 dB too loud. A lost partial is a measure too: "at most this much". It counts
+as very low in a median, which is right as long as more than half of the partials are heard.
+
+Three steps. All of the range is fitted with 62 resonances, on the median in each 24th of an octave. Those under SPLIT are
+kept. Above it no resonance can be told from its neighbours: new ones are drawn at random, with gains that follow the
+median by third of octave behind the lowpass of the engine (AIR), and the draw whose peaks and dips are as deep as those of
+real instruments is kept. Then the treble is set twice more, on all that sounds in it: high up, the hiss of the bow and a few
+strong partials are heard, not the median one. Prints them as engine.py wants them, about 0 dB on average between 200 Hz
+and 2.5 kHz.
 
 The strings, the bridge, the finger and the bow of the engine must be right first: the body takes the blame for the rest.
 """
 import json
 import sys
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -23,8 +33,11 @@ from test_pizz import INSTRUMENTS, SR, STRINGS, played, recorded, string_of  # n
 
 N = 62
 LOW = dict(violin=190, cello=70, bass=38)                   # nothing to see under the lowest string
-BOWED_TOP = dict(violin=9000, cello=7000, bass=5000)        # above, the bow's own noise
-PLUCKED_TOP = dict(violin=6500, cello=4500, bass=2600)      # above, the recording's
+SPLIT = dict(violin=3800, cello=2250, bass=1750)            # Hz: fitted resonances below, drawn ones above
+TOP = 14500                                                 # the last resonance
+THIRDS = np.geomspace(2000, 16000, 10)                      # the bands of "treble" in notes.json
+RELIEF = 4.8                                                # dB, spread of the peaks and dips of real bodies in the treble
+LOST = -1e3                                                 # stands for "at most the noise"
 DYNAMICS = dict(pp=.2, mf=.5, ff=.85)
 LOUD = list(DYNAMICS)
 # usual Q: the low modes are broad, as air and wood move a lot (read on the measured bridges), then 20 to 28
@@ -42,52 +55,84 @@ def bowed(exe, ins, q):
     f0 = 440 * 2 ** ((q["midi"] - 69) / 12)
     f0 = max((f0 * 2 ** (c / 1200) for c in np.arange(-40, 41, 2.)), key=lambda f: sum(np.log(1e-14 + s[int(round(f * k / df))]) for k in range(1, 7)))
     p = []
-    for k in range(1, 41):
+    for k in range(1, 101):
         z, w = f0 * k / df, max(2, int(f0 * .03 * min(k, 8) / df * .6))
         if z * 1.03 * df > SR / 2:
             break
         p.append(s[int(z) - w:int(z) + w + 1].sum())
     p = np.array(p)
-    return f0, 10 * np.log10(np.maximum(p, 1e-20) / p.sum()), 20 * np.log10(np.sqrt((y ** 2).mean()) + 1e-9)
+    return f0, 10 * np.log10(np.maximum(p, 1e-20) / p[:40].sum()), 20 * np.log10(np.sqrt((y ** 2).mean()) + 1e-9)
+
+
+def missing(ins, modes):
+    """All that sounds in each third of octave from 2 to 16 kHz: recorded minus played through this body, dB, loud and medium notes."""
+    was, host.engine.BODY[ins] = host.engine.BODY[ins], modes
+    exe = host.build("missing_" + ins)
+    host.engine.BODY[ins] = was
+    notes = [q for d in ("mf", "ff") for q in arco(ins) if q["dyn"] == d][::2]
+
+    def one(q):
+        ev = ["0 set " + s for s in ("vibrato 0", "padpress 0", "width 0", "dynamics %g" % DYNAMICS[q["dyn"]], "instrument %d" % INSTRUMENTS.index(ins))]
+        y = host.run(exe, "\n".join([*ev, ".1 midi 145 %d 80" % q["midi"], "1.5 end"]) + "\n", SR, seed=q["midi"])[int(.7 * SR):, 0].astype(float)
+        s, f = np.abs(np.fft.rfft(y * np.hanning(len(y)))) ** 2, np.fft.rfftfreq(len(y), 1 / SR)
+        return q["treble"] - 10 * np.log10([s[(f >= a) & (f < b)].sum() / s[f > q["f0"] * .7].sum() + 1e-14 for a, b in zip(THIRDS[:-1], THIRDS[1:])])
+    with ThreadPoolExecutor(4) as pool:
+        return np.median(list(pool.map(one, notes)), 0)
+
+
+def arco(ins):
+    """The bowed notes recorded on the string that the engine takes for them, in tune."""
+    row = host.engine.INSTRUMENTS[ins]
+    return [q for q in json.loads((HERE.parent / "notes.json").read_text())[ins] if row["LO"] <= q["midi"] <= row["HI"]
+            and STRINGS[ins].index(q["string"]) == string_of(ins, q["midi"]) and abs(1200 * np.log2(q["f0"] / 440) - 100 * (q["midi"] - 69)) < 60]
 
 
 def points(ins):
-    """(frequency, recorded minus played, note), all of them, each loudness of each kind brought to the same level."""
-    row, exe, sets = host.engine.INSTRUMENTS[ins], host.build("body_" + ins), []
-    arco = [q for q in json.loads((HERE.parent / "notes.json").read_text())[ins] if row["LO"] <= q["midi"] <= row["HI"]
-            and STRINGS[ins].index(q["string"]) == string_of(ins, q["midi"])]
-    pizz = recorded(ins)
+    """(frequency, recorded minus played or LOST), all of them, every note brought to the level that agrees best with the others."""
+    row, notes = host.engine.INSTRUMENTS[ins], []
+    fc, row["AIR"] = row["AIR"], 1e9        # without the lowpass either: treble() puts it back
+    exe = host.build("body_" + ins)
+    row["AIR"] = fc
+    bow, pizz = arco(ins), recorded(ins)
     with ThreadPoolExecutor(4) as pool:
-        a, b = list(pool.map(lambda q: bowed(exe, ins, q), arco)), list(pool.map(lambda q: played(exe, ins, q), pizz))
-    for d in LOUD:
-        got = []
-        for q, (f0, p, level) in zip(arco, a):
-            if q["dyn"] == d and abs(1200 * np.log2(f0 / 440) - 100 * (q["midi"] - 69)) < 30:
-                r = np.array(q["partials"])
-                floor = max(r.max() - 55, -70 - q["level"])
-                got += [(f0 * (k + 1), r[k] + q["level"] - p[k] - level, q["midi"]) for k in range(min(len(r), len(p)))
-                        if r[k] > floor and f0 * (k + 1) < BOWED_TOP[ins]]
-        sets.append(np.array(got))
-        got = []
-        for q, (_, lv) in zip(pizz, b):
-            last = -1
-            for k in range(min(len(q["fs"]), len(lv)) if q["dyn"] == d else 0):
-                v = q["levels"][k][1]
-                if v is not None and v > q["noise"][k] + 10:
-                    if k - last > 3:    # a gap: what stands out after it is noise
-                        break
-                    last = k
-                    if q["fs"][k] < PLUCKED_TOP[ins]:
-                        got.append((q["fs"][k], v - lv[k, 1], q["midi"]))
-        sets.append(np.array(got))
-    sets = [s for s in sets if len(s) > 60]
-    grid, off = np.geomspace(max(LOW[ins], 120), 2500, 40), np.zeros(len(sets))
-    near = [[np.abs(np.log(s[:, 0] / f)) < .1 for f in grid] for s in sets]
-    c = np.array([[np.median(s[m, 1]) if m.sum() > 3 else np.nan for m in ms] for s, ms in zip(sets, near)])
-    c = c[:, np.isfinite(c).any(0)]
-    for _ in range(6):
-        off = np.nanmedian(c - np.nanmean(c - off[:, None], 0), 1)
-    return np.concatenate([np.c_[s[:, 0], s[:, 1] - o, s[:, 2]] for s, o in zip(sets, off)])
+        a, b = list(pool.map(lambda q: bowed(exe, ins, q), bow)), list(pool.map(lambda q: played(exe, ins, q), pizz))
+    for q, (f0, p, _) in zip(bow, a):
+        r = np.array(q["partials"], float)      # null: lost
+        n = min(len(r), len(p))
+        # those after the last one heard are lost too, up to where the notes were measured
+        f, d = f0 * np.arange(1, len(p) + 1), np.full(len(p), float(LOST))
+        d[:n] = np.where(np.isfinite(r[:n]), r[:n] - p[:n], LOST)
+        use = (f < 14000) & ((f < 1500) | (q["dyn"] != "pp"))       # soft notes are lost first
+        notes.append((f[use], d[use]))
+    for q, (_, lv) in zip(pizz, b):
+        n = min(len(q["fs"]), len(lv), 24)      # 6 dB over the noise, as in notes.py
+        v = [LOST if x[1] is None or x[1] <= noise + 6 else x[1] - y for x, noise, y in zip(q["levels"][:n], q["noise"], lv[:n, 1])]
+        f, d = np.array(q["fs"][:n]), np.array(v)
+        use = f < (dict(violin=6500, cello=4500, bass=2600)[ins] if q["dyn"] != "pp" else 1500)     # above, mostly noise
+        notes.append((f[use], d[use]))
+    e = LOW[ins] * 2 ** (np.arange(0, 6 * np.log2(14000 / LOW[ins]) + 1) / 6)
+    where, off = [np.searchsorted(e, f) - 1 for f, _ in notes], np.zeros(len(notes))
+    for _ in range(12):
+        c = np.full(len(e), np.nan)
+        for i in range(len(e) - 1):
+            v = np.concatenate([d[w == i] - o for w, (f, d), o in zip(where, notes, off)])
+            c[i] = np.median(v) if len(v) > 3 else np.nan
+        c[c < LOST / 2] = np.nan
+        for k, (w, (f, d)) in enumerate(zip(where, notes)):
+            ok = (w >= 0) & (d > LOST / 2) & (f < 2500)
+            ok[ok] &= np.isfinite(c[w[ok]])
+            off[k] = np.median(d[ok] - c[w[ok]]) if ok.sum() > 1 else np.nan
+        notes, where, off = zip(*[(n, w, o) for n, w, o in zip(notes, where, off) if np.isfinite(o)])
+        off = np.array(off)
+    return np.concatenate([np.c_[f, np.where(d > LOST / 2, d - o, LOST)] for (f, d), o in zip(notes, off)])
+
+
+def medians(a, lo, per):
+    """The curve by cells of 1/per octave: middle, median, number of partials. Stops where half of them are lost."""
+    e = lo * 2 ** (np.arange(0, per * np.log2(14000 / lo) + 1) / per)
+    cells = [(np.sqrt(u * v), a[(a[:, 0] >= u) & (a[:, 0] < v), 1]) for u, v in zip(e[:-1], e[1:])]
+    c = np.array([(m, np.median(v), len(v)) for m, v in cells if len(v) > 3])
+    return c[c[:, 1] > LOST / 2]
 
 
 def response(p, f, n=N):
@@ -98,17 +143,16 @@ def response(p, f, n=N):
 
 
 def fit(ins, a, seed, n=N, top=10500):
-    lo = LOW[ins]
-    e = lo * 2 ** (np.arange(0, 24 * np.log2(9000 / lo) + 1) / 24)
-    cells = [(np.sqrt(u * v), a[(a[:, 0] >= u) & (a[:, 0] < v), 1]) for u, v in zip(e[:-1], e[1:])]
-    f, h, w = np.array([(m, np.median(v), min(len(v), 16) ** .5 / 4) for m, v in cells if len(v) >= 3]).T
+    (f, h, w), last = medians(a, LOW[ins], 24).T, medians(a, LOW[ins], 3)[-1, 0]
+    keep = f < last * 1.12
+    f, h, w = f[keep], h[keep], np.minimum(w[keep], 16) ** .5 / 4
     centers = np.geomspace(f[0] * 1.02, top, n)
     c, half, rng = np.log(centers), np.log(centers[1] / centers[0]), np.random.default_rng(seed)
     lq = np.interp(c, np.log(USUAL_Q[ins][0]), np.log(USUAL_Q[ins][1]))
-    # above the last point: 9 dB less per octave
+    # above the last point: 8 dB less per octave
     far = np.geomspace(f[-1] * 1.06, 14000, 12)
     ff, ww = np.r_[f, far], np.r_[w, np.full(12, .35)]
-    hh = np.r_[h, np.median(h[f > f[-1] / 1.6]) - 9 * np.log2(far / f[-1])]
+    hh = np.r_[h, np.median(h[f > f[-1] / 1.6]) - 8 * np.log2(far / f[-1])]
     smooth = np.array([10 * np.log10(np.mean(10 ** (hh[np.abs(np.log(ff / x)) < .2] / 10))) for x in ff])
     g0 = 10 ** (np.interp(c, np.log(ff), smooth) / 20) * rng.choice([1, -1], n) * .9
     lg = np.log(np.abs(g0))
@@ -135,18 +179,65 @@ def fit(ins, a, seed, n=N, top=10500):
     return s.cost, s.x
 
 
+def bank(modes, f):
+    """The body in dB."""
+    f0, q, db, sign = np.array(modes, float).T
+    return 20 * np.log10(np.abs(response(np.r_[np.log(f0), np.log(q), sign * 10 ** (db / 20)], f, len(f0))) + 1e-9)
+
+
+def air(ins, f, tone):
+    """The lowpass before the body, in dB; tone: how loud the note is, 0.2 at a medium loudness."""
+    row = host.engine.INSTRUMENTS[ins]
+    return -10 * np.log10(1 + (f / row["AIR"] / (1 + tone) ** row["AIRG"]) ** 2)
+
+
+def relief(modes, lo, hi):
+    f = np.geomspace(lo / 1.3, hi * 1.3, 3000)
+    v, o = bank(modes, f), np.log2(f)
+    r = (v - np.interp(o, o[::20], [np.median(v[np.abs(o - x) < .33]) for x in o[::20]]))[(f >= lo) & (f < hi)]
+    return (np.percentile(r, 84) - np.percentile(r, 16)) / 2
+
+
+def treble(ins, a, low, more, seed):
+    """Resonances above SPLIT, added to those under it: how far from the wanted slope (dB), relief, all of them.
+    more: what missing() found, added to the wanted slope."""
+    c = medians(a, LOW[ins], 3)
+    want = lambda f: (np.interp(np.log(f), np.log(c[:, 0]), c[:, 1]) - 8 * np.maximum(0, np.log2(f / c[-1, 0]))
+                      + np.interp(np.log(f), np.log(np.sqrt(THIRDS[1:] * THIRDS[:-1])), more) * np.clip(np.log(f / SPLIT[ins] * 1.1) / .2, 0, 1))
+    split, top, rng, n = SPLIT[ins], TOP, np.random.default_rng(seed), N - len(low)
+    low = [(f, q, db - air(ins, f, 0.), s) for f, q, db, s in low]
+    e = np.geomspace(split, top, n + 1)
+    f0, q, sign = np.exp(rng.uniform(np.log(e[:-1]), np.log(e[1:]))), 36 * np.exp(rng.uniform(-.25, .25, n)), rng.choice([1, -1], n)
+    f, x, y = np.geomspace(150, top * 1.2, 5000), np.geomspace(split * 1.05, top, 26), np.geomspace(300, split / 1.15, 12)
+    smooth = lambda m, at: np.array([np.median(v) for u in [bank(m, f) + air(ins, f, .2)] for v in [u[np.abs(np.log2(f / k)) < 1 / 6] for k in at]])
+    ref = np.median(smooth(low, y) - want(y))
+    db = want(f0) + ref - air(ins, f0, .2)
+    both = lambda: low + list(zip(f0, q, db, sign))
+    for _ in range(25):
+        db = np.maximum(db + .5 * np.interp(np.log(f0), np.log(x), want(x) + ref - smooth(both(), x)), db.max() - 60)
+    r = relief(both(), split, split * 2), relief(both(), split * 2, top * .9)
+    return np.sqrt(np.mean((smooth(both(), x) - want(x) - ref) ** 2)), r, sorted(both())
+
+
 def main(ins):
     a = points(ins)
-    p = min((fit(ins, a, seed) for seed in range(6)), key=lambda r: r[0])[1]
-    odd, even = a[a[:, 2] % 2 == 1], a[a[:, 2] % 2 == 0]
-    half = fit(ins, odd, 0)[1]
-    error = lambda z, y: np.median(np.abs(z[:, 1] - y))
-    print("# %d partials; median error %.1f dB; fitted on every other semitone and tried on the rest: %.1f dB; with no body: %.1f dB" % (
-        len(a), error(a, 20 * np.log10(np.abs(response(p, a[:, 0])))), error(even, 20 * np.log10(np.abs(response(half, even[:, 0])))),
-        error(even, np.median(even[:, 1]))))
-    mean = 10 * np.log10(np.mean(np.abs(response(p, np.geomspace(200, 2500, 400))) ** 2))
-    k = np.argsort(p[:N])
-    rows = ["(%.1f, %.1f, %.1f, %d)" % (np.exp(p[i]), np.exp(p[N + i]), 20 * np.log10(max(abs(p[2 * N + i]), 1e-4)) - mean, 1 if p[2 * N + i] > 0 else -1) for i in k]
+    with ProcessPoolExecutor(4) as pool:
+        p = min(pool.map(fit, [ins] * 6, [a] * 6, range(6)), key=lambda r: r[0])[1]
+        modes = [(np.exp(p[i]), np.exp(p[N + i]), 20 * np.log10(max(abs(p[2 * N + i]), 1e-4)), np.sign(p[2 * N + i])) for i in np.argsort(p[:N])]
+        low = [m for m in modes if m[0] < SPLIT[ins]]
+        more = np.zeros(len(THIRDS) - 1)
+        for step in range(3):
+            slope, peaks, modes = min(pool.map(treble, [ins] * 16, [a] * 16, [low] * 16, [more] * 16, range(16)),
+                                      key=lambda r: r[0] + .35 * sum(abs(v - RELIEF) for v in r[1]))
+            f = np.geomspace(200, 2500, 400)
+            mean = 10 * np.log10(np.mean(10 ** ((bank(modes, f) + air(ins, f, 0.)) / 10)))
+            modes = [(f0, q, db - mean, s) for f0, q, db, s in modes]
+            left = missing(ins, modes)
+            more = more + left
+    print("# %d partials, %.0f %% of them lost in the noise; above %d Hz: %.1f dB from the slope, relief %.1f and %.1f dB; energy by band, 2 to 16 kHz, %s" % (
+        len(a), 100 * np.mean(a[:, 1] < LOST / 2), SPLIT[ins], slope, *peaks,
+        " ".join("%+.0f" % v for v in left)))
+    rows = ["(%.1f, %.1f, %.1f, %d)" % (f0, q, db, s) for f0, q, db, s in modes]
     print("    %s=[\n%s\n    ]," % (ins, "\n".join("        " + ", ".join(rows[i:i + 4]) + "," for i in range(0, N, 4))))
 
 

@@ -144,6 +144,27 @@ Measure in the whole engine, never a piece alone.
 
 Eco takes 20 to 30 % less than Full. What is left: body 25 %, bridge 10 to 15 %, stiffness 4 to 8 %, friction 4 to 11 %.
 
+### Since 2.2
+
+One more lowpass (`AIR`) and other numbers in the tables: from -2 to +2 % against 2.1, within what one run differs from the next.
+
+## The body
+
+62 resonances, and a lowpass before them that opens with the loudness (`AIR`, `AIRG`). Their gains come from recorded notes; how, and what
+they are worth, is in `measurements/README.md`, "The body". What to know before touching them:
+
+- **Lost partials count.** Up to 2.1 the fit used only the partials that stand out of the recording's noise. High up these are the strongest few, and the
+  bodies came out too bright above 5 kHz (violin), 4 kHz (cello) and 2 kHz (double bass): 10 to 20 dB on the median partial, 7 to 15 dB on all that is heard. The median error over the
+  partials has the same flaw, as it leaves out the same ones: it prefers a body that is too bright.
+- **The top of the treble is not made of partials alone.** Set on the median partial it becomes 4 to 15 dB too dark above 6 kHz, and more over 10 kHz: what is heard there
+  is the hiss of the bow and a few strong partials. So it is set on all that sounds in each band, from 2 to 16 kHz.
+- **The lowpass is there because resonances cannot fall fast enough**: 62 skirts of 6 dB an octave add up. From soft to loud
+  the recorded treble opens by 10 to 15 dB above 4 kHz on the violin and the cello, hardly on the double bass: hence `AIRG`.
+- **Left and right** (`body()` in `engine.py`): the same at the bottom, 6 to 7 dB apart from one partial to the next above 1 kHz. Two
+  resonances in a row lean to opposite sides; the seed is the one, of 400, that leaves each range within 2 dB of the middle on the three instruments.
+- **The finger of the pluck was not set again.** With the new bodies the search of 2.1 finds settings closer by band, but the
+  listening network (YAMNet) hears them further. Only one thing was added: a stronger pluck is sharper (`PLOUD`).
+
 ## The pluck
 
 A string held aside and let go moves as one at rest that gets the opposite force all at once: that is what the engine
@@ -174,6 +195,8 @@ network that recognizes sounds. Set by the search alone, the double bass was clo
 | Cello | 5.5 dB | 4.3 dB | 3.6 dB |
 | Double bass | 4.7 dB | 4.4 dB | 3.5 dB |
 
+With the bodies of 2.2: 5.9, 4.3 and 4.4 dB. For the network the three stay where they were or come closer.
+
 For the network, on loud notes of the double bass: 5.4 for 2.0, 2.7 for 2.1, 0.9 for one of the two recorded sets against both.
 
 Looked for in the recordings and not found: a pitch that starts high (under 5 cents), and a decay that depends on the
@@ -187,8 +210,8 @@ them.
 
 ## What is modelled and what is shaped
 
-The strings, bow, bridge and body are a physical model. Three things are added on top, because the
-model alone lacks them: a shelf above 1.2 kHz that brightens the sound with dynamics (`TONE`) and
+The strings, bow, bridge and body are a physical model. Four things are added on top, because the
+model alone lacks them: a lowpass before the body (`AIR`, see "The body"), a shelf above 1.2 kHz that brightens the sound with dynamics (`TONE`) and
 position (`TONEP`; one shelf for all the voices, following their average), a lighter bow on the
 highest notes, which otherwise go flat (`HIGH`), and a few hundredths of a semitone that undo the flattening by the bow (0.05, `TUNEH`, `TUNEL`, `SAG`). On the
 lowest string of the double bass the bow is also lighter, faster and further from the bridge (`LOWF`, `LOWV`, `LOWB`): otherwise it falls
@@ -206,6 +229,7 @@ All the credit goes to these researchers. Full references and links are in the m
 | Maestre, Scavone, Smith 2013 | `BRIDGE` of the violin |
 | Askenfelt 1982 | `BRIDGE` of the double bass above 200 Hz |
 | Fritts, University of Iowa recordings | `BODY` of the three; the pluck; `BRIDGE` of the double bass below 200 Hz |
+| Ackermann, Brinkmann, Weinzierl 2024 | No number: a check of `BODY` on other instruments, and how far left and right drift apart |
 | Smith, Woodhouse 2000 | The friction curve `0.4 exp(-v/0.01) + 0.45 exp(-v/0.1) + 0.35` and the rosin's temperature, simplified to one state (`yieldt`) |
 | Schelleng 1973 | Bow force `pr`, set relative to the largest one that keeps the string in regular motion |
 | Beigi, Conneely 2026 (preprint) | More force at the start of a note than after it (`tset`) |
@@ -227,7 +251,7 @@ Not from a paper: all that "What is modelled and what is shaped" lists as added.
 - The build prints one GraphWarning about the Push bank objects: MaxPyLang does not know that
   `live.banks` acts on Push.
 - CPU: see "Performance". The user runs the device in Live and on Push 3 standalone and finds the CPU
-  fine; the figure there was not noted, and 1.7, 2.0 and 2.1 were not measured there.
+  fine; the figure there was not noted, and no version since 1.7 was measured there.
 - Double bass, F0 to B0, pressed fully against the bridge: up to half a semitone flat (4 of the 225 notes of `test_range.py`).
 - Violin, the highest notes (91 to 100), pressed hard: about 1 in 15 sounds an octave wrong or off, as in 2.0 (180 tries).
 - The bodies are one violin, one cello and one double bass, each through one microphone.

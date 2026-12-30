@@ -77,6 +77,16 @@ def phrase(name):
     return "\n".join(" ".join([str(round(float(q[0]) + 1, 4))] + q[1:]) for q in lines)
 
 
+def spread(modes):
+    """The gains left and right as the prototype has them; those of the device are its own."""
+    rng, t = np.random.default_rng(3), dict(MF=[], MQ=[], ML=[], MR=[])
+    for f, q, db, sign in modes:
+        g, side = sign * 10 ** (db / 20), np.interp(np.log(f), np.log([200, 3000]), [.08, .55]) * rng.uniform(-1, 1)
+        for k, v in zip(t, (f, q, g * (1 + side), g * (1 - side))):
+            t[k].append(float("%.5g" % v))
+    return t
+
+
 def main():
     source = (PROTO / "cello.c").read_text()
     a, b = "{.5, .5, .5, .5, .5, .5, .5}", "{.5, .5, .5, .5, .5, 0, 0}"
@@ -86,7 +96,9 @@ def main():
     proto = host.FOLDER / "proto"
     subprocess.run(["gcc", "-O2", "-w", "-I", PROTO, "-o", proto, host.FOLDER / "proto.c", "-lm"], check=True)
     host.engine.CONST.update(TONE=0., TONEP=0., HIGH=0., SHORT=1., KNEE=1e6)      # the device's own additions, off
+    host.engine.INSTRUMENTS["cello"]["AIR"] = 1e9                                 # its treble lowpass too
     host.engine.BODY["cello"] = proto_body.MODES
+    host.engine.body = spread
     host.engine.INSTRUMENTS["cello"].update(GAIN=1)
     whole = host.build("whole")
     deep, host.engine.DEEP = host.engine.DEEP, 0

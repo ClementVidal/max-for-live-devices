@@ -3,6 +3,8 @@
     fetch.sh first; then, in the same folder: python notes.py      (numpy)
 
 Each file is a scale on one string: it is cut into notes, and only the notes that follow the scale are kept.
+A partial lost in the noise of the recording is null, and those after the last one heard are left out. They are lost, not
+absent: to use only the ones that are heard is to believe that the instrument is brighter than it is.
 """
 import sys, json, re, struct, numpy as np
 from pathlib import Path
@@ -51,14 +53,16 @@ def one(p):
                 odd=[int(round(f*(q+.5)/df)) for q in range(1,12) if f*(q+.5)<sr/2.2]
                 w=max(1,int(f*.008/df)); v_=np.mean([np.log(1e-12+S[max(0,z-w):z+w+1].max()) for z in k])-np.mean([np.log(1e-12+S[max(0,z-w):z+w+1].max()) for z in odd])
                 if v_>best[0]: best=(v_,n,f)
-        f0=best[2]; P=[]
-        for q in range(1,41):
-            z=f0*q/df
-            if z*1.03*df>sr/2: break
-            w=max(2,int(f0*.03*min(q,8)/df*.6)); P.append(S[int(z)-w:int(z)+w+1].sum())
-        P=np.array(P); noise=np.median(S)*(2*w+1)
+        f0=best[2]; P,lost=[],[]
+        for q in range(1,101):
+            z=f0*q/df; w=max(2,int(f0*.03*min(q,8)/df*.6)); h=f0*.5/df
+            if z*df>16000 or z*1.03*df>sr/2: break
+            power=lambda c:S[int(c)-w:int(c)+w+1].sum()
+            P.append(power(z)); lost.append(power(z)<4*min(power(z-h),power(z+h)))     # 6 dB over what is between two partials
+        P=np.array(P)/sum(P[:40]); last=max([k for k,v in enumerate(lost) if not v],default=0)
+        e=(np.geomspace(2000,16000,10)/df).astype(int); T=[S[i:j].sum()/S[int(f0*.7/df):].sum() for i,j in zip(e[:-1],e[1:])]     # all that sounds, partials and hiss
         out.append(dict(string=s,dyn=dyn,midi=best[1],f0=round(f0,1),sec=round((b-a)*.02,1),level=round(float(20*np.log10(np.sqrt((y**2).mean()))),1),
-                        partials=[round(float(v),1) for v in 10*np.log10(np.maximum(P,1e-14)/P.sum())],conf=round(float(best[0]),1)))
+                        partials=[None if u else round(float(v),1) for u,v in zip(lost[:last+1],10*np.log10(np.maximum(P,1e-14)))],treble=[round(float(v),1) for v in 10*np.log10(np.maximum(T,1e-14))],conf=round(float(best[0]),1)))
     # the file is a chromatic scale going up: keep the longest rising run of pitches (a note cut in two: its longer part)
     raw=len(out); out=[q for q in out if q['conf']>2. and lo<=q['midi']<=hi]
     best=[]

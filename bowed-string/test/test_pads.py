@@ -54,6 +54,7 @@ def pitch(x, a, b, near):
     y = x[int(a * SR):int(b * SR), 0]
     spec = np.abs(np.fft.rfft(y * np.hanning(len(y)), 1 << 19))
     best, f0 = 0, 440 * 2 ** ((near - 69) / 12)
+    spec = spec + 1e-2 * spec[int(f0 * .9 / SR * (1 << 19)):].max()       # what is 40 dB under the note has no say
     for c in np.arange(-150, 150, 1.):
         f = f0 * 2 ** (c / 1200)
         s = sum(np.log(1e-9 + spec[int(round(f * k / SR * (1 << 19)))]) for k in range(1, 9))
